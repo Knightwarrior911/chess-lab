@@ -184,6 +184,15 @@ export const CLASSIFICATIONS = {
   blunder:     { label: 'Blunder',     glyph: '??', color: 'var(--c-blunder)' },
 };
 
+// In-game arrow preferences: one saved switch each (settings.<key>), obeyed by every game mode
+// except Challenge. Off unless switched on.
+export const ARROW_PREFS = [
+  { key: 'arrowBest', label: 'Best-move arrow (green)' },
+  { key: 'arrowSecond', label: 'Second-best arrow (blue)' },
+  { key: 'arrowThreats', label: 'Threat arrows (red)' },
+];
+export const ARROW_LEGEND = 'On your turn: green is the engine’s best move, blue a second move that is nearly as good, red what your opponent threatens. Green also marks the better move after a mistake. Tapping Hint three times or “What’s the threat?” still shows its arrow, because you asked for it.';
+
 export function badge(kind) {
   const k = CLASSIFICATIONS[kind];
   if (!k) return h('span', { class: 'badge' });

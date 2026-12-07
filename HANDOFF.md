@@ -1,6 +1,6 @@
 # Chess Lab — handoff for the next AI
 
-You are picking up a deployed app at **v9** (service worker `VERSION = 'v9'`; Settings shows "Chess Lab v9" at the bottom, read from the `?v=` on `main.js` in `index.html`). Read this file fully, then `STATE.md` (live status + session log), `AGENTS.md` (rules), `CONTRACT.md` (module APIs, data formats, state shape) and `docs/SCREENS.md` (screen/route spec) before changing anything.
+You are picking up a deployed app at **v10** (service worker `VERSION = 'v10'`; Settings shows "Chess Lab v10" at the bottom, read from the `?v=` on `main.js` in `index.html`). Read this file fully, then `STATE.md` (live status + session log), `AGENTS.md` (rules), `CONTRACT.md` (module APIs, data formats, state shape) and `docs/SCREENS.md` (screen/route spec) before changing anything.
 
 ## 1. What it is
 A private, single-owner chess trainer for the owner's iPhone (Safari → Add to Home Screen), modelled on the chess.com app's offline features. Four sections only: **Coach**, **Bots**, **Puzzles**, **Openings**. No online multiplayer. The owner wants it exhaustive, "endless", clean chess.com-dark UI, chess.com-style hints/arrows/move classifications, and a spoken coach voice.
@@ -73,7 +73,7 @@ node scripts/validate_content.mjs --engine         # lessons, courses, bots (mus
 git add -A; git commit -m "..."; git push
 npx vercel@latest deploy --prod --yes              # deploy (git push does not auto-deploy reliably)
 ```
-Release checklist: when cached assets change, bump `VERSION` in `public/sw.js` **and** the `?v=N` query strings in both `public/index.html` and the `sw.js` precache list (all 9 now; the Settings footer shows this number). Run the three checks above, commit, push, deploy, then curl `/`, `/data/puzzles/manifest.json`, `/api/health` on production.
+Release checklist: when cached assets change, bump `VERSION` in `public/sw.js` **and** the `?v=N` query strings in both `public/index.html` and the `sw.js` precache list (all 10 now; the Settings footer shows this number). Run the three checks above, commit, push, deploy, then curl `/`, `/data/puzzles/manifest.json`, `/api/health` on production.
 
 ## 7. Gotchas already hit (don't repeat)
 - `.vercelignore` / `.gitignore` must use root-anchored `/data/`; a bare `data/` silently excluded `public/data` from git and the deployment.
@@ -88,6 +88,7 @@ Release checklist: when cached assets change, bump `VERSION` in `public/sw.js` *
 - Stockfish 19 terminates on impossible FENs that `validateFen` accepts. Every FEN entry point (Analysis load/URL/PGN header, Bots "Start from Position", `/play?fen=`) uses `fenProblem()`; keep it that way for new ones.
 - `/api/tts` must only cache a stream that completed; a cut-off stream used to be cached and served for 7 days.
 - Headless browser checks: `tab.addInitScript` needs a string; stub `HTMLMediaElement.prototype.play`, `speechSynthesis.speak` and set `window.AudioContext = undefined` there, before the app loads. Board squares have no DOM nodes; click by coordinates from `.board-promo-layer`'s rect, and re-read the rect after every move (the board shifts when the coach bubble resizes).
+- In-game arrows are a saved preference (`settings.arrowBest` / `arrowSecond` / `arrowThreats`, `ARROW_PREFS` in `ui.js`), not a per-game assist. Settings → Arrows, the setup sheet and the in-game Options sheet all write the same keys, and `refreshAnnotations()` in `game.js` is the only place game arrows are drawn; route any new arrow through `arrowOn(key)`. Per-game arrow assists (v9) reset on every new game and were overridden by Friendly mode, which is why arrows "came back" after being switched off. Explicit requests (third Hint tap, "What's the threat?") still draw their arrow.
 
 ## 8. Quality notes / open work (prioritised)
 1. Verify on the real iPhone: coach latency at Analysis strength Strong (each move waits for a ~1 s search on top of the bot's think time; review takes about 1 s per move), neural coach voice (start latency, fallback to the on-device voice, no silent "Speaking"), Warm Light and Soft Dark layouts, PWA install, offline launch after one online visit, update-on-deploy reload.

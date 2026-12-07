@@ -1,17 +1,17 @@
 // Chess Lab service worker — offline-first shell + assets, network-first HTML,
 // never caches /api/ (progress sync must always hit the network or fail loudly).
 
-const VERSION = 'v9';
+const VERSION = 'v10';
 const CACHE = `chesslab-${VERSION}`;
 const PRECACHE_URLS = [
   '/',
   '/index.html',
-  '/css/app.css?v=9',
-  '/css/screens/shell.css?v=9',
-  '/css/screens/play.css?v=9',
-  '/css/screens/coach.css?v=9',
-  '/css/screens/puzzles.css?v=9',
-  '/css/screens/openings.css?v=9',
+  '/css/app.css?v=10',
+  '/css/screens/shell.css?v=10',
+  '/css/screens/play.css?v=10',
+  '/css/screens/coach.css?v=10',
+  '/css/screens/puzzles.css?v=10',
+  '/css/screens/openings.css?v=10',
   '/img/coach.svg',
   '/data/drills.json',
   '/data/lessons/index.json',
@@ -22,7 +22,7 @@ const PRECACHE_URLS = [
   '/js/engine/stockfish-19-lite-single.js',
   '/js/engine/stockfish-19-lite-single.wasm',
   '/js/vendor/chess.js',
-  '/js/main.js?v=9',
+  '/js/main.js?v=10',
   '/js/ui.js',
   '/js/store.js',
   '/js/board.js',

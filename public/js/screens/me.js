@@ -1,5 +1,5 @@
 // Profile & stats, game archive, settings & cloud sync.
-import { h, icon, avatar, toast, toggle, segmented, confirmDialog, sheet, formatCoachText, coachVoicePill } from '/js/ui.js';
+import { h, icon, avatar, toast, toggle, segmented, confirmDialog, sheet, formatCoachText, coachVoicePill, ARROW_PREFS, ARROW_LEGEND } from '/js/ui.js';
 import { store } from '/js/store.js';
 import { voice } from '/js/voice.js';
 import { sound } from '/js/sound.js';
@@ -284,6 +284,10 @@ function renderSettings(root) {
     h('div', { class: 'card stack' },
       toggle('Evaluation bar', S('evalBar') !== false, set('evalBar')),
       toggle('Move feedback (classification after each move)', S('moveFeedback') !== false, set('moveFeedback'))),
+    h('div', { class: 'section-title' }, 'Arrows'),
+    h('div', { class: 'card stack' },
+      ARROW_PREFS.map(({ key, label }) => toggle(label, S(key) === true, set(key))),
+      h('div', { class: 'muted', style: { fontSize: '12.5px', lineHeight: '1.42' } }, `${ARROW_LEGEND} These switches apply to every game except Challenge mode.`)),
     syncCard(),
     h('div', { class: 'section-title' }, 'Data'),
     h('div', { class: 'card stack' },

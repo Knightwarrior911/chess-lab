@@ -1,5 +1,5 @@
 // Bot selection (/bots): hero of the selected bot, category rows, and the game setup sheet.
-import { h, icon, avatar, sheet, segmented, toggle, toast } from '/js/ui.js';
+import { h, icon, avatar, sheet, segmented, toggle, toast, ARROW_PREFS, ARROW_LEGEND } from '/js/ui.js';
 import { store } from '/js/store.js';
 import { frame, navigate, buildPath } from '/js/router.js';
 import { fenProblem } from '/js/engine.js';
@@ -13,7 +13,7 @@ const TCS = [
 ];
 const MODE_DESC = {
   challenge: 'No help at all — just you against the bot.',
-  friendly: 'Every assist on: hints, takebacks, eval bar, all arrows (green best move, blue second-best, red threats) and move feedback.',
+  friendly: 'Hints, takebacks, eval bar and move feedback all on. Arrows follow the Arrows switches below.',
   custom: 'Choose exactly which assists you want.',
 };
 const CATEGORY_ORDER = ['beginner', 'intermediate', 'advanced', 'expert', 'master', 'engine', 'legends'];
@@ -63,8 +63,11 @@ function openSetup(bot) {
   const assistBox = h('div', { class: 'setup-assists' },
     ASSISTS.map((a) => toggle(ASSIST_LABELS[a], setup.assist.includes(a), (v) => {
       setup.assist = v ? [...new Set([...setup.assist, a])] : setup.assist.filter((x) => x !== a);
-    })),
-    h('div', { class: 'setup-mode-desc' }, 'Arrows show on your turn: green is the engine’s best move, blue a second move that is nearly as good, red what your opponent threatens. After a mistake, Move feedback also shows the better move in green.'));
+    })));
+  // Arrows are a saved preference shared with Settings and the in-game Options, not part of the mode.
+  const arrowBox = h('div', { class: 'setup-assists' },
+    ARROW_PREFS.map(({ key, label }) => toggle(label, store.get(`settings.${key}`) === true, (v) => store.set(`settings.${key}`, v))),
+    h('div', { class: 'setup-mode-desc' }, `${ARROW_LEGEND} Challenge mode never shows arrows.`));
   assistBox.hidden = setup.mode !== 'custom';
   const modeSeg = segmented([
     { value: 'challenge', label: 'Challenge' }, { value: 'friendly', label: 'Friendly' }, { value: 'custom', label: 'Custom' },
@@ -111,6 +114,7 @@ function openSetup(bot) {
     h('div', { class: 'row' }, avatar(bot.avatar, 44), h('div', null, h('div', { style: { fontWeight: 800 } }, bot.name), h('div', { class: 'muted', style: { fontSize: '13px' } }, `Rating ${bot.elo}`))),
     h('div', null, h('div', { class: 'setup-label' }, 'I play as'), h('div', { class: 'setup-colors' }, colorBtns)),
     h('div', null, h('div', { class: 'setup-label' }, 'Mode'), modeSeg, modeDesc, assistBox),
+    h('div', null, h('div', { class: 'setup-label' }, 'Arrows'), arrowBox),
     h('div', null, h('div', { class: 'setup-label' }, 'Time control'), h('div', { class: 'setup-tc' }, tcChips)),
     h('div', { class: 'setup-start' }, h('div', { class: 'setup-label' }, 'Start from'), startSeg, courseWrap, fenWrap),
   );
