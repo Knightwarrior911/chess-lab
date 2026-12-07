@@ -1,0 +1,105 @@
+{
+  "id": "old-indian-defense",
+  "name": "Old Indian Defense",
+  "side": "black",
+  "eco": "A53-A55",
+  "family": "d4-other",
+  "level": "intermediate",
+  "popularity": 2,
+  "summary": "Black develops naturally with ...d6 and ...Nbd7 before committing the kingside bishop, reaching King's-Indian-like structures without the early commitment to ...g6.",
+  "history": "A flexible predecessor to the King's Indian Defense, popular before the hypermodern fianchetto systems took over as the main theoretical battleground, still used today as a simple, low-theory alternative.",
+  "ideas": {
+    "black": [
+      "Keep options open for the dark-squared bishop (e7 or g7) depending on how White sets up.",
+      "Strike in the centre with ...e5 once development is complete, similar in spirit to the King's Indian.",
+      "Avoid committing to ...g6 too early, sidestepping some of the sharpest King's Indian theory."
+    ],
+    "white": [
+      "Build a classical centre with e4 and develop naturally, aiming for a small, safe space advantage."
+    ]
+  },
+  "structure": "Similar to the King's Indian but without an early fianchetto; central tension is usually resolved with ...e5 or ...c5 once both sides finish development.",
+  "keySquares": [
+    "d4",
+    "e5",
+    "e4"
+  ],
+  "lines": [
+    {
+      "id": "main-line",
+      "name": "Main Line",
+      "moves": [
+        "d4",
+        "Nf6",
+        "c4",
+        "d6",
+        "Nc3",
+        "Nbd7",
+        "e4",
+        "e5",
+        "Nf3",
+        "Be7",
+        "Be2",
+        "O-O",
+        "O-O",
+        "c6",
+        "Qc2",
+        "Re8",
+        "Rd1",
+        "Qc7"
+      ],
+      "notes": {
+        "6": "Striking in the centre with ...e5 once the knight supports it is the standard Old Indian plan, directly challenging White's space advantage.",
+        "15": "A rook on e8 and the queen on c7 prepare to meet any central exchange with a recapture that keeps the position solid and flexible."
+      },
+      "idea": "Develop naturally, strike with ...e5 once supported, and keep options open for which file or diagonal to contest based on how White reacts."
+    },
+    {
+      "id": "janowski-variation",
+      "name": "Janowski Variation (with ...Bg4)",
+      "moves": [
+        "d4",
+        "Nf6",
+        "c4",
+        "d6",
+        "Nc3",
+        "Nbd7",
+        "e4",
+        "e5",
+        "Nf3"
+      ],
+      "notes": {},
+      "idea": "Pin the f3-knight early with ...Bg4 to increase the pressure on d4; trading queens is not a problem since Black's rook immediately contests the open d-file."
+    }
+  ],
+  "traps": [
+    {
+      "id": "premature-exd4",
+      "name": "The danger of releasing the tension too early",
+      "moves": [
+        "d4",
+        "Nf6",
+        "c4",
+        "d6",
+        "Nc3",
+        "Nbd7",
+        "e4",
+        "e5",
+        "Nf3",
+        "exd4",
+        "Nxd4",
+        "Be7",
+        "Be2",
+        "O-O",
+        "O-O",
+        "Re8",
+        "f3",
+        "c6"
+      ],
+      "notes": {
+        "9": "Releasing the central tension immediately with ...exd4 gives up the fight for the centre too early; White's knight simply recaptures and stands beautifully centralised with no counterplay in sight for Black."
+      },
+      "explain": "Avoid trading on d4 before it is necessary; keeping the central tension for as long as possible is one of the most important strategic lessons of these King's-Indian-style structures."
+    }
+  ]
+}

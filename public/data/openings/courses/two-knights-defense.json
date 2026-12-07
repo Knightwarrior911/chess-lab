@@ -1,0 +1,190 @@
+{
+  "id": "two-knights-defense",
+  "name": "Two Knights Defense",
+  "side": "black",
+  "eco": "C55-C59",
+  "family": "e4-e5",
+  "level": "intermediate",
+  "popularity": 3,
+  "summary": "Black develops the king knight before the bishop, inviting sharp complications after 4.Ng5 while keeping the option of meeting the Italian setup with immediate central counterplay.",
+  "history": "A favorite of 19th-century attacking players, the Two Knights Defense remains a hotbed of sharp tactical theory, home to both the terrifying Fried Liver Attack and the audacious Traxler Counterattack, where Black sacrifices a piece right back for an even faster attack. Grandmasters still debate the objective soundness of several key lines, keeping the opening a lively practical battleground.",
+  "ideas": {
+    "white": [
+      "Grab the f7 pawn with the sharp 4.Ng5 Fried Liver Attack if Black allows it with 4...d5 5.exd5 Nxd5??.",
+      "Play more positionally with 4.d3 or 4.Nc3, avoiding the sharpest theoretical complications.",
+      "In the Max Lange Attack lines, sacrifice material for a powerful, long-lasting initiative."
+    ],
+    "black": [
+      "Meet 4.Ng5 with the safe 4...d5 5.exd5 Na5, sidestepping the Fried Liver entirely.",
+      "Consider the ultra-sharp Traxler Counterattack (4...Bc5!?), sacrificing material right back for an immediate attack.",
+      "Develop naturally and challenge the center with ...d5 against the quieter 4.d3 systems."
+    ]
+  },
+  "structure": "Often open and tactical, especially in the sharpest main lines; quieter setups with 4.d3 resemble standard Italian Game structures with slower maneuvering.",
+  "keySquares": [
+    "f7",
+    "e4",
+    "d5"
+  ],
+  "lines": [
+    {
+      "id": "knight-attack-na5",
+      "name": "Knight Attack, 5...Na5 Main Line",
+      "moves": [
+        "e4",
+        "e5",
+        "Nf3",
+        "Nc6",
+        "Bc4",
+        "Nf6",
+        "Ng5",
+        "d5",
+        "exd5",
+        "Na5",
+        "Bb5+",
+        "c6",
+        "dxc6",
+        "bxc6",
+        "Be2",
+        "h6"
+      ],
+      "notes": {
+        "6": "The aggressive knight jump, attacking f7 directly and inviting the sharpest complications.",
+        "7": "Striking back in the center immediately rather than passively defending f7.",
+        "9": "Retreating the knight to a5, attacking the bishop and sidestepping the dangerous Fried Liver Attack entirely.",
+        "10": "The only good square, keeping the bishop safe while maintaining the pin-like pressure."
+      },
+      "idea": "The safest and most popular modern way to meet the aggressive knight jump, giving back a pawn temporarily for a solid, comfortable position."
+    },
+    {
+      "id": "fried-liver-avoided",
+      "name": "Avoiding the Fried Liver with 4.Ng5 d5",
+      "moves": [
+        "e4",
+        "e5",
+        "Nf3",
+        "Nc6",
+        "Bc4",
+        "Nf6",
+        "Ng5",
+        "d5",
+        "Nxf7",
+        "Kxf7",
+        "Qf3",
+        "Ke6",
+        "Nc3",
+        "Nb4"
+      ],
+      "notes": {
+        "8": "The actual Fried Liver sacrifice, grabbing the pawn and dragging the king into the open.",
+        "9": "Accepting the sacrifice walks into a dangerous attack if the king is not navigated perfectly.",
+        "11": "Marching the king forward is the only way to survive, a famous and deeply analyzed defensive resource."
+      },
+      "idea": "The full Fried Liver Attack theory, which modern analysis suggests survives with precise defense, though extreme care is required."
+    },
+    {
+      "id": "modern-bishops-opening",
+      "name": "Modern Bishop's Opening Treatment",
+      "moves": [
+        "e4",
+        "e5",
+        "Nf3",
+        "Nc6",
+        "Bc4",
+        "Nf6",
+        "d3",
+        "Bc5",
+        "Nc3",
+        "d6",
+        "Na4",
+        "Bb6",
+        "Nxb6",
+        "axb6",
+        "O-O",
+        "O-O"
+      ],
+      "notes": {
+        "3": "A quiet, positional approach that avoids the Ng5 complications entirely.",
+        "7": "Developing naturally, mirroring a standard Italian Game structure.",
+        "10": "Trading off the bishop pair for a simpler structure, a common practical choice."
+      },
+      "idea": "A calm, positional battle resembling the quiet Italian Game rather than the sharp tactical main lines."
+    },
+    {
+      "id": "traxler-counterattack",
+      "name": "Traxler Counterattack",
+      "moves": [
+        "e4",
+        "e5",
+        "Nf3",
+        "Nc6",
+        "Bc4",
+        "Nf6",
+        "Ng5",
+        "Bc5",
+        "Nxf7",
+        "Bxf2+",
+        "Kxf2",
+        "Nxe4+",
+        "Kg1",
+        "Qh4",
+        "g3",
+        "Nxg3"
+      ],
+      "notes": {
+        "7": "The audacious Traxler Counterattack, ignoring the attacked f7 pawn and counterattacking instead.",
+        "8": "Grabbing the pawn with check, accepting the sharpest possible complications.",
+        "9": "Sacrificing the bishop for a ferocious attack, since the king is dragged into the open immediately.",
+        "11": "Capturing a second pawn with check, keeping the initiative firmly with Black.",
+        "13": "The queen joins the attack immediately, threatening mate ideas on the exposed king."
+      },
+      "idea": "One of the most audacious tries in chess: Black sacrifices material right back for an immediate, ferocious attack rather than defending passively."
+    }
+  ],
+  "traps": [
+    {
+      "id": "lolli-attack-warning",
+      "name": "The Lolli Attack Warning",
+      "moves": [
+        "e4",
+        "e5",
+        "Nf3",
+        "Nc6",
+        "Bc4",
+        "Nf6",
+        "Ng5",
+        "d5",
+        "exd5",
+        "Nxd5",
+        "d4",
+        "Be7",
+        "Nxf7",
+        "Kxf7",
+        "Qf3+",
+        "Ke6"
+      ],
+      "notes": {
+        "9": "Recapturing with the knight here is the critical mistake; the knight lands on a square with no real safety.",
+        "12": "Grabbing the second piece drags the king into the open, since the knight was never actually safe on d5."
+      },
+      "explain": "If Black recaptures with 5...Nxd5?? instead of the safe 5...Na5, White wins material by force starting with 6.d4! and the knight sacrifice ideas on f7 become devastating since the center opens up completely in White's favor. This single move — 5...Nxd5 instead of 5...Na5 — is the most important decision point in the entire Two Knights Defense; always remember to retreat the knight to a5, never recapture on d5."
+    }
+  ],
+  "plans": {
+    "white": [
+      "Decide early between sharp 4.Ng5 lines and the quieter 4.d3 setups based on preparation and style.",
+      "In sharp lines, calculate precisely, since a single inaccuracy can be immediately fatal for either side.",
+      "In quiet lines, aim for the standard small Italian Game-style edge."
+    ],
+    "black": [
+      "Always retreat the knight to a5 after 4.Ng5 d5, never recapture on d5 with the knight.",
+      "Consider the sharp Traxler Counterattack as a surprise weapon against unprepared opponents.",
+      "In quiet lines, develop naturally and look for a timely ...d5 central break."
+    ]
+  },
+  "mistakes": [
+    "Recapturing on d5 with the knight after 4.Ng5 d5 5.exd5, the single most important mistake to avoid in this opening.",
+    "Entering extremely sharp forcing lines without having checked the critical variations beforehand.",
+    "Playing passively in the Fried Liver complications instead of marching the king to safety precisely."
+  ]
+}

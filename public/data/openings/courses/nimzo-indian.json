@@ -1,0 +1,226 @@
+{
+  "id": "nimzo-indian",
+  "name": "Nimzo-Indian Defense",
+  "side": "black",
+  "eco": "E20-E59",
+  "family": "indian",
+  "level": "advanced",
+  "popularity": 5,
+  "summary": "Black pins the c3-knight immediately with ...Bb4, fighting for the centre with pieces instead of pawns and often damaging White's structure with a timely ...Bxc3.",
+  "history": "Introduced by Aron Nimzowitsch in the 1920s as part of his hypermodern approach, the Nimzo-Indian has been a top-level main line for a century, played by every World Champion from Capablanca onward and still a cornerstone of elite 1.d4 repertoires.",
+  "ideas": {
+    "black": [
+      "Pin the knight on c3 at once, preventing White from building an ideal centre with Nc3 and e4 together.",
+      "Decide whether to trade on c3 for the bishop pair and a damaged White structure, or retreat and keep the bishop.",
+      "Target the weak c3/c4 pawns and the dark squares in front of White's doubled pawns once the trade happens."
+    ],
+    "white": [
+      "Accept doubled c-pawns for the bishop pair and a broad pawn centre; play e4 and f3 to use the space.",
+      "Avoid the doubled pawns entirely with 4.Nf3 or 4.Qc2, aiming to meet ...Bxc3 with a recapture that keeps the structure sound."
+    ]
+  },
+  "structure": "Hugely variable: Classical and Rubinstein lines keep a flexible centre, while Sämisch and Leningrad structures often give White doubled c-pawns and the bishop pair in exchange for Black's piece activity and dark-square play.",
+  "keySquares": [
+    "c3",
+    "c4",
+    "e4",
+    "d5"
+  ],
+  "lines": [
+    {
+      "id": "classical",
+      "name": "Classical Variation (Capablanca)",
+      "moves": [
+        "d4",
+        "Nf6",
+        "c4",
+        "e6",
+        "Nc3",
+        "Bb4",
+        "Qc2",
+        "O-O",
+        "a3",
+        "Bxc3+",
+        "Qxc3",
+        "b6",
+        "Bg5",
+        "Bb7",
+        "f3",
+        "h6",
+        "Bh4",
+        "d5",
+        "e3",
+        "Nbd7"
+      ],
+      "notes": {
+        "6": "Qc2 avoids any doubled pawns altogether, the point of the Classical move order: if Black trades on c3, White recaptures with the queen instead of a pawn.",
+        "8": "Trading the bishop for the knight is still reasonable even without damaging White's pawns, since Black gains time and heads for a solid, flexible set-up with ...b6 and ...Bb7.",
+        "14": "f3 prepares a broad e4 centre, the main point of recapturing with the queen instead of worrying about a damaged structure."
+      },
+      "idea": "Even without doubling White's pawns, Black equalises comfortably by fianchettoing the bishop and striking back in the centre with a well-timed ...d5 or ...c5."
+    },
+    {
+      "id": "rubinstein",
+      "name": "Rubinstein Variation",
+      "moves": [
+        "d4",
+        "Nf6",
+        "c4",
+        "e6",
+        "Nc3",
+        "Bb4",
+        "e3",
+        "O-O",
+        "Bd3",
+        "d5",
+        "Nf3",
+        "c5",
+        "O-O",
+        "Nc6",
+        "a3",
+        "Bxc3",
+        "bxc3",
+        "dxc4",
+        "Bxc4",
+        "Qc7"
+      ],
+      "notes": {
+        "6": "The modest e3 keeps development simple and sound; White is ready to meet ...d5 or ...c5 without walking into any pins or forks.",
+        "16": "Only now, once development is nearly complete, does Black resolve the central tension with ...Bxc3, finally damaging White's structure at a favourable moment."
+      },
+      "idea": "Develop naturally, challenge the centre with ...d5 and ...c5, and only trade the bishop once White's structure is actually worth damaging."
+    },
+    {
+      "id": "samisch",
+      "name": "Sämisch Variation",
+      "moves": [
+        "d4",
+        "Nf6",
+        "c4",
+        "e6",
+        "Nc3",
+        "Bb4",
+        "a3",
+        "Bxc3+",
+        "bxc3",
+        "c5",
+        "e3",
+        "Nc6",
+        "Bd3",
+        "O-O",
+        "Ne2",
+        "b6",
+        "O-O",
+        "Ba6"
+      ],
+      "notes": {
+        "2": "a3 immediately asks the bishop a question: trade now, or retreat and let White keep both bishops.",
+        "3": "Taking on c3 at once is the main point of meeting the Sämisch: double White's pawns right away before they can be avoided.",
+        "16": "The light-squared bishop swings to a6 to pressure the weak c4-pawn, directly exploiting the exact pawn White just doubled."
+      },
+      "idea": "Target the weak doubled c-pawns immediately with ...Ba6 and ...Na5, and keep the position closed enough that White's bishop pair cannot become dangerous."
+    },
+    {
+      "id": "leningrad",
+      "name": "Leningrad Variation",
+      "moves": [
+        "d4",
+        "Nf6",
+        "c4",
+        "e6",
+        "Nc3",
+        "Bb4",
+        "Bg5",
+        "h6",
+        "Bh4",
+        "c5",
+        "d5",
+        "d6",
+        "e3",
+        "Bxc3+",
+        "bxc3",
+        "e5"
+      ],
+      "notes": {
+        "2": "Bg5 pins the knight on f6 instead of developing quietly, a sharper try that invites complications.",
+        "9": "d5 gains space immediately, challenging Black to find active play rather than letting the position go fully quiet.",
+        "15": "Striking back with ...e5 fixes the centre and makes White's doubled c-pawns a long-term structural problem rather than a source of activity."
+      },
+      "idea": "Meet the early pin actively: challenge the centre with ...c5 and ...e5 rather than letting White consolidate a comfortable space advantage."
+    },
+    {
+      "id": "hubner",
+      "name": "Hübner Variation",
+      "moves": [
+        "d4",
+        "Nf6",
+        "c4",
+        "e6",
+        "Nc3",
+        "Bb4",
+        "e3",
+        "c5",
+        "Bd3",
+        "Nc6",
+        "Nf3",
+        "Bxc3+",
+        "bxc3",
+        "d6"
+      ],
+      "notes": {
+        "7": "Trading the bishop immediately, even before castling, is the point of the Hübner set-up: Black plans a quick ...e5 to fix the doubled pawns as a permanent weakness.",
+        "13": "d6 prepares ...e5 next, aiming to clamp down on the centre and make the bishop pair far less useful for White."
+      },
+      "idea": "Commit to the bishop trade early and follow up immediately with ...e5, turning White's doubled c-pawns into a long-term liability rather than a dynamic asset."
+    },
+    {
+      "id": "kasparov-system",
+      "name": "Romanishin-Kasparov System (4.Nf3)",
+      "moves": [
+        "d4",
+        "Nf6",
+        "c4",
+        "e6",
+        "Nc3",
+        "Bb4",
+        "Nf3",
+        "c5",
+        "g3",
+        "Ne4",
+        "Bd2",
+        "Nxd2",
+        "Qxd2",
+        "O-O",
+        "Bg2",
+        "d5",
+        "O-O",
+        "Nc6"
+      ],
+      "notes": {
+        "2": "4.Nf3 avoids the doubled pawns issue altogether by simply not committing the king knight to c3 capture risk, preparing a flexible fianchetto.",
+        "4": "g3 signals a Catalan-style set-up; the jump ...Ne4 immediately contests the long diagonal before White's bishop even gets there."
+      },
+      "idea": "Against the flexible 4.Nf3, jump the knight to e4 early to contest the long diagonal before White's bishop can fully control it, then develop naturally."
+    }
+  ],
+  "traps": [
+    {
+      "id": "e4-pin-trap",
+      "name": "The e4 overextension",
+      "moves": [
+        "d4",
+        "Nf6",
+        "c4",
+        "e6",
+        "Nc3",
+        "Bb4",
+        "e4",
+        "Nxe4"
+      ],
+      "notes": {
+        "3": "e4?? ignores the pin completely. The knight on c3 cannot recapture on e4 because it is pinned to the king on e1 by the bishop on b4 - Black simply wins a clean pawn."
+      },
+      "explain": "This is the entire point of 3...Bb4: any immediate central push that relies on the c3-knight doing double duty runs straight into this pin. Always check what a pinned piece is actually defending before pushing past it."
+    }
+  ]
+}

@@ -1,0 +1,148 @@
+{
+  "id": "larsens-opening",
+  "name": "Larsen's Opening",
+  "side": "white",
+  "eco": "A01",
+  "family": "flank",
+  "level": "novice",
+  "popularity": 2,
+  "summary": "White fianchettoes the queen bishop immediately with 1.b3, eyeing e5 and keeping every central option open.",
+  "history": "Named after Danish grandmaster Bent Larsen, who used it to beat Boris Spassky in the famous 1970 \"Match of the Century\".",
+  "ideas": {
+    "white": [
+      "Pressure e5 from the long diagonal from move one.",
+      "Stay flexible about the central pawns, choosing between e3/d4 or e4 depending on Black's set-up.",
+      "Often follow with Nf3, e3, Be2 or g3/Bg2 for a double fianchetto."
+    ],
+    "black": [
+      "Occupy the centre with ...e5 or ...d5 while White is still deciding on a plan."
+    ]
+  },
+  "structure": "Extremely flexible; White delays every central commitment, letting the bishop on b2 dictate the fight for e5.",
+  "keySquares": [
+    "e5",
+    "d5",
+    "c4"
+  ],
+  "lines": [
+    {
+      "id": "main",
+      "name": "Main line vs 1...e5",
+      "moves": [
+        "b3",
+        "e5",
+        "Bb2",
+        "Nc6",
+        "e3",
+        "Nf6",
+        "Bb5",
+        "Bd6",
+        "Nf3",
+        "Qe7",
+        "O-O",
+        "O-O"
+      ],
+      "notes": {
+        "2": "The bishop immediately presses e5, the single most important square in the whole opening.",
+        "6": "Bb5 pins the knight that defends e5 a second time, adding to the pressure."
+      },
+      "idea": "Keep piling pressure on e5 with the bishop and knight before committing to a central pawn structure."
+    },
+    {
+      "id": "vs-d5",
+      "name": "Meeting 1...d5",
+      "moves": [
+        "b3",
+        "d5",
+        "Bb2",
+        "Nc6",
+        "e3",
+        "Nf6",
+        "Bb5",
+        "Bd7",
+        "Nf3",
+        "e6",
+        "O-O",
+        "Bd6",
+        "c4"
+      ],
+      "notes": {
+        "10": "c4 finally strikes at the centre once development is complete, fighting for the d5 square from the flank."
+      },
+      "idea": "Against a ...d5 set-up, develop first and only strike with c4 once pieces support the central fight."
+    },
+    {
+      "id": "dutch-variation",
+      "name": "Nimzo-Larsen Dutch Variation",
+      "moves": [
+        "b3",
+        "f5",
+        "Bb2",
+        "Nf6",
+        "e3",
+        "e6",
+        "c4",
+        "Be7",
+        "Nf3",
+        "O-O",
+        "Be2",
+        "d6",
+        "O-O",
+        "Qe8"
+      ],
+      "notes": {
+        "2": "Against a Dutch-style set-up, the bishop on b2 is ideally placed against Black's weakened e6/e5 light squares."
+      },
+      "idea": "The long diagonal bishop is especially strong against Dutch-style pawn structures, which often weaken the a1-h8 diagonal."
+    },
+    {
+      "id": "indian-variation",
+      "name": "Indian Variation: 1...Nf6",
+      "moves": [
+        "b3",
+        "Nf6",
+        "Bb2",
+        "g6",
+        "c4",
+        "Bg7",
+        "Nc3",
+        "O-O",
+        "g3",
+        "d6",
+        "Bg2",
+        "e5",
+        "Nf3",
+        "Nc6"
+      ],
+      "notes": {
+        "8": "A double fianchetto reaches a position similar to a King's Indian with colours reversed and an extra tempo."
+      },
+      "idea": "Against a King's-Indian-style reply, mirror the plan with a double fianchetto and fight for the long diagonals."
+    }
+  ],
+  "traps": [
+    {
+      "id": "bxe5-fork-idea",
+      "name": "Central tactics after a careless ...d6",
+      "moves": [
+        "b3",
+        "e5",
+        "Bb2",
+        "d6",
+        "e3",
+        "Nc6",
+        "Bb5",
+        "Bd7",
+        "Nf3",
+        "Nf6",
+        "Bxc6",
+        "Bxc6",
+        "Nxe5"
+      ],
+      "notes": {
+        "12": "If Black defends e5 only with the d6-pawn and the pinned c6-knight, trading on c6 followed by Nxe5 simply wins the pawn outright, since recapturing with the bishop loses it back to a later d4 fork or the piece is just gone."
+      },
+      "explain": "Always count defenders and attackers of e5 carefully: a knight pinned to the king (or, here, no longer able to recapture usefully) stops defending the pawn, and White's whole opening revolves around this exact kind of tactic."
+    }
+  ]
+}

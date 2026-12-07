@@ -1,0 +1,175 @@
+{
+  "id": "reti-opening",
+  "name": "Réti Opening",
+  "side": "white",
+  "eco": "A04-A09",
+  "family": "flank",
+  "level": "intermediate",
+  "popularity": 3,
+  "summary": "White starts with 1.Nf3 and often follows with c4 and g3, delaying the central pawns to put maximum pressure on d5 from the flanks.",
+  "history": "Named after Richard Réti, whose famous 1924 win over Capablanca (helped by a Réti-Opening-inspired approach) demonstrated hypermodern ideas of controlling the centre with pieces rather than pawns.",
+  "ideas": {
+    "white": [
+      "Fianchetto the king bishop and pressure d5 without ever occupying the centre with pawns.",
+      "Transpose freely into the English, Catalan, or King's Indian Attack depending on Black's set-up.",
+      "Play c4 and d4 only once Black's plans are clear."
+    ],
+    "black": [
+      "Occupy the centre with ...d5 and ...e5 while development is still flexible, or meet pressure with a solid fianchetto of their own."
+    ]
+  },
+  "structure": "Hypermodern: pieces, not pawns, fight for the centre until the moment is right to strike with c4/d4 or e4.",
+  "keySquares": [
+    "d5",
+    "c4",
+    "e4"
+  ],
+  "lines": [
+    {
+      "id": "main",
+      "name": "Classical Réti vs ...d5",
+      "moves": [
+        "Nf3",
+        "d5",
+        "c4",
+        "c6",
+        "g3",
+        "Nf6",
+        "Bg2",
+        "Bf5",
+        "O-O",
+        "e6",
+        "d3",
+        "h6",
+        "Nbd2",
+        "Be7",
+        "Qb3",
+        "Qb6"
+      ],
+      "notes": {
+        "2": "c4 immediately pressures d5 from the flank instead of occupying the centre.",
+        "6": "The fianchetto completes the hypermodern set-up, putting long-term pressure on the long diagonal.",
+        "14": "Trading queens or fighting for the queenside with Qb3 is a common idea once development is finished."
+      },
+      "idea": "Pressure the centre with pieces first; only commit central pawns once Black's structure is fixed."
+    },
+    {
+      "id": "advance",
+      "name": "Advance Variation: 2.c4 d4",
+      "moves": [
+        "Nf3",
+        "d5",
+        "c4",
+        "d4",
+        "b4",
+        "Bg4",
+        "Qa4+",
+        "Nd7",
+        "Bb2",
+        "c5",
+        "bxc5"
+      ],
+      "notes": {
+        "4": "b4 is a gambit idea, offering a pawn to gain time and open lines against Black's advanced d4-pawn.",
+        "8": "Bb2 adds extra pressure down the long diagonal, aiming straight at the newly weak d4 and e5 squares."
+      },
+      "idea": "The pawn sacrifice with b4 opens lines quickly and targets the overextended d4-pawn, typical hypermodern compensation."
+    },
+    {
+      "id": "reti-accepted",
+      "name": "Réti Accepted",
+      "moves": [
+        "Nf3",
+        "d5",
+        "c4",
+        "dxc4",
+        "e3",
+        "Nf6",
+        "Bxc4",
+        "e6",
+        "O-O",
+        "c5",
+        "Qe2",
+        "Nc6",
+        "Rd1",
+        "Qc7"
+      ],
+      "notes": {
+        "6": "Recapturing the pawn with the bishop and following with quick development gives White an easy, pleasant game."
+      },
+      "idea": "Once the gambit pawn is regained, White usually stands at least as well as the equivalent Queen's Gambit Accepted structure, often better due to extra flexibility."
+    },
+    {
+      "id": "double-fianchetto",
+      "name": "Double Fianchetto Attack",
+      "moves": [
+        "Nf3",
+        "Nf6",
+        "g3",
+        "g6",
+        "b3",
+        "Bg7",
+        "Bb2",
+        "O-O",
+        "Bg2",
+        "d6",
+        "O-O",
+        "Nbd7",
+        "c4",
+        "e5",
+        "d3"
+      ],
+      "notes": {
+        "2": "Fianchettoing both bishops gives White total control over both long diagonals, a very solid and flexible plan against almost anything."
+      },
+      "idea": "The double fianchetto is nearly universal: it works well regardless of Black's set-up and avoids memorised theory entirely."
+    },
+    {
+      "id": "vs-e5",
+      "name": "Meeting 1...e5 (Reversed Alekhine)",
+      "moves": [
+        "Nf3",
+        "e5",
+        "Nxe5",
+        "d6",
+        "Nf3",
+        "Nf6",
+        "c4",
+        "Be7",
+        "Nc3",
+        "O-O",
+        "g3",
+        "Re8",
+        "Bg2",
+        "c6"
+      ],
+      "notes": {
+        "2": "Grabbing the pawn is perfectly safe since ...d6 only wins back a tempo, not material."
+      },
+      "idea": "Simply accept the offered pawn - Black regains it immediately with ...d6 and the game transposes into an ordinary but comfortable flank game."
+    }
+  ],
+  "traps": [
+    {
+      "id": "bg4-trick",
+      "name": "A tactical point in the Advance line",
+      "moves": [
+        "Nf3",
+        "d5",
+        "c4",
+        "d4",
+        "b4",
+        "Bg4",
+        "Qa4+",
+        "Bd7",
+        "Qb3",
+        "Bc6",
+        "Bb2"
+      ],
+      "notes": {
+        "6": "If Black tries to keep the bishop active with ...Bd7 instead of ...Nd7, the queen simply swings to b3 to hit b7 and d5-adjacent squares, keeping the initiative White paid a pawn for."
+      },
+      "explain": "Even when Black deviates from the main line, White's lead in development after the b4 gambit is usually enough to recover the pawn comfortably, often with an edge."
+    }
+  ]
+}

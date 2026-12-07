@@ -1,0 +1,188 @@
+{
+  "id": "philidor-defense",
+  "name": "Philidor Defense",
+  "side": "black",
+  "eco": "C41",
+  "family": "e4-e5",
+  "level": "beginner",
+  "popularity": 2,
+  "summary": "Black supports the e5 pawn immediately with 2...d6, accepting a slightly passive but very solid structure in exchange for simplicity and few sharp theoretical demands.",
+  "history": "Named after the great 18th-century French player François-André Danican Philidor, who famously declared that \"pawns are the soul of chess,\" this opening reflects his belief in solid pawn structure over immediate piece activity. The modern Hanham System, with an early ...Nd7, has made the opening considerably more respectable and is occasionally used even by elite grandmasters as a surprise weapon.",
+  "ideas": {
+    "white": [
+      "Build a full classical center with d4 and Nc3, since Black has committed to a slightly passive setup early.",
+      "Develop naturally and aim for a comfortable space advantage.",
+      "Watch for tactics along the e-file and the a2-g8 diagonal, since Black's setup can become cramped."
+    ],
+    "black": [
+      "Use the modern Hanham setup (...Nd7 before ...Nf6) to support e5 flexibly without blocking the other pieces.",
+      "Castle quickly and look for timely breaks with ...exd4 or ...c6/...Qc7 and ...b5 queenside expansion.",
+      "Avoid passive piece placement; the structure is solid but needs active piece play to avoid being squeezed."
+    ]
+  },
+  "structure": "A solid but somewhat cramped structure for Black, supporting e5 with d6 rather than challenging the center directly; success depends on finding active piece play despite the reduced space.",
+  "keySquares": [
+    "e5",
+    "d4",
+    "f7"
+  ],
+  "lines": [
+    {
+      "id": "hanham-main",
+      "name": "Hanham Variation, Main Line",
+      "moves": [
+        "e4",
+        "e5",
+        "Nf3",
+        "d6",
+        "d4",
+        "Nd7",
+        "Bc4",
+        "c6",
+        "O-O",
+        "Be7",
+        "Nc3",
+        "Ngf6",
+        "Re1",
+        "O-O",
+        "a4",
+        "exd4"
+      ],
+      "notes": {
+        "3": "Supporting the e5 pawn immediately, the defining move of the whole system.",
+        "5": "The modern Hanham move order develops the knight before blocking it in with ...Nf6.",
+        "7": "A solid, flexible move supporting a future ...d5 break and keeping the knight route open.",
+        "15": "Releasing the central tension at the right moment, once development is nearly complete."
+      },
+      "idea": "The modern, most respected treatment of the Philidor, flexible enough to avoid the worst passive reputation of the old main lines."
+    },
+    {
+      "id": "exchange-variation",
+      "name": "Exchange Variation",
+      "moves": [
+        "e4",
+        "e5",
+        "Nf3",
+        "d6",
+        "d4",
+        "exd4",
+        "Nxd4",
+        "Nf6",
+        "Nc3",
+        "Be7",
+        "Be2",
+        "O-O",
+        "O-O",
+        "Re8",
+        "f3",
+        "c6"
+      ],
+      "notes": {
+        "5": "Trading in the center immediately simplifies into an open, slightly more comfortable structure for Black.",
+        "13": "Developing and challenging the center, keeping the position flexible."
+      },
+      "idea": "A simpler, more open structure reached by trading central pawns early, easing Black's typical space problems."
+    },
+    {
+      "id": "improved-hanham",
+      "name": "Improved Hanham, with Nc3 Early",
+      "moves": [
+        "e4",
+        "e5",
+        "Nf3",
+        "d6",
+        "Bc4",
+        "Nd7",
+        "Nc3",
+        "c6",
+        "d4",
+        "Be7",
+        "O-O",
+        "Ngf6",
+        "Re1",
+        "O-O",
+        "a4",
+        "a5"
+      ],
+      "notes": {
+        "4": "Developing the bishop before committing to d4, a flexible alternative move order.",
+        "14": "Restraining a future b5 push and gaining a small space advantage on the queenside."
+      },
+      "idea": "A flexible move order reaching the same solid Hanham structure through a slightly different sequence."
+    },
+    {
+      "id": "philidor-countergambit",
+      "name": "Philidor Countergambit",
+      "moves": [
+        "e4",
+        "e5",
+        "Nf3",
+        "d6",
+        "d4",
+        "f5",
+        "Nc3",
+        "fxe4",
+        "Nxe4",
+        "d5",
+        "Neg5",
+        "e4",
+        "Ne5",
+        "Nf6",
+        "Bc4",
+        "Nc6"
+      ],
+      "notes": {
+        "3": "A sharp, old-fashioned countergambit, offering central tension for active piece play.",
+        "6": "Trading in the center immediately, leading to open, tactical complications.",
+        "10": "The knight retreats to a square that still eyes e4 and f7, keeping the position sharp."
+      },
+      "idea": "An old, aggressive try that trades structural solidity for immediate activity; rarely seen today but instructive for its tactics."
+    }
+  ],
+  "traps": [
+    {
+      "id": "greek-gift-style",
+      "name": "The Hasty exd4 Overlook",
+      "moves": [
+        "e4",
+        "e5",
+        "Nf3",
+        "d6",
+        "Bc4",
+        "Nd7",
+        "Ng5",
+        "Nh6",
+        "Bxf7+",
+        "Nxf7",
+        "Ne6",
+        "Qe7",
+        "Nxc7+",
+        "Kd8",
+        "Nxa8"
+      ],
+      "notes": {
+        "6": "Developing the knight to defend f7 looks natural, but the square it lands on has a critical flaw.",
+        "8": "Sacrificing the bishop drags the king's defender away from f7.",
+        "10": "Forking the queen and the rook on c7 and a8, winning material by force."
+      },
+      "explain": "The old main-line mistake 4...Nd7?! (blocking the dark bishop before ...Ngf6 is possible) allows 5.Bc4 Nh6?? (instead of the safer Hanham move order) 6.Bxf7+! Nxf7 7.Ne6!, forking the queen on d8 and winning material, since the knight cannot be captured without losing even more material. This is exactly why the modern Hanham move order plays ...Nd7 only once ...c6 and a safe setup are ready, and never allows the knight to block its own king bishop's best diagonal awkwardly."
+    }
+  ],
+  "plans": {
+    "white": [
+      "Build a full, comfortable center and look for tactics along open diagonals and the e-file.",
+      "Develop naturally and aim for a lasting space advantage given Black's slightly passive setup.",
+      "Watch for the moment Black's pieces become too cramped to coordinate effectively."
+    ],
+    "black": [
+      "Use the modern Hanham move order (...Nd7 before ...Ngf6) for maximum flexibility.",
+      "Find active piece play despite the reduced space; passive play lets White's edge grow.",
+      "Castle quickly and look for timely central or queenside pawn breaks."
+    ]
+  },
+  "mistakes": [
+    "Blocking in the king bishop with an early knight move before a safe setup is ready.",
+    "Playing too passively and letting the position become permanently cramped.",
+    "Releasing the central tension with ...exd4 before development is actually ready for it."
+  ]
+}

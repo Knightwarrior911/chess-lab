@@ -1,0 +1,143 @@
+{
+  "id": "bogo-indian",
+  "name": "Bogo-Indian Defense",
+  "side": "black",
+  "eco": "E11",
+  "family": "indian",
+  "level": "intermediate",
+  "popularity": 3,
+  "summary": "Black checks on b4 against 3.Nf3 instead of the Nimzo's 3.Nc3 Bb4, reaching a quieter, more flexible Indian structure.",
+  "history": "Named after Efim Bogoljubov, a World Championship challenger in the 1920s who favoured this flexible, slightly less theoretical alternative to the Queen's Indian and Nimzo-Indian.",
+  "ideas": {
+    "black": [
+      "Trade the bishop for the dark-squared bishop on d2 to simplify, or retreat it to e7 keeping more tension.",
+      "Follow up with a Queen's-Indian-style ...b6 and ...Bb7 fianchetto once the check is dealt with."
+    ],
+    "white": [
+      "Recapture naturally with 4.Bd2 or develop the knight with 4.Nbd2, keeping a small, safe space edge."
+    ]
+  },
+  "structure": "Similar to the Queen's Indian once the bishop trades off or retreats; generally quieter and less committal than the Nimzo-Indian.",
+  "keySquares": [
+    "e4",
+    "d5",
+    "c4"
+  ],
+  "lines": [
+    {
+      "id": "main-bd2",
+      "name": "Main line, 4.Bd2 Qe7",
+      "moves": [
+        "d4",
+        "Nf6",
+        "c4",
+        "e6",
+        "Nf3",
+        "Bb4+",
+        "Bd2",
+        "Qe7",
+        "g3",
+        "Nc6",
+        "Bg2",
+        "Bxd2+",
+        "Nbxd2",
+        "d6",
+        "O-O",
+        "e5",
+        "e3",
+        "O-O"
+      ],
+      "notes": {
+        "3": "Qe7 keeps the bishop on b4 for now, maintaining the pin and preparing to meet g3 flexibly with ...Nc6 and a central ...e5 break."
+      },
+      "idea": "Keep the bishop active with ...Qe7 rather than trading immediately, aiming for a quick ...e5 to claim central space."
+    },
+    {
+      "id": "bxd2-immediate",
+      "name": "Immediate trade, 4.Bd2 Bxd2+",
+      "moves": [
+        "d4",
+        "Nf6",
+        "c4",
+        "e6",
+        "Nf3",
+        "Bb4+",
+        "Bd2",
+        "Bxd2+",
+        "Qxd2",
+        "b6",
+        "g3",
+        "Bb7",
+        "Bg2",
+        "O-O",
+        "Nc3",
+        "d5",
+        "O-O",
+        "Nbd7"
+      ],
+      "notes": {
+        "7": "Trading right away transposes into a solid Queen's-Indian-style structure, simple and easy to play with no memorisation burden."
+      },
+      "idea": "Trading the bishop immediately is the simplest path: the resulting position resembles a calm Queen's Indian with easy, natural development."
+    },
+    {
+      "id": "vs-nbd2",
+      "name": "Meeting 4.Nbd2",
+      "moves": [
+        "d4",
+        "Nf6",
+        "c4",
+        "e6",
+        "Nf3",
+        "Bb4+",
+        "Nbd2",
+        "b6",
+        "g3",
+        "Bb7",
+        "Bg2",
+        "O-O",
+        "O-O",
+        "d5",
+        "a3",
+        "Be7",
+        "b4",
+        "c5"
+      ],
+      "notes": {
+        "2": "Nbd2 develops naturally instead of committing the bishop, keeping options flexible and avoiding any immediate trades."
+      },
+      "idea": "Against 4.Nbd2, continue with the standard Queen's-Indian-style fianchetto and strike in the centre with ...d5 and later ...c5."
+    }
+  ],
+  "traps": [
+    {
+      "id": "monticelli-trap",
+      "name": "Monticelli Trap",
+      "moves": [
+        "d4",
+        "Nf6",
+        "c4",
+        "e6",
+        "Nf3",
+        "Bb4+",
+        "Bd2",
+        "Bxd2+",
+        "Qxd2",
+        "b6",
+        "g3",
+        "Bb7",
+        "Bg2",
+        "O-O",
+        "Nc3",
+        "Ne4",
+        "Qc2",
+        "Nxc3",
+        "Ng5"
+      ],
+      "notes": {
+        "17": "Ng5! attacks both h7 (threatening mate with Qxh7#) and, after a knight retreat, the bishop on b7. Black must give up the exchange with either 17...Ne4 18.Bxe4 or 17...Qxg5 18.Bxb7, though real compensation (extra pawns, a slightly weaker White king) follows either way."
+      },
+      "explain": "Named after Mario Monticelli, who sprang this combination in 1926: once the knight lands on e4 and gets traded on c3, double-check whether Ng5 hits h7 and b7 at once before playing on autopilot."
+    }
+  ]
+}

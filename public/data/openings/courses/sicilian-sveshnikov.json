@@ -1,0 +1,228 @@
+{
+  "id": "sicilian-sveshnikov",
+  "name": "Sicilian Defense: Sveshnikov Variation",
+  "side": "black",
+  "eco": "B33",
+  "family": "sicilian",
+  "level": "advanced",
+  "popularity": 4,
+  "summary": "Black grabs central space with an early ...e5, accepting a weak d5 square and backward d-pawn in exchange for active piece play and the bishop pair in many lines.",
+  "history": "Pioneered by Soviet grandmaster Evgeny Sveshnikov in the 1970s despite skepticism from the chess establishment that the structural weaknesses were simply too severe, this opening was eventually vindicated at the very highest level once players like Kasparov and later Carlsen adopted it as a reliable fighting weapon. It remains one of the most theoretically rich and combative ways to meet 3.d4.",
+  "ideas": {
+    "white": [
+      "Occupy the d5 outpost with a knight, often supported by Bg5xf6 trades to remove Black's best defender of that square.",
+      "Target the backward d-pawn and the weakened queenside light squares after ...b5.",
+      "Consider the calmer Nxc6 or Nf3 retreat lines to avoid the sharpest main theory."
+    ],
+    "black": [
+      "Use the extra central space and the bishop pair (after ...gxf6) for active piece play.",
+      "Play ...f5 at the right moment to challenge White's central knight and gain kingside space.",
+      "Keep pieces active enough to compensate for the structural weaknesses on d5 and d6."
+    ]
+  },
+  "structure": "Black typically has doubled f-pawns after ...gxf6 but the bishop pair and a flexible pawn majority; White often parks a knight on d5 as a long-term positional trump that Black must constantly watch.",
+  "keySquares": [
+    "d5",
+    "f5",
+    "b5"
+  ],
+  "lines": [
+    {
+      "id": "main-line-chelyabinsk",
+      "name": "Main Line, Chelyabinsk Variation",
+      "moves": [
+        "e4",
+        "c5",
+        "Nf3",
+        "Nc6",
+        "d4",
+        "cxd4",
+        "Nxd4",
+        "Nf6",
+        "Nc3",
+        "e5",
+        "Ndb5",
+        "d6",
+        "Bg5",
+        "a6",
+        "Na3",
+        "b5",
+        "Bxf6",
+        "gxf6",
+        "Nd5",
+        "f5"
+      ],
+      "notes": {
+        "9": "Grabbing central space immediately, the defining move of the whole system.",
+        "10": "Jumping to b5 eyes the d6 weakness created by the central pawn push.",
+        "13": "Kicking the knight and gaining queenside space while preparing ...b5.",
+        "16": "Trading the bishop removes Black's best defender of the d5 square but hands over the bishop pair.",
+        "18": "Jumping into the outpost immediately, the thematic resource that defines this whole structure.",
+        "19": "Striking back in the center and on the kingside, the key counter-resource that makes the Sveshnikov fully playable for Black."
+      },
+      "idea": "The modern main tabiya: White gets a long-term outpost on d5 while Black gets active pieces and the bishop pair to compensate."
+    },
+    {
+      "id": "novosibirsk-variation",
+      "name": "Novosibirsk Variation",
+      "moves": [
+        "e4",
+        "c5",
+        "Nf3",
+        "Nc6",
+        "d4",
+        "cxd4",
+        "Nxd4",
+        "Nf6",
+        "Nc3",
+        "e5",
+        "Ndb5",
+        "d6",
+        "Bg5",
+        "a6",
+        "Na3",
+        "b5",
+        "Bxf6",
+        "gxf6",
+        "Nd5",
+        "Bg7"
+      ],
+      "notes": {
+        "19": "Developing the bishop instead of the immediate ...f5 push, a calmer but still fully fighting approach."
+      },
+      "idea": "A slightly more restrained treatment that still keeps all the thematic Sveshnikov ideas and piece activity."
+    },
+    {
+      "id": "anti-sveshnikov-nxc6",
+      "name": "Meeting the Exchange on c6",
+      "moves": [
+        "e4",
+        "c5",
+        "Nf3",
+        "Nc6",
+        "d4",
+        "cxd4",
+        "Nxd4",
+        "Nf6",
+        "Nc3",
+        "e5",
+        "Nxc6",
+        "bxc6",
+        "Bc4",
+        "Nxe4",
+        "Nxe4",
+        "d5"
+      ],
+      "notes": {
+        "10": "Trading immediately avoids the sharpest main theory, a common practical choice.",
+        "13": "Grabbing the e4 pawn is thematic here since the knight is temporarily undefended.",
+        "15": "Striking the center at once wins back the piece with a good position, since the knight on e4 has no safe retreat with tempo."
+      },
+      "idea": "A calmer sideline where Black still gets active piece play and a reasonable structure without the sharpest theoretical battles."
+    },
+    {
+      "id": "retreat-variation",
+      "name": "Meeting the Retreat Variation",
+      "moves": [
+        "e4",
+        "c5",
+        "Nf3",
+        "Nc6",
+        "d4",
+        "cxd4",
+        "Nxd4",
+        "Nf6",
+        "Nc3",
+        "e5",
+        "Nf3",
+        "Bb4",
+        "Bd3",
+        "d5",
+        "exd5",
+        "Nxd5"
+      ],
+      "notes": {
+        "10": "Retreating rather than jumping to b5 avoids the main theoretical complex entirely.",
+        "11": "Pinning the knight and preparing a quick central break.",
+        "13": "Striking in the center immediately, taking advantage of White's slightly passive setup."
+      },
+      "idea": "A solid way to meet White's attempt to sidestep the main theoretical battles while still fighting for full equality."
+    },
+    {
+      "id": "bird-variation",
+      "name": "Bird Variation",
+      "moves": [
+        "e4",
+        "c5",
+        "Nf3",
+        "Nc6",
+        "d4",
+        "cxd4",
+        "Nxd4",
+        "Nf6",
+        "Nc3",
+        "e5",
+        "Ndb5",
+        "d6",
+        "Bg5",
+        "a6",
+        "Na3",
+        "Be6"
+      ],
+      "notes": {
+        "15": "Developing the bishop immediately instead of the more committal ...b5, a flexible alternative main line."
+      },
+      "idea": "A flexible treatment that delays the sharpest commitments while still fighting for full central and piece activity."
+    }
+  ],
+  "traps": [
+    {
+      "id": "nd5-overextension",
+      "name": "The Overeager Nd5 Sacrifice",
+      "moves": [
+        "e4",
+        "c5",
+        "Nf3",
+        "Nc6",
+        "d4",
+        "cxd4",
+        "Nxd4",
+        "Nf6",
+        "Nc3",
+        "e5",
+        "Ndb5",
+        "d6",
+        "Bg5",
+        "a6",
+        "Bxf6",
+        "gxf6",
+        "Na3",
+        "f5",
+        "Nd5",
+        "Bg7"
+      ],
+      "notes": {
+        "17": "Retreating the knight is necessary since it has nowhere useful to go otherwise.",
+        "18": "Striking the center and the knight on d5 at once, keeping full control of the position."
+      },
+      "explain": "If White tries to jump into d5 too early without first provoking weaknesses, 17...f5! simply kicks the knight and Black consolidates with a fully comfortable position and the bishop pair, since the knight on d5 has no real support yet. Patience in establishing the d5 outpost (via a timely c4 or after further trades) is essential; jumping in prematurely just loses time."
+    }
+  ],
+  "plans": {
+    "white": [
+      "Trade off Black's best defender of d5 (the knight on f6) before establishing a knight there permanently.",
+      "Target the backward d6 pawn and the light squares around it with pieces, not just pawns.",
+      "Consider sidestepping the sharpest theory with an early Nxc6 or Nf3 retreat if less preparation is desired."
+    ],
+    "black": [
+      "Use the extra space and the bishop pair actively; passive play lets White's structural edge show.",
+      "Play ...f5 at the right moment to challenge any knight that lands on d5 prematurely.",
+      "Keep the king safe, since the position can open up quickly once pieces start trading."
+    ]
+  },
+  "mistakes": [
+    "Jumping a knight into d5 before it is properly supported, allowing a simple ...f5 to kick it away.",
+    "Playing passively with the bishop pair instead of using the pieces actively to compensate for structural weaknesses.",
+    "Forgetting that the backward d6 pawn needs constant attention from both sides throughout the middlegame."
+  ]
+}

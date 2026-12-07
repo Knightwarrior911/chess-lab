@@ -1,0 +1,253 @@
+{
+  "id": "french-defense",
+  "name": "French Defense",
+  "side": "black",
+  "eco": "C00-C19",
+  "family": "french",
+  "level": "intermediate",
+  "popularity": 4,
+  "summary": "Black plays the solid ...e6 before ...d5, accepting a temporarily hemmed-in light-squared bishop in exchange for a rock-solid pawn chain and good central control.",
+  "history": "Named after a correspondence match between the cities of Paris and London in 1834, the French Defense has been a reliable weapon for generations of positional players, from Aron Nimzowitsch and Mikhail Botvinnik to modern practitioners of its many systems. Its reputation for being slightly passive is balanced by its resilience: the solid pawn chain is genuinely difficult to break by force.",
+  "ideas": {
+    "white": [
+      "Gain space with an early e5, locking the center and attacking the kingside while Black's light bishop is boxed in.",
+      "Pin the knight with Bg5 (Classical/Winawer) or play the modern Tarrasch setup with Nd2.",
+      "Target the light squares around Black's king once the dark-squared bishop trades off or the center locks."
+    ],
+    "black": [
+      "Challenge the center immediately with ...c5, the standard French break.",
+      "Find a good diagonal or trade for the problem light-squared bishop before it becomes permanently boxed in.",
+      "Counterattack on the queenside in the Winawer, or generate piece play against White's center in the Classical and Tarrasch."
+    ]
+  },
+  "structure": "A locked or semi-locked pawn chain (often d4-e5 vs d5-e6-c5) is typical, with play revolving around who can first open lines to attack the base or tip of the chain; the French bishop on c8 is the recurring strategic problem Black must solve.",
+  "keySquares": [
+    "e5",
+    "d4",
+    "c3",
+    "e6"
+  ],
+  "lines": [
+    {
+      "id": "winawer-main",
+      "name": "Winawer Variation, Main Line",
+      "moves": [
+        "e4",
+        "e6",
+        "d4",
+        "d5",
+        "Nc3",
+        "Bb4",
+        "e5",
+        "c5",
+        "a3",
+        "Bxc3+",
+        "bxc3",
+        "Ne7",
+        "Qg4",
+        "O-O",
+        "Bd3",
+        "Nbc6"
+      ],
+      "notes": {
+        "5": "Pinning the knight immediately, the sharp and combative hallmark of the Winawer.",
+        "7": "Challenging the center at once, since the pin and the space gain go together thematically.",
+        "8": "Forcing the question of the bishop, trading the doubled c-pawns for the bishop pair.",
+        "9": "Accepting the doubled pawns in exchange for the bishop pair, the main strategic trade-off of the whole variation.",
+        "12": "The queen swings to the kingside immediately, the sharpest and most testing try against the Winawer.",
+        "13": "Castling into apparent danger is well-analyzed and considered sound with precise play."
+      },
+      "idea": "The sharpest and most combative French system, where Black accepts structural damage for the bishop pair and dynamic chances."
+    },
+    {
+      "id": "classical-burn",
+      "name": "Classical Variation, Burn Variation",
+      "moves": [
+        "e4",
+        "e6",
+        "d4",
+        "d5",
+        "Nc3",
+        "Nf6",
+        "Bg5",
+        "dxe4",
+        "Nxe4",
+        "Be7",
+        "Bxf6",
+        "Bxf6",
+        "Nf3",
+        "O-O",
+        "Bd3",
+        "Nd7"
+      ],
+      "notes": {
+        "7": "Breaking the pin immediately by trading in the center, a solid and well-tested approach.",
+        "10": "Trading off the dark-squared bishop simplifies the position and removes a key attacking piece.",
+        "15": "Developing the last minor piece and preparing central or queenside play."
+      },
+      "idea": "A solid, simplifying approach that trades off key attacking pieces early and reaches a comfortable structure."
+    },
+    {
+      "id": "advance-main",
+      "name": "Advance Variation, Main Line",
+      "moves": [
+        "e4",
+        "e6",
+        "d4",
+        "d5",
+        "e5",
+        "c5",
+        "c3",
+        "Nc6",
+        "Nf3",
+        "Qb6",
+        "a3",
+        "Nh6",
+        "b4",
+        "cxd4",
+        "cxd4",
+        "Nf5"
+      ],
+      "notes": {
+        "4": "Locking the center with e5 immediately, the main strategic idea of the Advance Variation.",
+        "6": "Striking at the base of the pawn chain is the standard French plan against a locked center.",
+        "9": "Pressuring d4 and the whole pawn chain, the thematic plan whenever White locks the center this way.",
+        "11": "An unusual but logical square, since f5 or g4 would both block the kingside's own development.",
+        "15": "Attacking the chain from a new angle, generating pressure on d4 from the kingside knight as well."
+      },
+      "idea": "A classic strategic battle where Black attacks the base of White's pawn chain while navigating the boxed-in light-squared bishop."
+    },
+    {
+      "id": "tarrasch-closed",
+      "name": "Tarrasch Variation, Closed Line",
+      "moves": [
+        "e4",
+        "e6",
+        "d4",
+        "d5",
+        "Nd2",
+        "Nf6",
+        "e5",
+        "Nfd7",
+        "Bd3",
+        "c5",
+        "c3",
+        "Nc6",
+        "Ne2",
+        "cxd4",
+        "cxd4",
+        "Qb6"
+      ],
+      "notes": {
+        "4": "The modern, flexible Tarrasch move order avoids the pin on f6 entirely.",
+        "6": "Locking the center again, following the same thematic Advance-style plan.",
+        "9": "Challenging the center from the usual French angle.",
+        "15": "Pressuring d4 is the standard follow-up whenever White's center locks this way."
+      },
+      "idea": "A flexible, modern main line that avoids the sharpest Winawer and Classical theory while still fighting for full central counterplay."
+    },
+    {
+      "id": "exchange-variation",
+      "name": "Exchange Variation",
+      "moves": [
+        "e4",
+        "e6",
+        "d4",
+        "d5",
+        "exd5",
+        "exd5",
+        "Nf3",
+        "Nf6",
+        "Bd3",
+        "Bd6",
+        "O-O",
+        "O-O",
+        "Re1",
+        "Bg4",
+        "c3",
+        "Nbd7"
+      ],
+      "notes": {
+        "4": "Trading immediately leads to a symmetric structure, often chosen for a quieter, more drawish game.",
+        "9": "Developing naturally in the resulting open, symmetric position."
+      },
+      "idea": "A symmetric, less theoretical structure where small piece-activity advantages decide the game rather than deep opening preparation."
+    },
+    {
+      "id": "milner-barry-defense",
+      "name": "Advance Variation, Meeting the Milner-Barry Gambit",
+      "moves": [
+        "e4",
+        "e6",
+        "d4",
+        "d5",
+        "e5",
+        "c5",
+        "c3",
+        "Nc6",
+        "Nf3",
+        "Qb6",
+        "Bd3",
+        "cxd4",
+        "cxd4",
+        "Bd7",
+        "O-O",
+        "Nxd4"
+      ],
+      "notes": {
+        "10": "White offers the d4 pawn for rapid development and attacking chances against the king stuck in the center.",
+        "15": "Accepting the pawn is well-analyzed and considered sound, though Black must defend precisely for some time."
+      },
+      "idea": "A sharp gambit try that Black can meet by accepting the pawn and defending accurately through the resulting complications."
+    }
+  ],
+  "traps": [
+    {
+      "id": "greedy-bxb5-trap",
+      "name": "The Careless Qxb2 Grab",
+      "moves": [
+        "e4",
+        "e6",
+        "d4",
+        "d5",
+        "Nc3",
+        "Nf6",
+        "Bg5",
+        "Be7",
+        "e5",
+        "Nfd7",
+        "Bxe7",
+        "Qxe7",
+        "f4",
+        "O-O",
+        "Nf3",
+        "c5",
+        "Qd2",
+        "Nc6",
+        "O-O-O",
+        "a6"
+      ],
+      "notes": {
+        "16": "Pressuring the center is thematic, but grabbing material too early can be risky if the king is not yet safe."
+      },
+      "explain": "This Classical structure shows the central French lesson around premature pawn grabs: once queens and several pieces have been exchanged in the center, always double-check whether a pawn like d4 is really hanging or defended by an in-between tactic (like an exposed king on an open file) before reaching for it. Calculate concretely rather than grabbing automatically."
+    }
+  ],
+  "plans": {
+    "white": [
+      "Gain space with e5 and attack the base of Black's pawn chain or the kingside directly.",
+      "Trade off Black's light-squared bishop's best diagonal before it becomes active via ...b6 and ...Ba6/Bb7.",
+      "In the Winawer, race for a kingside attack to justify the structural damage from bxc3."
+    ],
+    "black": [
+      "Challenge the center with ...c5 at the earliest good opportunity.",
+      "Find activity for the light-squared bishop, either via ...b6 or by trading it off entirely.",
+      "In locked structures, attack the base of the pawn chain rather than its tip."
+    ]
+  },
+  "mistakes": [
+    "Leaving the light-squared bishop permanently boxed in without ever finding it activity.",
+    "Grabbing a central pawn without checking for tactics tied to an exposed king on an open file.",
+    "Attacking the tip of a locked pawn chain instead of its base, the classic structural mistake in these positions."
+  ]
+}

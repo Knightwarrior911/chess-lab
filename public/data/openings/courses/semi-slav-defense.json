@@ -1,0 +1,230 @@
+{
+  "id": "semi-slav-defense",
+  "name": "Semi-Slav Defense",
+  "side": "black",
+  "eco": "D43-D49",
+  "family": "d4-d5",
+  "level": "advanced",
+  "popularity": 4,
+  "summary": "Black plays both ...c6 and ...e6, keeping the position maximally flexible at the cost of temporarily boxing in the light-squared bishop; leads to the sharp Meran and Botvinnik systems.",
+  "history": "One of the most heavily analysed openings in chess history, a battleground for World Championship matches from Botvinnik through Kramnik and Anand.",
+  "ideas": {
+    "black": [
+      "In the Meran, grab the b5-c4 pawn duo and race for queenside counterplay.",
+      "In the Botvinnik Variation, give up the bishop pair and accept a wild, computer-analysed structure in exchange for connected passed pawns.",
+      "In the Noteboom, keep an extra pawn on c4/b4 supported by the pin from ...Bb4."
+    ],
+    "white": [
+      "Meet the Meran with the sharp 11.Nxb5 piece sacrifice for a long-term initiative."
+    ]
+  },
+  "structure": "Highly varied: can be the sharp Meran queenside-race structure, the chaotic Botvinnik pawn-storm structure, or the Noteboom's connected passed pawns.",
+  "keySquares": [
+    "e4",
+    "d5",
+    "c4"
+  ],
+  "lines": [
+    {
+      "id": "meran-main",
+      "name": "Meran Variation, main line",
+      "moves": [
+        "d4",
+        "d5",
+        "c4",
+        "c6",
+        "Nc3",
+        "Nf6",
+        "Nf3",
+        "e6",
+        "e3",
+        "Nbd7",
+        "Bd3",
+        "dxc4",
+        "Bxc4",
+        "b5",
+        "Bd3",
+        "a6",
+        "e4",
+        "c5",
+        "e5",
+        "cxd4",
+        "Nxb5"
+      ],
+      "notes": {
+        "12": "Grabbing the b5-c4 pawn pair and racing with ...a6 and ...c5 is the heart of the whole Meran strategy.",
+        "16": "White's central e4-e5 push and the following Nxb5 piece sacrifice is the critical main line; Black must know the theory here precisely."
+      },
+      "idea": "Race for queenside counterplay with ...b5, ...a6 and ...c5; be ready for the critical 11.Nxb5 piece sacrifice and know the forced continuation."
+    },
+    {
+      "id": "meran-nxb5-follow",
+      "name": "Meran: the critical piece sac continued",
+      "moves": [
+        "d4",
+        "d5",
+        "c4",
+        "c6",
+        "Nc3",
+        "Nf6",
+        "Nf3",
+        "e6",
+        "e3",
+        "Nbd7",
+        "Bd3",
+        "dxc4",
+        "Bxc4",
+        "b5",
+        "Bd3",
+        "a6",
+        "e4",
+        "c5",
+        "e5",
+        "cxd4",
+        "Nxb5",
+        "axb5",
+        "exf6",
+        "Qb6",
+        "fxg7",
+        "Bxg7",
+        "O-O"
+      ],
+      "notes": {
+        "20": "White has three connected pawns plus ongoing attacking chances for the piece; Black must untangle the king and consolidate the extra material carefully."
+      },
+      "idea": "After the critical sacrifice, Black must return some material at the right moment to finish development safely; greed here is heavily punished."
+    },
+    {
+      "id": "botvinnik",
+      "name": "Botvinnik Variation",
+      "moves": [
+        "d4",
+        "d5",
+        "c4",
+        "c6",
+        "Nc3",
+        "Nf6",
+        "Nf3",
+        "e6",
+        "Bg5",
+        "dxc4",
+        "e4",
+        "b5",
+        "e5",
+        "h6",
+        "Bh4",
+        "g5",
+        "Nxg5",
+        "hxg5",
+        "Bxg5"
+      ],
+      "notes": {
+        "6": "Grabbing the c4-pawn and holding it with ...b5 leads directly into one of the sharpest and most heavily analysed positions in chess.",
+        "12": "Accepting the piece sacrifice on g5 leads to wild complications where both kings come under fire; deep preparation matters enormously here."
+      },
+      "idea": "The Botvinnik Variation is pure, sharp theory: know the critical lines or avoid it entirely in favour of the calmer Meran or Moscow systems."
+    },
+    {
+      "id": "moscow",
+      "name": "Moscow Variation",
+      "moves": [
+        "d4",
+        "d5",
+        "c4",
+        "c6",
+        "Nc3",
+        "Nf6",
+        "Nf3",
+        "e6",
+        "Bg5",
+        "h6",
+        "Bxf6",
+        "Qxf6",
+        "e3",
+        "Nd7",
+        "Bd3",
+        "dxc4",
+        "Bxc4",
+        "g6"
+      ],
+      "notes": {
+        "8": "Trading the bishop for the knight simplifies matters and avoids the wildest Botvinnik complications while keeping a sound, flexible structure."
+      },
+      "idea": "The quieter Moscow Variation keeps most of the Semi-Slav's structural benefits while sidestepping the deepest, most memorisation-heavy theory."
+    },
+    {
+      "id": "noteboom",
+      "name": "Noteboom Variation",
+      "moves": [
+        "d4",
+        "d5",
+        "c4",
+        "e6",
+        "Nc3",
+        "c6",
+        "Nf3",
+        "dxc4",
+        "a4",
+        "Bb4",
+        "e3",
+        "b5"
+      ],
+      "notes": {
+        "8": "Black grabs the pawn and defends it with ...Bb4, pinning the knight on c3 so it cannot simply recapture on b5."
+      },
+      "idea": "The whole point of the Noteboom is that the pin on c3 stops White from winning back the pawn immediately, often leading to connected, dangerous passed pawns for Black later."
+    }
+  ],
+  "traps": [
+    {
+      "id": "noteboom-pin-pitfall",
+      "name": "The Noteboom pin pitfall",
+      "moves": [
+        "d4",
+        "d5",
+        "c4",
+        "e6",
+        "Nc3",
+        "c6",
+        "Nf3",
+        "dxc4",
+        "a4",
+        "Bb4",
+        "e3",
+        "b5",
+        "axb5",
+        "cxb5"
+      ],
+      "notes": {
+        "13": "The pawn on b5 looks loose, but the knight on c3 is pinned to White's own king on e1 by the bishop on b4: Nxb5 is simply illegal while the pin holds, since it would expose the king to check."
+      },
+      "explain": "As long as the bishop stays on b4 and White's king is still on e1, the knight on c3 cannot touch the pawn on b5 at all - White must break the pin first (with Nd2, Qc2 or Bd2) before even thinking about winning the pawn back; always check for pins before counting on a recapture."
+    },
+    {
+      "id": "abrahams-variation",
+      "name": "Abrahams Variation",
+      "moves": [
+        "d4",
+        "d5",
+        "c4",
+        "e6",
+        "Nc3",
+        "c6",
+        "Nf3",
+        "dxc4",
+        "a4",
+        "Bb4",
+        "e3",
+        "Bxc3+",
+        "bxc3",
+        "b5",
+        "axb5",
+        "cxb5"
+      ],
+      "notes": {
+        "8": "Giving up the bishop immediately for the knight avoids any pin-related tricks and simplifies into a structure with connected passed queenside pawns for Black."
+      },
+      "explain": "Trading the bishop right away (the Abrahams move order) is a safer, more forcing way to reach the same kind of favourable queenside pawn mass without memorising as much sharp theory."
+    }
+  ]
+}

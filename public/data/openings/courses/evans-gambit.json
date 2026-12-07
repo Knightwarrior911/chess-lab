@@ -1,0 +1,229 @@
+{
+  "id": "evans-gambit",
+  "name": "Evans Gambit",
+  "side": "white",
+  "eco": "C51-C52",
+  "family": "e4-e5",
+  "level": "intermediate",
+  "popularity": 3,
+  "summary": "White sacrifices the b-pawn with 4.b4 to deflect the bishop, then builds a massive center with c3 and d4 and races to attack before Black can untangle.",
+  "history": "Invented by Welsh sea captain William Evans in the 1820s, the gambit became the favorite weapon of the Romantic era, scoring brilliancies for Anderssen, Morphy, and Chigorin. It fell out of favor for over a century until Garry Kasparov revived it to stunning effect against Viswanathan Anand in 1995, proving the old gambit still had real venom.",
+  "ideas": {
+    "white": [
+      "Spend a pawn to gain a tempo on the bishop and seize the center with c3 and d4.",
+      "Keep developing with every move; the compensation is dynamic, not structural, so slow play loses the point of the gambit.",
+      "Aim the queen at b3 or a4 to pressure f7 and b7 at the same time."
+    ],
+    "black": [
+      "Accept the pawn but return it at the right moment to finish development safely.",
+      "Decline with ...Bb6 to avoid complications while keeping an extra tempo.",
+      "Castle as quickly as possible; the gambit's whole point is to attack an uncastled king."
+    ]
+  },
+  "structure": "White typically ends up with pawns on c3/d4 (or d5) facing a Black pawn on d6 or d5; the position is open and piece activity decides more than the long-term pawn count.",
+  "keySquares": [
+    "d5",
+    "f7",
+    "b4"
+  ],
+  "lines": [
+    {
+      "id": "anderssen-fraser-attack",
+      "name": "Anderssen Variation, Fraser Attack",
+      "moves": [
+        "e4",
+        "e5",
+        "Nf3",
+        "Nc6",
+        "Bc4",
+        "Bc5",
+        "b4",
+        "Bxb4",
+        "c3",
+        "Bc5",
+        "d4",
+        "exd4",
+        "O-O",
+        "d6",
+        "cxd4",
+        "Bb6",
+        "Nc3",
+        "Bg4",
+        "Qa4"
+      ],
+      "notes": {
+        "6": "The gambit move: White offers the b-pawn to pull the bishop off the a7-g1 diagonal and win time for development.",
+        "9": "Retreating to c5 keeps the extra pawn and avoids further complications, the most common reply.",
+        "12": "White castles rather than recapturing on d4 immediately, keeping the initiative and development lead the gambit is all about.",
+        "18": "The queen swings to a4, pinning the knight on c6 against the undefended bishop on g4 and preparing to meet ...Bxf3 with threats of its own."
+      },
+      "idea": "The classical main line: White accepts being a pawn down for a big center and a dangerous lead in development."
+    },
+    {
+      "id": "evans-declined",
+      "name": "Evans Gambit Declined",
+      "moves": [
+        "e4",
+        "e5",
+        "Nf3",
+        "Nc6",
+        "Bc4",
+        "Bc5",
+        "b4",
+        "Bb6",
+        "a4",
+        "a6",
+        "c3",
+        "Nf6",
+        "d4",
+        "d6"
+      ],
+      "notes": {
+        "7": "Declining the pawn with Bb6 sidesteps all the sharp theory while still letting White overextend the queenside pawns.",
+        "8": "The useful move a4 stops Black from ever playing ...a5 to challenge the b4 pawn comfortably, and threatens a5 itself.",
+        "12": "White still gets a full center with d4, so Black has avoided the gambit but not the fight for space."
+      },
+      "idea": "A safe way for Black to avoid memorized gambit theory, though White still gets a pleasant, space-gaining position."
+    },
+    {
+      "id": "compensation-variation",
+      "name": "Compensation Variation",
+      "moves": [
+        "e4",
+        "e5",
+        "Nf3",
+        "Nc6",
+        "Bc4",
+        "Bc5",
+        "b4",
+        "Bxb4",
+        "c3",
+        "Ba5",
+        "d4",
+        "exd4",
+        "O-O",
+        "dxc3",
+        "Qb3",
+        "Qf6",
+        "e5",
+        "Qg6",
+        "Nxc3"
+      ],
+      "notes": {
+        "9": "Keeping the bishop on the a5-e1 diagonal maintains the pin on c3 instead of retreating passively.",
+        "13": "Taking a second pawn is greedy, but White is not trying to win material back slowly — the attack is the real compensation.",
+        "14": "The queen jumps to b3, hitting f7 and b7 together and forcing Black to find only moves.",
+        "16": "A timely pawn push gains yet another tempo on the queen while opening lines for White's pieces.",
+        "18": "With all the sacrificed pawns regained and a huge lead in development, White's attack is in full swing."
+      },
+      "idea": "A sharp main line where Black grabs a second pawn but White regains the material with interest and a raging attack."
+    },
+    {
+      "id": "anderssen-cordel-line",
+      "name": "Anderssen Variation, Cordel Line",
+      "moves": [
+        "e4",
+        "e5",
+        "Nf3",
+        "Nc6",
+        "Bc4",
+        "Bc5",
+        "b4",
+        "Bxb4",
+        "c3",
+        "Be7",
+        "d4",
+        "Na5",
+        "Be2",
+        "exd4",
+        "Qxd4",
+        "Nf6",
+        "e5",
+        "Nc6",
+        "Qd3"
+      ],
+      "notes": {
+        "9": "Retreating all the way to e7 gives up the bishop pair fight but keeps the extra pawn as safely as possible.",
+        "11": "Counterattacking the bishop on c4 wins back a tempo, a typical defensive resource in this gambit.",
+        "14": "White recaptures with the queen, keeping pieces active and pressuring the long diagonal toward g7."
+      },
+      "idea": "A solid defensive setup for Black that still leaves White with open lines and easy development for the pawn."
+    },
+    {
+      "id": "paulsen-defense",
+      "name": "Paulsen Defense",
+      "moves": [
+        "e4",
+        "e5",
+        "Nf3",
+        "Nc6",
+        "Bc4",
+        "Bc5",
+        "b4",
+        "Bxb4",
+        "c3",
+        "Bd6",
+        "d4",
+        "Qe7",
+        "O-O",
+        "Nf6",
+        "Re1"
+      ],
+      "notes": {
+        "9": "Tucking the bishop onto d6 blocks White's d-pawn and is one of the most solid ways to hang onto the extra pawn.",
+        "11": "Castling first and keeping the queen on e7 supports a quick ...Nf6 and keeps the king safe before anything else happens."
+      },
+      "idea": "A rock-solid defensive setup where Black returns the pawn only when forced to, relying on a safe king and simple development."
+    }
+  ],
+  "traps": [
+    {
+      "id": "evans-declined-nxe5-trick",
+      "name": "Evans Gambit Declined, Knight Sacrifice Trick",
+      "moves": [
+        "e4",
+        "e5",
+        "Nf3",
+        "Nc6",
+        "Bc4",
+        "Bc5",
+        "b4",
+        "Bb6",
+        "b5",
+        "Na5",
+        "Nxe5",
+        "Qg5",
+        "Qf3",
+        "Qxe5",
+        "Qxf7+",
+        "Kd8",
+        "Bb2"
+      ],
+      "notes": {
+        "8": "Pushing the pawn to b5 gains more space and kicks the knight toward the rim on a5, where it is briefly out of play.",
+        "10": "White sacrifices the knight on e5, since the fork that follows is not actually dangerous.",
+        "11": "The natural-looking fork on e5 and g2 looks strong, but White has a cool response ready.",
+        "12": "Defending everything at once, the queen covers g2 and keeps the attack on track.",
+        "14": "With the queens traded off the board, White crashes through on f7 instead."
+      },
+      "explain": "After 8.b5 Na5 9.Nxe5!, the apparent fork with 9...Qg5 is met by 10.Qf3!, defending g2 and f7 while keeping everything protected. After 10...Qxe5 11.Qxf7+ Kd8 12.Bb2, White's pieces swarm the black king for a pawn, with the misplaced knight on a5 unable to help the defense."
+    }
+  ],
+  "plans": {
+    "white": [
+      "Keep developing with tempo-gaining moves rather than trying to win the pawn back immediately.",
+      "Point the queen at f7 or b7 as soon as possible to keep Black on the defensive.",
+      "Open the center with d4 and e5 pushes even at the cost of further material if it keeps the initiative."
+    ],
+    "black": [
+      "Return the extra pawn at a sensible moment to finish development and get the king to safety.",
+      "Avoid greedy pawn-grabbing moves that leave pieces undeveloped.",
+      "Consider declining the gambit with ...Bb6 for a calmer game."
+    ]
+  },
+  "mistakes": [
+    "Accepting the gambit and then trying to hold every extra pawn instead of finishing development.",
+    "Moving the a5-bishop or a5-knight to the rim without a clear follow-up, wasting time.",
+    "As White, slowing down to win back material instead of keeping pieces flowing toward the king."
+  ]
+}

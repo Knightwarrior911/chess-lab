@@ -1,0 +1,130 @@
+{
+  "id": "u17-l04",
+  "unit": "u17",
+  "title": "King in Front of the Pawn",
+  "level": "novice",
+  "minutes": 7,
+  "summary": "See why escorting the pawn with your king beats pushing it alone.",
+  "objectives": [
+    "Recognise the simple escort win",
+    "Avoid pushing a pawn too far ahead of its own king",
+    "Choose a king move over a premature pawn push"
+  ],
+  "steps": [
+    {
+      "t": "say",
+      "fen": "8/4K3/4P3/8/8/8/8/k7 w - - 0 1",
+      "say": "When your king walks in front of its own pawn, escorting it forward, winning becomes simple. The black king here is nowhere close, so this pawn will queen in only a handful of moves."
+    },
+    {
+      "t": "demo",
+      "fen": "8/4K3/4P3/8/8/8/8/k7 w - - 0 1",
+      "say": "Watch the escort in action.",
+      "moves": [
+        "Kd7",
+        "Ka2",
+        "e7",
+        "Ka3",
+        "e8=Q"
+      ],
+      "notes": [
+        "The king steps aside, clearing the path.",
+        "Black is far too distant to matter.",
+        "The pawn advances one more step.",
+        null,
+        "A new queen appears. This is the simplest kind of win in the whole endgame."
+      ]
+    },
+    {
+      "t": "say",
+      "fen": "4k3/8/8/8/4P3/8/4K3/8 w - - 0 1",
+      "say": "Compare that with this position. The pawn already stands on e four, but White is king is still two ranks behind, on e two, and Black is king already occupies the best defensive square directly in front of the pawn."
+    },
+    {
+      "t": "quiz",
+      "fen": "4k3/8/8/8/4P3/8/4K3/8 w - - 0 1",
+      "q": "With the king so far behind, can White still force this pawn through?",
+      "choices": [
+        "No, this is only a draw, the king cannot win the fight for the key squares in time",
+        "Yes, pushing the pawn immediately wins at once",
+        "Yes, because White is a pawn ahead",
+        "No, because White is already stalemated"
+      ],
+      "answer": 0,
+      "explain": "A lone pawn that runs ahead of its own king simply gets blockaded. The king must join the fight for the key squares first."
+    },
+    {
+      "t": "demo",
+      "fen": "4k3/8/8/8/4P3/8/4K3/8 w - - 0 1",
+      "say": "Watch White try to improve and Black calmly hold the balance.",
+      "moves": [
+        "Ke3",
+        "Kf7",
+        "Kd4",
+        "Ke6"
+      ],
+      "notes": [
+        "White heads toward the centre.",
+        "Black mirrors, keeping the king in front of the pawn.",
+        "White tries the other side.",
+        "Black keeps shadowing. White can never win the key squares this way."
+      ]
+    },
+    {
+      "t": "say",
+      "fen": "4k3/8/8/8/4P3/8/4K3/8 w - - 0 1",
+      "say": "The lesson is simple. Get your king in front of, or at least level with, the pawn before you lean on the pawn alone. A pawn that runs ahead with its king left behind is usually just a draw against accurate defence."
+    },
+    {
+      "t": "find",
+      "fen": "4k3/8/8/4K3/3P4/8/8/8 w - - 0 1",
+      "say": "It is tempting to push the pawn right now, but that throws away the win. Find the king move that keeps everything under control instead.",
+      "line": [
+        "Kd6",
+        "Kd8",
+        "d5",
+        "Kc8",
+        "Ke7",
+        "Kc7"
+      ],
+      "hint": "Two ranks ahead of this pawn there is a key square waiting. Go claim it before you touch the pawn.",
+      "ok": "Exactly. Advancing the king first keeps the win completely safe. The pawn can wait.",
+      "no": "That either pushes the pawn too soon or misses the key square. The king needs to move first, straight to a key square."
+    },
+    {
+      "t": "quiz",
+      "fen": "4k3/8/8/4K3/3P4/8/8/8 w - - 0 1",
+      "q": "Why would pushing the pawn immediately on this move be a mistake?",
+      "choices": [
+        "It gives up a tempo that lets Black reach the key squares first and hold a draw",
+        "Pawns can never move more than once per game",
+        "It would be an illegal move",
+        "It immediately loses the pawn to a fork"
+      ],
+      "answer": 0,
+      "explain": "In king and pawn endings, tempo is everything. Spending a move on the pawn when the king still needs to fight for a key square can turn a win into a draw."
+    },
+    {
+      "t": "play",
+      "fen": "7k/8/8/8/8/3P4/3K4/8 w - - 0 1",
+      "say": "Escort this pawn home with your king leading the way.",
+      "goal": "promote",
+      "maxMoves": 18,
+      "engine": {
+        "depth": 6
+      }
+    },
+    {
+      "t": "say",
+      "fen": "8/4K3/4P3/8/8/8/8/k7 w - - 0 1",
+      "say": "Escorting the pawn with the king is the easy case. The hard cases involve pawns that cannot be outflanked at all, the rook pawns on the a and h files, and that is exactly what we look at next."
+    }
+  ],
+  "practice": {
+    "themes": [
+      "pawnEndgame"
+    ],
+    "ratingOffset": 0,
+    "count": 10
+  }
+}

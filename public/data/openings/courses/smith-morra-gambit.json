@@ -1,0 +1,213 @@
+{
+  "id": "smith-morra-gambit",
+  "name": "Smith-Morra Gambit",
+  "side": "white",
+  "eco": "B21",
+  "family": "sicilian",
+  "level": "intermediate",
+  "popularity": 3,
+  "summary": "White offers a pawn with 3.c3 to recapture on d4 with a piece, gaining fast, harmonious development and open lines aimed straight at the Black king.",
+  "history": "Developed independently by Pierre Morra in France and Ken Smith in the United States in the mid-20th century, the Smith-Morra Gambit became a popular practical weapon at club level thanks to Ken Smith's tireless promotion and publishing. Though modern engines rate the pawn sacrifice as objectively insufficient with precise defense, it remains a dangerous surprise weapon that scores heavily against unprepared opponents.",
+  "ideas": {
+    "white": [
+      "Recapture on c3 with the knight, developing with tempo while keeping the long diagonal open for the bishop.",
+      "Point both the queen bishop and the queen at the long diagonal and f7/b7 to generate quick threats.",
+      "Use open c- and d-files for the rooks since the center is already cleared."
+    ],
+    "black": [
+      "Accept the pawn and return it at the right moment to finish development safely, rather than clinging to material.",
+      "Develop solidly with ...a6, ...Nc6, ...d6, and ...e6, keeping the king safe before counterattacking.",
+      "Consider declining the gambit entirely with an early ...d3 or ...Nf6 to defuse the attack before it starts."
+    ]
+  },
+  "structure": "White is down a pawn but enjoys an open center, active minor pieces, and open files for the rooks; Black's extra pawn is on d4 initially then usually c7, a long-term asset if the attack can be survived.",
+  "keySquares": [
+    "d4",
+    "f7",
+    "b7"
+  ],
+  "lines": [
+    {
+      "id": "main-line-morphy",
+      "name": "Accepted, Morphy Defense",
+      "moves": [
+        "e4",
+        "c5",
+        "d4",
+        "cxd4",
+        "c3",
+        "dxc3",
+        "Nxc3",
+        "Nc6",
+        "Nf3",
+        "e6",
+        "Bc4",
+        "Bc5",
+        "O-O",
+        "Nge7",
+        "Qe2",
+        "O-O"
+      ],
+      "notes": {
+        "4": "Offering the second pawn keeps development flowing; the point is piece activity, not material.",
+        "6": "Recapturing with the knight develops a piece with tempo instead of grabbing the pawn back passively.",
+        "10": "The bishop lands on its most natural attacking square, eyeing f7 immediately.",
+        "11": "Developing actively and contesting the long diagonal is Black's most natural, soundest response.",
+        "14": "Keeping the queen flexible on e2 supports an eventual Rd1 or e5 push while watching the long diagonal."
+      },
+      "idea": "The classical main tabiya: White trades a pawn for a full tempo of development and dangerous attacking chances against the king."
+    },
+    {
+      "id": "chicago-defense",
+      "name": "Accepted, Chicago Defense",
+      "moves": [
+        "e4",
+        "c5",
+        "d4",
+        "cxd4",
+        "c3",
+        "dxc3",
+        "Nxc3",
+        "Nc6",
+        "Nf3",
+        "d6",
+        "Bc4",
+        "e6",
+        "O-O",
+        "a6",
+        "Qe2",
+        "b5"
+      ],
+      "notes": {
+        "9": "A flexible, solid setup that avoids committing the dark-squared bishop too early.",
+        "13": "Gaining queenside space before White can target b7 is the modern, well-tested defensive try."
+      },
+      "idea": "A resilient, modern defensive setup that gives back the pawn later if needed but keeps the position solid in the meantime."
+    },
+    {
+      "id": "scheveningen-formation",
+      "name": "Accepted, Scheveningen Formation",
+      "moves": [
+        "e4",
+        "c5",
+        "d4",
+        "cxd4",
+        "c3",
+        "dxc3",
+        "Nxc3",
+        "Nc6",
+        "Nf3",
+        "d6",
+        "Bc4",
+        "e6",
+        "O-O",
+        "Nf6",
+        "Qe2",
+        "Be7"
+      ],
+      "notes": {
+        "9": "A Scheveningen-style pawn chain keeps the position solid while Black finishes development.",
+        "13": "Developing the last minor piece before castling, keeping the position tight."
+      },
+      "idea": "A compact, hard-to-crack setup that invites White to prove the sacrificed pawn is really worth the activity."
+    },
+    {
+      "id": "siberian-trap-line",
+      "name": "Siberian Variation",
+      "moves": [
+        "e4",
+        "c5",
+        "d4",
+        "cxd4",
+        "c3",
+        "dxc3",
+        "Nxc3",
+        "Nc6",
+        "Nf3",
+        "e6",
+        "Bc4",
+        "Qc7",
+        "Qe2",
+        "Nf6",
+        "O-O",
+        "Ng4"
+      ],
+      "notes": {
+        "11": "Developing the queen to c7 eyes the long diagonal and supports a future ...Ng4 jump.",
+        "15": "This sharp knight jump sets up the famous Siberian trap, threatening mate on h2 if White is careless."
+      },
+      "idea": "A razor-sharp line where both sides must know the tactics precisely; White must find the only safe path for the king."
+    },
+    {
+      "id": "declined-pushed-pawn",
+      "name": "Declined, Push Variation",
+      "moves": [
+        "e4",
+        "c5",
+        "d4",
+        "cxd4",
+        "c3",
+        "d3",
+        "Bxd3",
+        "Nc6",
+        "Nf3",
+        "Nf6",
+        "O-O",
+        "d5",
+        "exd5",
+        "Nxd5",
+        "Nbd2",
+        "e6"
+      ],
+      "notes": {
+        "5": "Declining the gambit by shoving the pawn forward is a simple, solid way to sidestep all the sharp theory.",
+        "6": "Recapturing with the bishop develops naturally and keeps a small, safe space advantage."
+      },
+      "idea": "A calm, safe way for Black to avoid the gambit entirely, though White retains a small, risk-free edge in space and development."
+    }
+  ],
+  "traps": [
+    {
+      "id": "siberian-trap",
+      "name": "The Siberian Trap",
+      "moves": [
+        "e4",
+        "c5",
+        "d4",
+        "cxd4",
+        "c3",
+        "dxc3",
+        "Nxc3",
+        "Nc6",
+        "Nf3",
+        "e6",
+        "Bc4",
+        "Qc7",
+        "Qe2",
+        "a6",
+        "O-O"
+      ],
+      "notes": {
+        "13": "A natural waiting move, but it walks straight into a beautiful Black combination."
+      },
+      "explain": "After 10.O-O a6 (instead of a developing move) 11.Ng4!? threatens 12...Qh2#. If White plays the natural 12.h3, Black has 12...Nd4! threatening Nxe2+ and, if 13.hxg4 or 13.Qd3, Black wins material with checks and forks exploiting the weakened king and the queen's poor placement. White must always keep the h2 square defended (for example with an early g3 or by keeping a knight on f3) whenever the bishop leaves c4 or the queen leaves d1."
+    }
+  ],
+  "plans": {
+    "white": [
+      "Develop every piece actively, pointing pieces at the king rather than grabbing the pawn back passively.",
+      "Keep the long diagonal and the c- and d-files open for maximum piece activity.",
+      "Know the key tactical tricks (like the Siberian trap) cold, since many games are decided by sharp tactics."
+    ],
+    "black": [
+      "Return the extra pawn at the right moment to finish development and neutralize the initiative.",
+      "Keep the king safe and avoid loosening moves like an early ...Ng4 without calculating carefully.",
+      "Consider declining the gambit entirely to sidestep the sharpest theory."
+    ]
+  },
+  "mistakes": [
+    "Playing a natural-looking move like h3 without checking for a tactical refutation first.",
+    "Clinging to the extra pawn for too long while falling behind in development.",
+    "Leaving the king on e1/e8 too long in a position that opens up quickly."
+  ]
+}

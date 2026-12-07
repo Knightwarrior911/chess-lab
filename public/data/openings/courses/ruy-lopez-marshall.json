@@ -1,0 +1,218 @@
+{
+  "id": "ruy-lopez-marshall",
+  "name": "Ruy Lopez: Marshall Attack",
+  "side": "black",
+  "eco": "C89",
+  "family": "e4-e5",
+  "level": "advanced",
+  "popularity": 3,
+  "summary": "Black sacrifices a pawn with the dramatic 8...d5, ripping open the center for a long-lasting initiative against the White king that has been a nightmare for well-prepared opponents for over a century.",
+  "history": "Unveiled by American champion Frank Marshall against José Raúl Capablanca in 1918 — reportedly prepared in secret for over a decade awaiting the right moment — the Marshall Attack remains one of the most feared weapons in the Ruy Lopez, with so much accumulated theory that many modern grandmasters simply sidestep it entirely with the Anti-Marshall systems.",
+  "ideas": {
+    "white": [
+      "Accept the gambit and navigate the extremely deep, forcing theory precisely, often reaching an endgame where the extra pawn matters.",
+      "Sidestep the whole system with Anti-Marshall tries like 8.a4 or 8.h3, avoiding the sharpest theory entirely.",
+      "Return the pawn at the right moment to simplify into a safe, slightly better structure if unprepared for the sharpest lines."
+    ],
+    "black": [
+      "Sacrifice the pawn confidently for long-lasting piece activity and attacking chances against the king.",
+      "Know the deeply analyzed main lines precisely, since this is one of the most theoretical gambits in chess.",
+      "Keep the initiative going even in resulting endgames, where Black's piece activity often fully compensates for the pawn."
+    ]
+  },
+  "structure": "Black trades a pawn for a powerful, long-lasting initiative and active piece play, particularly the rook on e8 and bishop ideas, against White's slightly exposed king and awkward piece coordination.",
+  "keySquares": [
+    "e4",
+    "f3",
+    "g2"
+  ],
+  "lines": [
+    {
+      "id": "main-line-spassky",
+      "name": "Main Line, Spassky Variation",
+      "moves": [
+        "e4",
+        "e5",
+        "Nf3",
+        "Nc6",
+        "Bb5",
+        "a6",
+        "Ba4",
+        "Nf6",
+        "O-O",
+        "Be7",
+        "Re1",
+        "b5",
+        "Bb3",
+        "O-O",
+        "c3",
+        "d5",
+        "exd5",
+        "Nxd5",
+        "Nxe5",
+        "Nxe5",
+        "Rxe5",
+        "c6",
+        "d4",
+        "Bd6"
+      ],
+      "notes": {
+        "14": "Castling into the coming storm is standard, since the attack more than compensates for the pawn.",
+        "15": "Preparing the dramatic central break, the signature move of the whole gambit.",
+        "16": "Sacrificing the pawn immediately to rip open the center and the position around White's king.",
+        "19": "Grabbing the pawn is accepted as the critical main line; Black has powerful compensation ready.",
+        "23": "Developing the bishop actively, eyeing the kingside and preparing to bring the queen and rook into the attack."
+      },
+      "idea": "The classical main tabiya of the Marshall Attack, where Black's piece activity and attacking chances are considered full, lasting compensation for the sacrificed pawn."
+    },
+    {
+      "id": "anti-marshall-a4",
+      "name": "Meeting the Anti-Marshall, 8.a4",
+      "moves": [
+        "e4",
+        "e5",
+        "Nf3",
+        "Nc6",
+        "Bb5",
+        "a6",
+        "Ba4",
+        "Nf6",
+        "O-O",
+        "Be7",
+        "Re1",
+        "b5",
+        "Bb3",
+        "O-O",
+        "a4",
+        "Rb8",
+        "axb5",
+        "axb5",
+        "c3",
+        "d6"
+      ],
+      "notes": {
+        "14": "The modern way to sidestep the Marshall Attack entirely, challenging the queenside before Black can play ...d5.",
+        "15": "A flexible rook move preparing to recapture favorably on b5.",
+        "19": "Developing solidly and keeping the center flexible, a sound way to meet the quieter approach."
+      },
+      "idea": "The most popular way to avoid the Marshall theory today, leading to a quieter but still rich middlegame."
+    },
+    {
+      "id": "anti-marshall-h3",
+      "name": "Meeting the Anti-Marshall, 8.h3",
+      "moves": [
+        "e4",
+        "e5",
+        "Nf3",
+        "Nc6",
+        "Bb5",
+        "a6",
+        "Ba4",
+        "Nf6",
+        "O-O",
+        "Be7",
+        "Re1",
+        "b5",
+        "Bb3",
+        "O-O",
+        "h3",
+        "Bb7",
+        "d3",
+        "d6",
+        "Nbd2",
+        "Nb8"
+      ],
+      "notes": {
+        "14": "A useful prophylactic move preventing ...Bg4 pins while ruling out the Marshall gambit.",
+        "19": "Rerouting the knight to d7 is the classical Chigorin-style regrouping plan."
+      },
+      "idea": "A flexible modern approach that avoids the Marshall theory while still allowing rich strategic maneuvering."
+    },
+    {
+      "id": "marshall-knorre-variation",
+      "name": "Marshall Gambit, Knorre Variation",
+      "moves": [
+        "e4",
+        "e5",
+        "Nf3",
+        "Nc6",
+        "Bb5",
+        "a6",
+        "Ba4",
+        "Nf6",
+        "O-O",
+        "Be7",
+        "Re1",
+        "b5",
+        "Bb3",
+        "O-O",
+        "c3",
+        "d5",
+        "exd5",
+        "Nxd5",
+        "Nxe5",
+        "Nf4"
+      ],
+      "notes": {
+        "19": "An alternative knight retreat that leads to different tactical complications than the main Spassky line."
+      },
+      "idea": "A key alternative branch of the main theoretical battle, requiring precise knowledge from both sides."
+    }
+  ],
+  "traps": [
+    {
+      "id": "premature-return-mistake",
+      "name": "Returning the Pawn Too Early",
+      "moves": [
+        "e4",
+        "e5",
+        "Nf3",
+        "Nc6",
+        "Bb5",
+        "a6",
+        "Ba4",
+        "Nf6",
+        "O-O",
+        "Be7",
+        "Re1",
+        "b5",
+        "Bb3",
+        "O-O",
+        "c3",
+        "d5",
+        "exd5",
+        "Nxd5",
+        "Nxe5",
+        "Nxe5",
+        "Rxe5",
+        "Nf6",
+        "d4",
+        "Bd6",
+        "Re1",
+        "Bg4"
+      ],
+      "notes": {
+        "24": "Retreating passively without using the active piece play fully gives White time to consolidate the extra pawn.",
+        "25": "Bringing the bishop into the attack immediately keeps the full compensation alive instead of relaxing the pressure."
+      },
+      "explain": "The central lesson of the Marshall Attack is tempo: Black must keep developing with threats (here 24...Bg4!, pinning the knight on f3 and preparing to bring the queen and rook into the attack) rather than playing a quiet, relaxed move that lets White simply consolidate the extra pawn. Losing even a single tempo in these positions can be enough to hand White a clean extra pawn with no compensation at all."
+    }
+  ],
+  "plans": {
+    "white": [
+      "Navigate the deep forcing theory precisely if accepting the gambit, aiming to reach an endgame with the extra pawn.",
+      "Consider Anti-Marshall systems to sidestep the sharpest theory if unprepared.",
+      "Trade off Black's most active attacking pieces whenever a safe opportunity arises."
+    ],
+    "black": [
+      "Keep developing with threats; every tempo matters enormously in maintaining full compensation.",
+      "Know the critical main lines precisely, since this is some of the deepest opening theory in chess.",
+      "Bring every piece into the attack rather than relaxing the pressure prematurely."
+    ]
+  },
+  "mistakes": [
+    "Playing a quiet, relaxed move instead of maintaining constant threats and development with tempo.",
+    "Entering the sharpest main lines without having studied the critical theoretical branches first.",
+    "Trading off too many attacking pieces, leaving insufficient compensation for the sacrificed pawn."
+  ]
+}

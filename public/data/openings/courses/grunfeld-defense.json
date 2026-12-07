@@ -1,0 +1,180 @@
+{
+  "id": "grunfeld-defense",
+  "name": "Grünfeld Defense",
+  "side": "black",
+  "eco": "D70-D99",
+  "family": "indian",
+  "level": "expert",
+  "popularity": 4,
+  "summary": "Black allows White a big classical pawn centre after an early ...d5 and a trade on c3, planning to attack it from a distance with the g7-bishop, ...c5, and pressure down the long diagonal and open files.",
+  "history": "Invented by Ernst Grünfeld in 1922 as a hypermodern answer to 1.d4, later adopted by Fischer, Kasparov and nearly every elite player as one of the most theoretically demanding and double-edged defences in chess.",
+  "ideas": {
+    "black": [
+      "Let White build a big centre, then attack it immediately with ...c5 and pressure along the long diagonal and the open d- and c-files.",
+      "Trade the knight for the c3-knight to damage White's structure before striking at the centre.",
+      "Use the fianchettoed bishop as the key long-term asset, often trading it only when structurally necessary."
+    ],
+    "white": [
+      "Build the big centre with the Exchange Variation (cxd5, e4) and defend it actively with Be3, Qd2 and sometimes a direct kingside attack.",
+      "Avoid the sharpest theory entirely with the solid Russian System (Qb3) or Fianchetto Variation."
+    ]
+  },
+  "structure": "Usually a White pawn centre on c3/d4/e4 (or just d4/e4) facing Black's fianchettoed bishop and a quick ...c5 strike; whoever better times the central breaks and piece activity typically comes out ahead.",
+  "keySquares": [
+    "d4",
+    "c3",
+    "d5",
+    "g7"
+  ],
+  "lines": [
+    {
+      "id": "exchange-classical",
+      "name": "Exchange Variation, Classical line",
+      "moves": [
+        "d4",
+        "Nf6",
+        "c4",
+        "g6",
+        "Nc3",
+        "d5",
+        "cxd5",
+        "Nxd5",
+        "e4",
+        "Nxc3",
+        "bxc3",
+        "Bg7",
+        "Bc4",
+        "c5",
+        "Ne2",
+        "Nc6",
+        "Be3",
+        "O-O",
+        "O-O",
+        "Qc7"
+      ],
+      "notes": {
+        "8": "Trading the knight for the knight on c3 is the real point of the whole Grünfeld: White gets a big centre, but Black gets to attack it immediately with pieces and the timely ...c5 break.",
+        "13": "Striking at the centre with ...c5 right away is the critical, principled try - passive play just lets White consolidate the extra space."
+      },
+      "idea": "Attack the big centre immediately with ...c5 and pressure down the long diagonal; letting White simply consolidate the extra space is the single biggest mistake in this whole system."
+    },
+    {
+      "id": "exchange-modern-nf3",
+      "name": "Exchange Variation, Modern Nf3 line",
+      "moves": [
+        "d4",
+        "Nf6",
+        "c4",
+        "g6",
+        "Nc3",
+        "d5",
+        "cxd5",
+        "Nxd5",
+        "Nf3",
+        "Bg7",
+        "e4",
+        "Nb6",
+        "Be3",
+        "O-O",
+        "Be2",
+        "Nc6",
+        "O-O",
+        "e5"
+      ],
+      "notes": {
+        "8": "Delaying Bc4 in favour of Nf3 keeps options flexible and sidesteps some of the sharpest classical theory.",
+        "16": "Striking in the centre with ...e5 is Black's thematic break in this move order, directly challenging the pawn on d4."
+      },
+      "idea": "Even against the quieter Nf3 move order, the plan stays the same: challenge the centre directly, here with ...e5 instead of ...c5."
+    },
+    {
+      "id": "russian-system",
+      "name": "Russian System (5.Qb3)",
+      "moves": [
+        "d4",
+        "Nf6",
+        "c4",
+        "g6",
+        "Nc3",
+        "d5",
+        "Nf3",
+        "Bg7",
+        "Qb3",
+        "dxc4",
+        "Qxc4",
+        "O-O",
+        "e4",
+        "a6",
+        "e5",
+        "b5",
+        "Qb3",
+        "Nfd7"
+      ],
+      "notes": {
+        "4": "Qb3 avoids giving Black the usual big central target, instead pressuring d5 and b7 directly before Black can finish developing.",
+        "9": "Grabbing queenside space with ...a6 and ...b5 is the standard antidote, gaining time on the queen while preparing ...Bb7 or ...c5."
+      },
+      "idea": "Against the Russian System, gain time on White's queen with ...a6 and ...b5 while preparing active counterplay with ...c5 or ...Bb7."
+    },
+    {
+      "id": "fianchetto-variation",
+      "name": "Fianchetto Variation",
+      "moves": [
+        "d4",
+        "Nf6",
+        "c4",
+        "g6",
+        "g3",
+        "Bg7",
+        "Bg2",
+        "d5",
+        "cxd5",
+        "Nxd5",
+        "Nf3",
+        "O-O",
+        "O-O",
+        "c6",
+        "Nc3",
+        "Nb6",
+        "e4",
+        "Be6"
+      ],
+      "notes": {
+        "2": "White fianchettoes as well, avoiding the sharpest Exchange theory for a calmer strategic battle with a small, lasting edge.",
+        "13": "Regrouping the knight to b6 and developing the bishop to e6 is the standard way to meet the quieter Fianchetto approach, keeping the structure solid."
+      },
+      "idea": "Against the calmer Fianchetto Variation, solid development and central pressure with ...c6 and ...Be6 neutralise White's small space edge."
+    }
+  ],
+  "traps": [
+    {
+      "id": "premature-bg4-pin",
+      "name": "The danger of an unsupported ...Bg4 pin",
+      "moves": [
+        "d4",
+        "Nf6",
+        "c4",
+        "g6",
+        "Nc3",
+        "d5",
+        "cxd5",
+        "Nxd5",
+        "e4",
+        "Nxc3",
+        "bxc3",
+        "Bg7",
+        "Bc4",
+        "O-O",
+        "Ne2",
+        "Nc6",
+        "Be3",
+        "Bg4",
+        "Qb3"
+      ],
+      "notes": {
+        "18": "Qb3! hits both b7 and f7 simultaneously, exploiting the fact that the bishop just left the defence of important squares; Black must react precisely rather than continue developing on autopilot."
+      },
+      "explain": "Once the bishop leaves g7 undefended by other pieces, double-check for a double attack on b7 and f7 before playing a natural-looking developing move like ...Bg4."
+    }
+  ]
+}

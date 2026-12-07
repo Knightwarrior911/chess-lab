@@ -1,0 +1,191 @@
+{
+  "id": "bishops-opening",
+  "name": "Bishop's Opening",
+  "side": "white",
+  "eco": "C23-C24",
+  "family": "e4-e5",
+  "level": "novice",
+  "popularity": 1,
+  "summary": "White develops the bishop to c4 before the knight, keeping maximum flexibility to transpose into Italian, Vienna, or sharp gambit structures.",
+  "history": "One of the oldest documented openings, analyzed in the 15th-century Göttingen manuscript and played by Paul Morphy in the 19th century, the Bishop's Opening remains a useful way for modern players to sidestep the heaviest Italian Game and Ruy Lopez theory while keeping transpositional options open.",
+  "ideas": {
+    "white": [
+      "Keep the move order flexible, deciding later between an Italian-style c3/d4, a Vienna-style Nc3, or a sharp early queen sortie.",
+      "Watch for the classic Qh5/Qf3 ideas aimed at f7 if Black is slow to defend it.",
+      "Transpose into favorable Italian or Vienna structures depending on Black's setup."
+    ],
+    "black": [
+      "Challenge the center quickly with ...Nf6 or ...c6 and ...d5.",
+      "Be ready to meet an early queen sortie with a developing move that also defends f7.",
+      "Mirror White's development to stay equal in the center."
+    ]
+  },
+  "structure": "Flexible; often transposes into Italian Game or Vienna Game pawn structures, with occasional sharp isolated-pawn positions after an early ...c6 and ...d5.",
+  "keySquares": [
+    "f7",
+    "d5"
+  ],
+  "lines": [
+    {
+      "id": "main-line-exchange",
+      "name": "Main Line, Central Exchange",
+      "moves": [
+        "e4",
+        "e5",
+        "Bc4",
+        "Nf6",
+        "d3",
+        "c6",
+        "Nf3",
+        "d5",
+        "exd5",
+        "cxd5",
+        "Bb5+",
+        "Bd7",
+        "Bxd7+",
+        "Nbxd7"
+      ],
+      "notes": {
+        "3": "Challenging the bishop immediately with c6 and a future d5 is Black's most direct approach to fighting for the center.",
+        "10": "The check forces a trade of light-squared bishops, slightly easing Black's position but costing a tempo."
+      },
+      "idea": "A standard structural battle where Black fights for central space and White looks to exploit the resulting slight lead in development."
+    },
+    {
+      "id": "boi-variation",
+      "name": "Boi Variation",
+      "moves": [
+        "e4",
+        "e5",
+        "Bc4",
+        "Bc5",
+        "Nf3",
+        "Nc6",
+        "c3",
+        "Nf6",
+        "d3",
+        "d6",
+        "O-O",
+        "O-O"
+      ],
+      "notes": {
+        "4": "Transposing into a standard Italian Game structure, just with the moves played in a different order."
+      },
+      "idea": "A simple transposition into familiar Italian Game territory for players who want to avoid early Ruy Lopez or Petrov theory."
+    },
+    {
+      "id": "lisitsyn-variation",
+      "name": "Lisitsyn Variation",
+      "moves": [
+        "e4",
+        "e5",
+        "Bc4",
+        "c6",
+        "d4",
+        "d5",
+        "exd5",
+        "cxd5",
+        "Bb5+",
+        "Bd7",
+        "Bxd7+",
+        "Nxd7",
+        "dxe5",
+        "Nxe5",
+        "Ne2"
+      ],
+      "notes": {
+        "4": "Striking in the center with d4 right away is White's most ambitious response to the early ...c6.",
+        "12": "Trading in the center leaves an isolated pawn structure where both sides have chances, typical of many c6/d5 systems."
+      },
+      "idea": "A sharper central battle where both sides trade pawns and pieces, reaching a balanced structure with chances for both colors."
+    },
+    {
+      "id": "urusov-gambit",
+      "name": "Urusov Gambit",
+      "moves": [
+        "e4",
+        "e5",
+        "Bc4",
+        "Nf6",
+        "d4",
+        "exd4",
+        "Nf3",
+        "Nxe4",
+        "Qxd4",
+        "Nf6",
+        "Bg5",
+        "Be7",
+        "Nc3"
+      ],
+      "notes": {
+        "4": "Offering a central pawn to open lines quickly is the hallmark of this sharp, lesser-known gambit.",
+        "7": "Grabbing the e4 pawn looks safe, but White has a strong follow-up ready.",
+        "8": "Recapturing with the queen keeps attacking the knight while eyeing the long diagonal toward g7.",
+        "10": "Pinning the newly developed knight keeps Black tied down and maintains the initiative for the sacrificed pawn."
+      },
+      "idea": "A dangerous surprise weapon that trades a pawn for rapid development and long-term pressure down the center files."
+    },
+    {
+      "id": "calabrese-countergambit-handling",
+      "name": "Meeting the Calabrese Countergambit",
+      "moves": [
+        "e4",
+        "e5",
+        "Bc4",
+        "f5",
+        "d3",
+        "fxe4",
+        "dxe4",
+        "Nf6",
+        "Nc3",
+        "Bc5",
+        "Nf3",
+        "d6"
+      ],
+      "notes": {
+        "3": "Black's immediate ...f5 is an old, sharp try, but it weakens the king's position for the long term.",
+        "4": "The calm, modern response: support the center with d3 rather than grabbing material with an early queen check.",
+        "8": "With development completed safely, White has no structural weaknesses while Black's kingside remains slightly loose."
+      },
+      "idea": "A safe, modern way to meet Black's aggressive countergambit without walking into any of the sharp tactical tries."
+    }
+  ],
+  "traps": [
+    {
+      "id": "scholars-mate",
+      "name": "Scholar's Mate",
+      "moves": [
+        "e4",
+        "e5",
+        "Bc4",
+        "Bc5",
+        "Qh5",
+        "Nc6",
+        "Qxf7#"
+      ],
+      "notes": {
+        "4": "The queen joins the bishop in attacking f7, the single most natural square to target this early in the game.",
+        "5": "A natural developing move that completely ignores the threat on f7.",
+        "6": "With nothing defending f7 and Black's own queen still blocking the only escape square on d8, this delivers checkmate."
+      },
+      "explain": "Scholar's Mate is the most famous trap in all of chess: after 2.Bc4 and 3.Qh5, if Black develops naturally without noticing the threat, 4.Qxf7# is mate, since the bishop on c4 and queen on f7 together control every escape square and Black's own queen still blocks d8. The simple defense is to meet 3.Qh5 with 3...Qe7, 3...g6, or 3...Nf6, any of which defends f7 or kicks the queen away."
+    }
+  ],
+  "plans": {
+    "white": [
+      "Keep the move order flexible and decide on a structure based on how Black develops.",
+      "Look for early tactical chances against an undefended f7.",
+      "Transpose smoothly into favorable Italian or Vienna setups when no immediate tactics are available."
+    ],
+    "black": [
+      "Defend f7 early, either by developing a piece that covers it or by playing ...Qe7/...g6 against a queen sortie.",
+      "Challenge the center with ...d5 when the pieces are ready to support it.",
+      "Avoid natural-looking developing moves that ignore concrete threats."
+    ]
+  },
+  "mistakes": [
+    "Ignoring an early queen sortie aimed at f7 and developing automatically instead.",
+    "Allowing a light-squared bishop trade that eases the opponent's development for free.",
+    "Playing an early ...f5 without being ready for the resulting weaknesses around the king."
+  ]
+}

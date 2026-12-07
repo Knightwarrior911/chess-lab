@@ -1,0 +1,150 @@
+{
+  "id": "benko-gambit",
+  "name": "Benko Gambit",
+  "side": "black",
+  "eco": "A57-A59",
+  "family": "d4-other",
+  "level": "advanced",
+  "popularity": 3,
+  "summary": "Black offers a queenside pawn to rip open the a- and b-files, trading long-term structural compensation (open files, active rooks, a safe king) for the sacrificed material.",
+  "history": "Popularised by Pal Benko in the 1960s and a long-time favourite of Fischer-era club and grandmaster players alike as a way to seize the initiative against 1.d4 without memorising razor-sharp forcing theory.",
+  "ideas": {
+    "black": [
+      "Open the a- and b-files as fast as possible and get rooks on them before White consolidates.",
+      "Use the fianchettoed bishop to pressure the long diagonal and the backward e2/weak queenside pawns.",
+      "Trade down into endgames freely - the open files and active pieces often matter more in simplified positions."
+    ],
+    "white": [
+      "Accept the pawn and try to consolidate with g3/Bg2, returning the extra material later if needed to finish development safely.",
+      "Decline the gambit to keep a safe extra tempo and a solid structure, avoiding the sharpest theory."
+    ]
+  },
+  "structure": "Black is down one or two pawns on the queenside but has permanently open a- and b-files, an outpost on c4/d4 for pieces, and long-term pressure that can last well into the endgame.",
+  "keySquares": [
+    "a2",
+    "b2",
+    "c4",
+    "d5"
+  ],
+  "lines": [
+    {
+      "id": "accepted-king-walk",
+      "name": "Fully Accepted, King Walk Variation",
+      "moves": [
+        "d4",
+        "Nf6",
+        "c4",
+        "c5",
+        "d5",
+        "b5",
+        "cxb5",
+        "a6",
+        "bxa6",
+        "Bxa6",
+        "Nc3",
+        "d6",
+        "e4",
+        "Bxf1",
+        "Kxf1",
+        "g6",
+        "g3",
+        "Bg7",
+        "Kg2",
+        "O-O"
+      ],
+      "notes": {
+        "10": "Grabbing the extra tempo with e4 forces Black to trade off the dark-squared... light-squared bishop for the f1-bishop, dragging White's king into the centre.",
+        "11": "Trading the bishop for White's rook-defending bishop forces the king to move, since castling is no longer possible; this long-term king safety issue is worth more than the pawn."
+      },
+      "idea": "Even though White's king walks to g2 by hand, it reaches a perfectly safe square; Black's true compensation is the open files and pressure, not a direct attack on an exposed king."
+    },
+    {
+      "id": "accepted-fianchetto",
+      "name": "Fully Accepted, Fianchetto Variation",
+      "moves": [
+        "d4",
+        "Nf6",
+        "c4",
+        "c5",
+        "d5",
+        "b5",
+        "cxb5",
+        "a6",
+        "bxa6",
+        "Bxa6",
+        "Nc3",
+        "d6",
+        "g3",
+        "g6",
+        "Bg2",
+        "Bg7",
+        "Nf3",
+        "O-O",
+        "O-O",
+        "Nbd7"
+      ],
+      "notes": {
+        "12": "Fianchettoing immediately instead of grabbing extra tempo with e4 is a calmer, more common way for White to try to consolidate the extra pawn."
+      },
+      "idea": "Develop naturally with ...Nbd7, ...Qa5 or ...Rb8, piling pressure on the queenside before White can fully untangle."
+    },
+    {
+      "id": "declined-nf3",
+      "name": "Benko Gambit Declined",
+      "moves": [
+        "d4",
+        "Nf6",
+        "c4",
+        "c5",
+        "d5",
+        "b5",
+        "Nf3",
+        "bxc4",
+        "Nc3",
+        "d6",
+        "e4",
+        "g6",
+        "Bxc4",
+        "Bg7",
+        "O-O",
+        "O-O"
+      ],
+      "notes": {
+        "2": "Developing with Nf3 instead of grabbing the pawn is the main way to decline the gambit, keeping a safe extra tempo in a King's-Indian-like structure."
+      },
+      "idea": "If White declines the gambit, the position resembles a normal Benoni or King's Indian structure where Black simply develops naturally and no longer has the usual open-file compensation."
+    }
+  ],
+  "traps": [
+    {
+      "id": "premature-castle",
+      "name": "Castling before activating the rooks",
+      "moves": [
+        "d4",
+        "Nf6",
+        "c4",
+        "c5",
+        "d5",
+        "b5",
+        "cxb5",
+        "a6",
+        "bxa6",
+        "g6",
+        "Nc3",
+        "Bg7",
+        "e4",
+        "O-O",
+        "Nf3",
+        "d6",
+        "Be2",
+        "Nbd7",
+        "O-O",
+        "Qa5"
+      ],
+      "notes": {
+        "19": "Qa5 (rather than an immediate recapture on a6) keeps maximum pressure and development flexible; grabbing the pawn back too early with ...Bxa6 before finishing development can let White untangle more comfortably."
+      },
+      "explain": "Do not rush to recapture the a6-pawn with the bishop; first finish development and bring a rook or the queen into the game, since the pressure matters more than regaining the material immediately."
+    }
+  ]
+}

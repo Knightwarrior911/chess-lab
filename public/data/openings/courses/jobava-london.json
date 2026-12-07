@@ -1,0 +1,179 @@
+{
+  "id": "jobava-london",
+  "name": "Jobava London System",
+  "side": "white",
+  "eco": "D01",
+  "family": "d4-other",
+  "level": "novice",
+  "popularity": 3,
+  "summary": "A sharper cousin of the London: White develops the queenside knight to c3 before playing e3, keeping options for a quick e4 or long castling.",
+  "history": "Popularised by Georgian grandmaster Baadur Jobava in the 2010s as an aggressive, opponent-unfriendly weapon that avoids deep main-line theory.",
+  "ideas": {
+    "white": [
+      "Meet ...Nf6 with Bf4 and Nc3, keeping the option of e4 in one move.",
+      "Consider queenside castling for a same-side pawn storm with h4-h5 or g4.",
+      "Play against ...g6 setups with Qd2 and long castling, mirroring an Accelerated Dragon-style attack with reversed colours."
+    ],
+    "black": [
+      "Challenge the centre quickly with ...c5 or ...Nb4 ideas before White consolidates."
+    ]
+  },
+  "structure": "The knight on c3 supports a future e4 break or queenside castling, trading the solidity of the normal London for extra dynamism.",
+  "keySquares": [
+    "e4",
+    "e5",
+    "d5"
+  ],
+  "lines": [
+    {
+      "id": "main",
+      "name": "Main line vs 1...d5",
+      "moves": [
+        "d4",
+        "d5",
+        "Nc3",
+        "Nf6",
+        "Bf4",
+        "e6",
+        "e3",
+        "Bb4",
+        "Nf3",
+        "O-O",
+        "Bd3",
+        "c5",
+        "a3",
+        "Bxc3+",
+        "bxc3"
+      ],
+      "notes": {
+        "2": "Developing the knight before e3 keeps the option of a quick e4 push, something the normal London cannot do as easily.",
+        "6": "Black pins the knight, a natural try, but White is happy to meet it with a3 and take the bishop pair."
+      },
+      "idea": "Accepting doubled c-pawns for the bishop pair and a big, flexible centre is a typical and favourable trade in this system."
+    },
+    {
+      "id": "vs-g6",
+      "name": "Against the King's Indian set-up",
+      "moves": [
+        "d4",
+        "Nf6",
+        "Nc3",
+        "g6",
+        "Bf4",
+        "Bg7",
+        "Qd2",
+        "O-O",
+        "O-O-O",
+        "c5",
+        "e4",
+        "Nc6",
+        "Nf3",
+        "cxd4",
+        "Nxd4"
+      ],
+      "notes": {
+        "6": "Long castling turns the position into an attacking race: White's king goes queenside, invites a pawn storm against Black's king on g8."
+      },
+      "idea": "Opposite-side castling plans: push g4-h4 and open lines against the black king while keeping an eye on the c-file as compensation if it opens first."
+    },
+    {
+      "id": "e4-break",
+      "name": "Grabbing the centre with e4",
+      "moves": [
+        "d4",
+        "d5",
+        "Nc3",
+        "Nf6",
+        "Bf4",
+        "c6",
+        "e3",
+        "Bf5",
+        "Nf3",
+        "e6",
+        "Bd3",
+        "Bxd3",
+        "Qxd3",
+        "Nbd7",
+        "e4"
+      ],
+      "notes": {
+        "10": "e4 strikes in the centre once development is complete, the key dynamic resource that separates this from the quiet London."
+      },
+      "idea": "Once pieces are out, e4 opens the position while White is ahead in development, the whole point of delaying e3 earlier."
+    },
+    {
+      "id": "vs-c5",
+      "name": "Meeting an early ...c5 strike",
+      "moves": [
+        "d4",
+        "d5",
+        "Nc3",
+        "Nf6",
+        "Bf4",
+        "c5",
+        "e3",
+        "Nc6",
+        "Nb5",
+        "e6",
+        "c3",
+        "a6",
+        "Na3",
+        "cxd4",
+        "exd4"
+      ],
+      "notes": {
+        "8": "Nb5 eyes c7 and d6, a typical Jobava trick that forces Black to spend a tempo on ...e6 or ...a6.",
+        "14": "White ends up with a healthy isolated-pawn-free centre and the bishop pair potential after the trade on d4."
+      },
+      "idea": "The knight hop to b5 disrupts Black's coordination for a move or two before retreating to a3, a small but real gain in time."
+    },
+    {
+      "id": "vs-e6",
+      "name": "Against 1...Nf6 2...e6",
+      "moves": [
+        "d4",
+        "Nf6",
+        "Nc3",
+        "e6",
+        "Bf4",
+        "Bb4",
+        "Qd3",
+        "c5",
+        "e4",
+        "d6",
+        "Nf3",
+        "Nc6",
+        "O-O-O"
+      ],
+      "notes": {
+        "6": "Qd3 is a flexible, multi-purpose square - it defends the knight on c3 and supports a quick e4.",
+        "10": "Long castling is thematic whenever Black commits to a set-up that leaves the queenside open to attack."
+      },
+      "idea": "The flexible Qd3 point keeps the e4 break and queenside castling both available depending on Black's reply."
+    }
+  ],
+  "traps": [
+    {
+      "id": "bxc3-structure",
+      "name": "The bishop-pair trade",
+      "moves": [
+        "d4",
+        "d5",
+        "Nc3",
+        "Nf6",
+        "Bf4",
+        "e6",
+        "e3",
+        "Bb4",
+        "Nf3",
+        "Bxc3+",
+        "bxc3",
+        "Nc6"
+      ],
+      "notes": {
+        "10": "Black trades the bishop for the knight and aims the knight at d4, hoping the doubled pawns are weak."
+      },
+      "explain": "The doubled c-pawns actually control useful central squares (b4, d4) and open the b-file for White's rook; the bishop pair and space more than compensate, so White should not fear this trade."
+    }
+  ]
+}

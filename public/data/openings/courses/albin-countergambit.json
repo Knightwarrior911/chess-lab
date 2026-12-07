@@ -1,0 +1,83 @@
+{
+  "id": "albin-countergambit",
+  "name": "Albin Countergambit",
+  "side": "black",
+  "eco": "D08-D09",
+  "family": "d4-d5",
+  "level": "intermediate",
+  "popularity": 2,
+  "summary": "Black answers the Queen's Gambit by pushing the d-pawn straight to d4, grabbing a cramping, protected outpost at the cost of a pawn and relying on sharp, well-known tactics to justify it.",
+  "history": "A surprise weapon for well over a century, briefly used even by Emanuel Lasker, and still a dangerous practical try at the club level thanks to its sharp, trap-laden early tactics.",
+  "ideas": {
+    "black": [
+      "Push the pawn to d4 immediately, cramping White's position and creating an outpost on e5 and c5 for the pieces.",
+      "Develop quickly with ...Bg4/...Qd7/...O-O-O, often castling queenside to attack down the open d- and e-files.",
+      "Watch for tactics exploiting White's awkward king if the e3-pawn is recaptured carelessly."
+    ],
+    "white": [
+      "Return the pawn at the right moment with precise play (usually 5.g3 or correctly recapturing on e3) rather than grabbing greedily."
+    ]
+  },
+  "structure": "Black has a cramping, protected passed pawn on d4 supported by pieces; if White ever wins it back carelessly the resulting tactics strongly favour Black.",
+  "keySquares": [
+    "d4",
+    "e5",
+    "f2"
+  ],
+  "lines": [
+    {
+      "id": "main-g3",
+      "name": "Main Line, 5.g3",
+      "moves": [
+        "d4",
+        "d5",
+        "c4",
+        "e5",
+        "dxe5",
+        "d4",
+        "Nf3",
+        "Nc6",
+        "g3",
+        "Bg4",
+        "Bg2",
+        "Qd7",
+        "O-O",
+        "O-O-O"
+      ],
+      "notes": {
+        "8": "g3 is the modern main try, preparing to fianchetto and meet the coming ...Bg4/...Qd7/...O-O-O set-up without creating any early weaknesses.",
+        "13": "Castling queenside aims the rooks straight down the d- and e-files at White's centre, the standard aggressive plan behind the whole gambit."
+      },
+      "idea": "Develop quickly toward queenside castling, aiming both rooks down the central files at White's position in exchange for the sacrificed pawn."
+    }
+  ],
+  "traps": [
+    {
+      "id": "lasker-trap",
+      "name": "Lasker Trap",
+      "moves": [
+        "d4",
+        "d5",
+        "c4",
+        "e5",
+        "dxe5",
+        "d4",
+        "e3",
+        "Bb4+",
+        "Bd2",
+        "dxe3",
+        "Bxb4",
+        "exf2+",
+        "Ke2",
+        "fxg1=N+"
+      ],
+      "notes": {
+        "5": "e3 tries to undermine the advanced pawn immediately, but it walks straight into one of the oldest traps in chess.",
+        "9": "dxe3! keeps pushing forward instead of retreating the bishop, ignoring the attack on it - the whole point of the trap.",
+        "10": "Greedily grabbing the bishop with Bxb4?? ignores the pawn on e3, which is about to cause serious problems.",
+        "13": "The point of the whole combination: the e-pawn promotes to a knight with check, forking the king on e2 and, after it moves, mopping up material while Black remains a piece up."
+      },
+      "explain": "If White ever answers 4...Bb4+ with 5.Bd2 and then greedily grabs the bishop with Bxb4 instead of first dealing with the pawn on e3, the pawn simply promotes to a knight with check - know this trap cold whenever you play the Albin."
+    }
+  ]
+}

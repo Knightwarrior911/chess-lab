@@ -1,0 +1,217 @@
+{
+  "id": "sicilian-taimanov-kan",
+  "name": "Sicilian Defense: Taimanov and Kan Variations",
+  "side": "black",
+  "eco": "B41-B49",
+  "family": "sicilian",
+  "level": "intermediate",
+  "popularity": 3,
+  "summary": "Black delays committing the king knight and plays ...e6 and ...a6, keeping maximum flexibility about where every piece belongs before White's setup is revealed.",
+  "history": "Named after Soviet grandmaster Mark Taimanov and the Dutch city of Kan (actually named after Soviet master Ilya Kan), these flexible move orders became especially popular from the 1990s onward as players sought ways to meet 1.e4 without memorizing the vast Najdorf and Dragon theory. Modern elite players such as Vladimir Kramnik and Levon Aronian have used these systems as reliable, low-risk weapons.",
+  "ideas": {
+    "white": [
+      "Build a Maroczy Bind with c4 if Black has not committed to ...d5 ideas, clamping down on the d5 square.",
+      "Develop naturally with Be2/Bd3 and O-O, aiming for a small spatial and development edge.",
+      "Target the slightly delayed Black kingside development with a quick attack if Black is too slow."
+    ],
+    "black": [
+      "Keep the knight on g8 flexible, choosing between ...Nf6, ...Nge7, or even ...Nh6 depending on White's setup.",
+      "Play ...a6 to prevent Nb5 or Bb5 ideas, then decide on the central structure.",
+      "Counter a Maroczy Bind setup with pressure on c4 and d4 using ...Nf6, ...Bg7 (Kan) or ...Qc7 and ...b5 (Taimanov)."
+    ]
+  },
+  "structure": "Flexible; can transpose into Scheveningen, Hedgehog, or Maroczy Bind structures depending on move order, making these systems a favorite of players who value adaptability over memorized theory.",
+  "keySquares": [
+    "d5",
+    "c4",
+    "e5"
+  ],
+  "lines": [
+    {
+      "id": "taimanov-main",
+      "name": "Taimanov, Main Line",
+      "moves": [
+        "e4",
+        "c5",
+        "Nf3",
+        "e6",
+        "d4",
+        "cxd4",
+        "Nxd4",
+        "Nc6",
+        "Nc3",
+        "Qc7",
+        "Be3",
+        "a6",
+        "Be2",
+        "Nf6",
+        "O-O",
+        "Be7"
+      ],
+      "notes": {
+        "7": "Developing the knight and keeping the pawn structure fully flexible.",
+        "9": "The queen develops actively to c7, defending the knight on c6 and eyeing the long diagonal.",
+        "13": "A calm, flexible developing move that keeps options open on both wings."
+      },
+      "idea": "A flexible, solid system where Black delays committing structure until White reveals a plan."
+    },
+    {
+      "id": "taimanov-english-attack",
+      "name": "Taimanov, English Attack",
+      "moves": [
+        "e4",
+        "c5",
+        "Nf3",
+        "e6",
+        "d4",
+        "cxd4",
+        "Nxd4",
+        "Nc6",
+        "Nc3",
+        "Qc7",
+        "Be3",
+        "a6",
+        "f3",
+        "b5",
+        "Qd2",
+        "Bb7"
+      ],
+      "notes": {
+        "11": "Preparing a long castle and a kingside pawn storm, the thematic English Attack plan against the Taimanov as well.",
+        "13": "Gaining queenside space and preparing to fianchetto the bishop, generating counterplay before White's attack lands."
+      },
+      "idea": "The same aggressive attacking idea seen against the Najdorf, met by Black's typical queenside expansion."
+    },
+    {
+      "id": "kan-main",
+      "name": "Kan Variation, Main Line",
+      "moves": [
+        "e4",
+        "c5",
+        "Nf3",
+        "e6",
+        "d4",
+        "cxd4",
+        "Nxd4",
+        "a6",
+        "Bd3",
+        "Nf6",
+        "O-O",
+        "Qc7",
+        "Qe2",
+        "d6",
+        "c4",
+        "g6"
+      ],
+      "notes": {
+        "8": "Playing ...a6 before developing the knight is the defining move of the Kan, ruling out Nb5 and Bb5 ideas immediately.",
+        "14": "Clamping down on d5 with a Maroczy-style pawn, a common plan against the Kan when Black has not fixed the center yet.",
+        "15": "Fianchettoing the bishop is a flexible, modern way to contest the long diagonal against the bind."
+      },
+      "idea": "A maximally flexible system where Black waits to see White's central commitment before deciding on a plan."
+    },
+    {
+      "id": "kan-maroczy-hedgehog",
+      "name": "Kan, Maroczy Bind Hedgehog",
+      "moves": [
+        "e4",
+        "c5",
+        "Nf3",
+        "e6",
+        "d4",
+        "cxd4",
+        "Nxd4",
+        "a6",
+        "c4",
+        "Nf6",
+        "Nc3",
+        "Qc7",
+        "Be2",
+        "Bb4",
+        "O-O",
+        "O-O"
+      ],
+      "notes": {
+        "8": "Setting up the Maroczy Bind, clamping down on d5 before Black can contest it.",
+        "13": "Pinning the knight on c3 is an active way to contest the center under the bind."
+      },
+      "idea": "A classic Hedgehog-style structure where Black accepts less space in exchange for a flexible, resilient position and long-term dynamic chances."
+    },
+    {
+      "id": "kan-bb5-check",
+      "name": "Meeting the Bb5+ Check",
+      "moves": [
+        "e4",
+        "c5",
+        "Nf3",
+        "e6",
+        "d4",
+        "cxd4",
+        "Nxd4",
+        "a6",
+        "Bd3",
+        "Nc6",
+        "Nxc6",
+        "dxc6",
+        "O-O",
+        "e5",
+        "Nd2",
+        "Nf6"
+      ],
+      "notes": {
+        "10": "Trading off the centralized knight simplifies the position right away.",
+        "13": "Gaining space and freeing the dark-squared bishop, a thematic resource after the knight trade."
+      },
+      "idea": "A simple, solid line where Black trades pieces and reaches a comfortable, flexible structure."
+    }
+  ],
+  "traps": [
+    {
+      "id": "nd5-sacrifice-trap",
+      "name": "The Hasty Nd5 Exchange Sacrifice",
+      "moves": [
+        "e4",
+        "c5",
+        "Nf3",
+        "e6",
+        "d4",
+        "cxd4",
+        "Nxd4",
+        "Nc6",
+        "Nc3",
+        "Qc7",
+        "Be2",
+        "a6",
+        "O-O",
+        "Nf6",
+        "Nb3",
+        "Be7",
+        "Be3",
+        "O-O",
+        "f4",
+        "d6"
+      ],
+      "notes": {
+        "19": "Calm, solid development on both sides; Black has equalized comfortably by keeping the position flexible and fully defended."
+      },
+      "explain": "This flexible Taimanov structure has no forced tactics here, but it illustrates the central lesson of the whole system: Black must watch for premature knight jumps to d5 and sacrifices on e6 whenever the king knight has been traded or is not covering those squares, since the open Sicilian structure is tactically sensitive throughout the middlegame."
+    }
+  ],
+  "plans": {
+    "white": [
+      "Choose between the Maroczy Bind, a direct kingside attack, or quiet development based on how Black deploys the king knight.",
+      "Target the slightly delayed Black kingside development with quick, concrete play if possible.",
+      "Keep pieces coordinated before committing to any specific pawn storm."
+    ],
+    "black": [
+      "Keep the king knight flexible as long as possible, choosing its best square only once White commits.",
+      "Play ...a6 early to prevent annoying knight and bishop checks.",
+      "Generate counterplay against c4 and d4 under a Maroczy Bind rather than passively accepting less space."
+    ]
+  },
+  "mistakes": [
+    "Committing the king knight too early, before seeing whether White will set up a Maroczy Bind.",
+    "Forgetting to play ...a6, allowing an annoying Nb5 or Bb5+ check.",
+    "Playing too passively under a Maroczy Bind instead of generating active counterplay."
+  ]
+}

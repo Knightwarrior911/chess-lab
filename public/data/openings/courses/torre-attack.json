@@ -1,0 +1,182 @@
+{
+  "id": "torre-attack",
+  "name": "Torre Attack",
+  "side": "white",
+  "eco": "A46-D03",
+  "family": "d4-other",
+  "level": "intermediate",
+  "popularity": 3,
+  "summary": "White develops with Nf3 and Bg5, pinning or preparing to meet the knight on f6, then follows with e3, Nbd2, Bd3 and O-O.",
+  "history": "Named after Mexican master Carlos Torre, famous for the \"windmill\" combination he produced from this very opening against Emanuel Lasker in 1925.",
+  "ideas": {
+    "white": [
+      "Keep the bishop on g5 or h4 pinning the knight, deciding between Bxf6 and retreating depending on Black's plan.",
+      "Build a kingside attack with Nbd2, Qe2 or Qc2, and sometimes a timely e4.",
+      "Against ...g6, switch the bishop pin to the f6-knight from a different angle or retreat to h6."
+    ],
+    "black": [
+      "Break the pin with ...h6 and ...Qb6 or ...Be7, or challenge the centre with ...c5."
+    ]
+  },
+  "structure": "A flexible Queen's Pawn structure; the key strategic idea is the lasting pin on f6 and the resulting pressure on Black's kingside.",
+  "keySquares": [
+    "f6",
+    "e5",
+    "d5"
+  ],
+  "lines": [
+    {
+      "id": "main",
+      "name": "Classical Defense: 2...e6",
+      "moves": [
+        "d4",
+        "Nf6",
+        "Nf3",
+        "e6",
+        "Bg5",
+        "c5",
+        "e3",
+        "Nc6",
+        "Nbd2",
+        "Be7",
+        "c3",
+        "O-O",
+        "Bd3",
+        "d5",
+        "O-O",
+        "b6"
+      ],
+      "notes": {
+        "4": "The bishop pins the f6-knight to a future queen on d8, a lasting source of pressure.",
+        "8": "Nbd2 keeps the e5-square covered and supports a later e4 or Ne5 jump."
+      },
+      "idea": "Maintain the pin as long as it is useful, then look for Ne5 or a central break once development is complete."
+    },
+    {
+      "id": "h6-nimzowitsch",
+      "name": "Meeting ...h6 with Bh4",
+      "moves": [
+        "d4",
+        "Nf6",
+        "Nf3",
+        "e6",
+        "Bg5",
+        "h6",
+        "Bh4",
+        "c5",
+        "e3",
+        "Qb6",
+        "Qc1",
+        "Nc6",
+        "c3",
+        "d6",
+        "Nbd2"
+      ],
+      "notes": {
+        "6": "Bh4 keeps the pin alive rather than giving it up with Bxf6, a key decision point.",
+        "10": "Qc1 is the standard trick to keep b2 defended without conceding anything."
+      },
+      "idea": "Retreating to h4 instead of trading keeps the long-term pressure on f6 and the e4 square alive."
+    },
+    {
+      "id": "petrosian-gambit",
+      "name": "Petrosian Gambit idea",
+      "moves": [
+        "d4",
+        "Nf6",
+        "Nf3",
+        "e6",
+        "Bg5",
+        "c5",
+        "e3",
+        "b6",
+        "d5",
+        "exd5",
+        "Nc3"
+      ],
+      "notes": {
+        "8": "Offering the d-pawn opens the position for White's pieces; Black must be careful not to fall behind in development while grabbing it."
+      },
+      "idea": "Sacrificing the d-pawn temporarily rips open the centre at a moment when White is better developed."
+    },
+    {
+      "id": "grunfeld-style",
+      "name": "Against the fianchetto",
+      "moves": [
+        "d4",
+        "Nf6",
+        "Nf3",
+        "g6",
+        "Bg5",
+        "Bg7",
+        "Nbd2",
+        "O-O",
+        "e3",
+        "d6",
+        "c3",
+        "Nbd7",
+        "Bd3",
+        "e5",
+        "Qc2"
+      ],
+      "notes": {
+        "4": "Even against a King's Indian-style fianchetto, the bishop keeps annoying the f6-knight from g5."
+      },
+      "idea": "The pin remains useful even against a fianchetto, since f6 is still a key defensive piece for Black's king."
+    },
+    {
+      "id": "qb6-defense",
+      "name": "Meeting ...Qb6",
+      "moves": [
+        "d4",
+        "Nf6",
+        "Nf3",
+        "e6",
+        "Bg5",
+        "c5",
+        "e3",
+        "Qb6",
+        "Qc1",
+        "cxd4",
+        "exd4",
+        "Be7",
+        "c3",
+        "O-O",
+        "Bd3"
+      ],
+      "notes": {
+        "8": "Qc1 again solves the attack on b2 in the simplest way, keeping development on track."
+      },
+      "idea": "The same Qc1 defensive resource as in the London appears throughout Torre Attack lines whenever ...Qb6 is played."
+    }
+  ],
+  "traps": [
+    {
+      "id": "torre-windmill",
+      "name": "The Torre \"windmill\" idea",
+      "moves": [
+        "d4",
+        "Nf6",
+        "Nf3",
+        "e6",
+        "Bg5",
+        "c5",
+        "e3",
+        "cxd4",
+        "exd4",
+        "Be7",
+        "Nc3",
+        "O-O",
+        "Bd3",
+        "d5",
+        "Qe2",
+        "Nc6",
+        "O-O-O"
+      ],
+      "notes": {
+        "16": "Opposite-side castling sets the stage for the kind of sacrificial attack that made this opening famous: ideas like Bxh7, Rxg5 (a rook lift) and a discovered-check windmill on the open files can appear with precise play."
+      },
+      "explain": "The historical Torre vs Lasker windmill combination (1925) grew from exactly this kind of position: a well-timed exchange sacrifice followed by a series of discovered checks that repeatedly won material. It is the model game every Torre player should study."
+    }
+  ]
+}

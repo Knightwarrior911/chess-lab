@@ -1,0 +1,197 @@
+{
+  "id": "queens-indian",
+  "name": "Queen's Indian Defense",
+  "side": "black",
+  "eco": "E12-E19",
+  "family": "indian",
+  "level": "advanced",
+  "popularity": 4,
+  "summary": "Black meets 1.d4 Nf6 2.c4 e6 3.Nf3 with ...b6, fianchettoing the light-squared bishop to control e4 before White can build a big centre.",
+  "history": "A hypermodern favourite since the 1920s and one of Capablanca's and later Kramnik's most trusted defences, valued for its rock-solid control of the e4 square without creating any weaknesses.",
+  "ideas": {
+    "black": [
+      "Control e4 with the fianchettoed bishop before White can safely play Nc3 and e4 together.",
+      "Meet the Petrosian Variation (4.a3) by developing solidly and fighting for d5.",
+      "Against the classical 4.g3, develop with ...Bb4+ or ...Ba6, hitting c4 and disrupting White's plans."
+    ],
+    "white": [
+      "Play 4.a3 (Petrosian) to prevent ...Bb4+ and prepare a quick e4.",
+      "Fianchetto with 4.g3, matching Black's plan on the long diagonal and fighting for an edge with precise piece play."
+    ]
+  },
+  "structure": "Flexible and symmetrical-leaning; Black's whole plan revolves around safely controlling e4 and e5 light squares without taking on any structural weaknesses.",
+  "keySquares": [
+    "e4",
+    "d5",
+    "c4"
+  ],
+  "lines": [
+    {
+      "id": "classical-fianchetto",
+      "name": "Classical Fianchetto, main line",
+      "moves": [
+        "d4",
+        "Nf6",
+        "c4",
+        "e6",
+        "Nf3",
+        "b6",
+        "g3",
+        "Bb7",
+        "Bg2",
+        "Be7",
+        "O-O",
+        "O-O",
+        "Nc3",
+        "Ne4",
+        "Qc2",
+        "Nxc3",
+        "Qxc3",
+        "c5"
+      ],
+      "notes": {
+        "6": "Both sides fianchetto, fighting over the same long diagonal from opposite directions - a hallmark of the Queen's Indian.",
+        "14": "Jumping into e4 immediately challenges White's best minor piece and simplifies toward a very comfortable, balanced position."
+      },
+      "idea": "Trade off the dark-squared pieces along the long diagonal and strike in the centre with ...c5 or ...d5 at the right moment to fully equalise."
+    },
+    {
+      "id": "petrosian",
+      "name": "Petrosian Variation",
+      "moves": [
+        "d4",
+        "Nf6",
+        "c4",
+        "e6",
+        "Nf3",
+        "b6",
+        "a3",
+        "Bb7",
+        "Nc3",
+        "d5",
+        "cxd5",
+        "Nxd5",
+        "e3",
+        "Be7",
+        "Bb5+",
+        "c6",
+        "Bd3",
+        "Nxc3",
+        "bxc3",
+        "O-O"
+      ],
+      "notes": {
+        "2": "a3 rules out the annoying ...Bb4+ check in advance, the entire point of the Petrosian move order.",
+        "9": "Striking in the centre with ...d5 right away is the most reliable way to meet the restrained Petrosian set-up."
+      },
+      "idea": "Answer the prophylactic a3 with an immediate central strike with ...d5, trading down to a simple, comfortable position."
+    },
+    {
+      "id": "kasparov-variation",
+      "name": "Kasparov Variation (4.a3 Ba6)",
+      "moves": [
+        "d4",
+        "Nf6",
+        "c4",
+        "e6",
+        "Nf3",
+        "b6",
+        "a3",
+        "Ba6",
+        "Qc2",
+        "Bb7",
+        "Nc3",
+        "c5",
+        "e4",
+        "cxd4",
+        "Nxd4"
+      ],
+      "notes": {
+        "3": "Ba6 is the sharper reply to a3, immediately pressuring c4 rather than simply fianchettoing on b7."
+      },
+      "idea": "Pressure c4 at once with ...Ba6 rather than fianchettoing passively; this forces White to spend time (Qc2) defending the pawn."
+    },
+    {
+      "id": "bogolyubov-hybrid",
+      "name": "Meeting the early Bb4+ systems",
+      "moves": [
+        "d4",
+        "Nf6",
+        "c4",
+        "e6",
+        "Nf3",
+        "b6",
+        "g3",
+        "Ba6",
+        "b3",
+        "Bb4+",
+        "Bd2",
+        "Be7",
+        "Bg2",
+        "c6",
+        "Bc3",
+        "d5",
+        "Ne5",
+        "Nfd7"
+      ],
+      "notes": {
+        "7": "Checking on b4 first, before deciding where the dark-squared bishop belongs, gains a useful tempo on White's own bishop."
+      },
+      "idea": "Throwing in ...Bb4+ before committing the dark-squared bishop elsewhere is a useful tempo-gaining move order trick in several Queen's Indian lines."
+    },
+    {
+      "id": "e4-aggressive",
+      "name": "Meeting the aggressive 4.Nc3",
+      "moves": [
+        "d4",
+        "Nf6",
+        "c4",
+        "e6",
+        "Nf3",
+        "b6",
+        "Nc3",
+        "Bb7",
+        "Bg5",
+        "Be7",
+        "e3",
+        "O-O",
+        "Bd3",
+        "d5",
+        "cxd5",
+        "Nxd5"
+      ],
+      "notes": {
+        "2": "Delaying g3 in favour of Nc3 lets White keep options for a quick e4, so Black must be ready to meet it with a timely central strike."
+      },
+      "idea": "Against set-ups that delay the fianchetto, strike in the centre with ...d5 as soon as development allows to avoid falling behind in space."
+    }
+  ],
+  "traps": [
+    {
+      "id": "ne4-central-trick",
+      "name": "The central e4 outpost",
+      "moves": [
+        "d4",
+        "Nf6",
+        "c4",
+        "e6",
+        "Nf3",
+        "b6",
+        "g3",
+        "Bb7",
+        "Bg2",
+        "Be7",
+        "O-O",
+        "O-O",
+        "Nc3",
+        "Ne4",
+        "Nxe4",
+        "Bxe4"
+      ],
+      "notes": {
+        "12": "Trading on e4 simply hands Black a beautifully placed bishop controlling the long diagonal with no real counterplay for White, since recapturing with the bishop is impossible and the knight is the only piece covering the square."
+      },
+      "explain": "If White ever simplifies by trading on e4, recapture with the bishop: the long diagonal bishop that results is one of the most pleasant pieces Black can have in any Indian structure."
+    }
+  ]
+}

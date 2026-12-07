@@ -1,0 +1,216 @@
+{
+  "id": "grand-prix-attack",
+  "name": "Sicilian: Grand Prix Attack",
+  "side": "white",
+  "eco": "B23",
+  "family": "sicilian",
+  "level": "intermediate",
+  "popularity": 3,
+  "summary": "White meets the Sicilian with an early f4, aiming pieces and pawns straight at g7 and h7 instead of fighting for the center with d4.",
+  "history": "Popularized by English club players on the weekend \"Grand Prix\" tournament circuit in the 1980s, this swashbuckling system traded deep opening theory for a direct attacking plan anyone could learn quickly. Grandmasters such as Simon Williams later refined it into a serious weapon even at the top level, prizing simplicity and a clear attacking plan over objective equality.",
+  "ideas": {
+    "white": [
+      "Fianchetto the king bishop and push f4-f5 to attack the g6/g7 complex directly.",
+      "Keep the center closed or semi-closed so the kingside attack matters more than any structural concession.",
+      "Use Qe1-h4 or Ne2-g3-h5 regrouping ideas to pile up on the kingside."
+    ],
+    "black": [
+      "Strike back in the center with an early ...d5 to blunt the kingside attack before it begins.",
+      "Trade off White's dark-squared bishop or fianchetto one of their own to contest the long diagonal.",
+      "Counterattack on the queenside with ...b5-b4 while White is busy on the other wing."
+    ]
+  },
+  "structure": "Often a closed or semi-closed center with both sides racing pawn storms on opposite wings: White's kingside f/g/h pawns against Black's queenside b/a pawns.",
+  "keySquares": [
+    "g6",
+    "f5",
+    "d5"
+  ],
+  "lines": [
+    {
+      "id": "main-line-with-nc6",
+      "name": "Main Line vs 2...Nc6",
+      "moves": [
+        "e4",
+        "c5",
+        "Nc3",
+        "Nc6",
+        "f4",
+        "g6",
+        "Nf3",
+        "Bg7",
+        "Bc4",
+        "e6",
+        "f5",
+        "Nge7",
+        "fxe6",
+        "dxe6",
+        "d3",
+        "O-O"
+      ],
+      "notes": {
+        "4": "Pushing f4 immediately stakes a claim on the kingside without worrying about the center yet.",
+        "8": "The bishop develops toward f7 while keeping the option of a quick f5 push.",
+        "10": "Pushing f5 immediately tries to crack open the kingside before Black is fully developed.",
+        "14": "A quiet, flexible move that keeps options open for Nf3-g5 or Qe1-h4 ideas later."
+      },
+      "idea": "A direct attacking plan where White sacrifices central control for a fast kingside initiative."
+    },
+    {
+      "id": "schofman-variation",
+      "name": "Schofman Variation",
+      "moves": [
+        "e4",
+        "c5",
+        "Nc3",
+        "Nc6",
+        "f4",
+        "g6",
+        "Nf3",
+        "Bg7",
+        "Bc4",
+        "e6",
+        "f5",
+        "exf5",
+        "exf5",
+        "Nf6",
+        "O-O",
+        "O-O"
+      ],
+      "notes": {
+        "10": "Pushing f5 right away before Black finishes developing tries to open lines immediately.",
+        "11": "Capturing is forced since the pawn cannot be ignored.",
+        "14": "Both sides castle into the position, setting up a race between White's kingside chances and Black's central and queenside play."
+      },
+      "idea": "A sharp, early clash where White trades the extra tempo from f5 for open lines toward the Black king."
+    },
+    {
+      "id": "closed-anti-sveshnikov",
+      "name": "Closed Sicilian, Anti-Sveshnikov Setup",
+      "moves": [
+        "e4",
+        "c5",
+        "Nc3",
+        "Nc6",
+        "g3",
+        "g6",
+        "Bg2",
+        "Bg7",
+        "d3",
+        "d6",
+        "f4",
+        "e6",
+        "Nf3",
+        "Nge7",
+        "O-O",
+        "O-O"
+      ],
+      "notes": {
+        "2": "Fianchettoing instead of pushing f4 immediately keeps options more flexible.",
+        "10": "Still reaching a Grand Prix-style pawn storm, just via a quieter fianchetto move order.",
+        "13": "Keeping the knight flexible, ready to support e5 or jump to h4 for kingside play."
+      },
+      "idea": "A quieter transposition into Closed Sicilian structures that still aims for the same kingside attacking ideas eventually."
+    },
+    {
+      "id": "levy-variation",
+      "name": "Levy Variation, 2...d6",
+      "moves": [
+        "e4",
+        "c5",
+        "Nc3",
+        "d6",
+        "f4",
+        "Nc6",
+        "Nf3",
+        "g6",
+        "Bc4",
+        "Bg7",
+        "O-O",
+        "e6",
+        "d3",
+        "Nge7",
+        "Qe1",
+        "O-O"
+      ],
+      "notes": {
+        "4": "Developing before committing the g-pawn keeps flexibility about where the dark bishop belongs.",
+        "14": "Rerouting the queen toward h4 is the thematic way to add another attacker to the kingside storm."
+      },
+      "idea": "A flexible move order reaching the same attacking structure while delaying ...g6 until it is clearly useful."
+    },
+    {
+      "id": "early-d5-break",
+      "name": "Meeting the Early ...d5 Break",
+      "moves": [
+        "e4",
+        "c5",
+        "Nc3",
+        "Nc6",
+        "f4",
+        "d5",
+        "exd5",
+        "Nf6",
+        "Bb5",
+        "Nxd5",
+        "Nf3",
+        "g6",
+        "O-O",
+        "Bg7",
+        "Nxd5",
+        "Qxd5"
+      ],
+      "notes": {
+        "5": "Striking back in the center immediately is Black's most principled way to question the Grand Prix setup.",
+        "8": "Pinning the newly developed knight keeps Black from consolidating comfortably in the center.",
+        "14": "Trading off the centralized knight removes Black's most active piece."
+      },
+      "idea": "A thematic central counter that Black should know well; White should trade pieces rather than let the knight dominate."
+    }
+  ],
+  "traps": [
+    {
+      "id": "early-bxc6-blunder",
+      "name": "The Premature Bxc6 Blunder",
+      "moves": [
+        "e4",
+        "c5",
+        "Nc3",
+        "Nc6",
+        "f4",
+        "g6",
+        "Bb5",
+        "Bg7",
+        "Bxc6",
+        "dxc6",
+        "Nf3",
+        "Qa5",
+        "O-O",
+        "Qxc3"
+      ],
+      "notes": {
+        "8": "Trading the bishop for the knight looks natural, but it gives up the bishop pair for nothing concrete here.",
+        "11": "The queen develops actively, pinning the knight to the rook behind it.",
+        "13": "With the knight pinned and no real defender, Black simply wins it outright."
+      },
+      "explain": "After the premature 5.Bxc6?! dxc6, Black's queen comes to a5 and pins the knight on c3 against the rook on a1; if White is careless with 7.O-O??, Black just plays 7...Qxc3! winning a clean piece, since the knight has no defender and the pin prevents any in-between move. White should keep the knight defended (for example with Qe2 or Rb1 first) before castling in these lines."
+    }
+  ],
+  "plans": {
+    "white": [
+      "Commit fully to the kingside pawn storm once the setup is in place; half-measures give Black time to counterattack.",
+      "Trade off Black's best defensive pieces, especially the dark-squared bishop, before breaking through.",
+      "Watch for central breaks like ...d5 and be ready to meet them with accurate piece play."
+    ],
+    "black": [
+      "Hit back in the center with ...d5 before the kingside storm gathers full steam.",
+      "Trade down the attacking pieces, especially White's dark-squared bishop and advanced f-pawn.",
+      "Counterattack on the queenside at the same pace as White's kingside play."
+    ]
+  },
+  "mistakes": [
+    "Trading the dark-squared bishop for a knight without a concrete follow-up plan.",
+    "Castling into an attack without first making sure every piece is safely defended.",
+    "Playing too slowly on the kingside and letting Black's queenside counterplay arrive first."
+  ]
+}

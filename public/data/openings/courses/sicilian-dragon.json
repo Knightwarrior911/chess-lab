@@ -1,0 +1,219 @@
+{
+  "id": "sicilian-dragon",
+  "name": "Sicilian Defense: Dragon Variation",
+  "side": "black",
+  "eco": "B70-B79",
+  "family": "sicilian",
+  "level": "advanced",
+  "popularity": 4,
+  "summary": "Black fianchettoes the king bishop to g7, aiming the full force of the diagonal at White's queenside, usually leading to a thrilling opposite-side castling race in the Yugoslav Attack.",
+  "history": "Named for the pawn chain on d6-e7-f7-g6-h7 resembling a dragon's silhouette by Fyodor Bohatirchuk in the 1930s, the Dragon became one of the most feared and heavily analyzed Sicilian systems, championed by Mikhail Botvinnik, Bobby Fischer, and later Garry Kasparov. The ferocious Yugoslav Attack remains one of the sharpest theoretical battlegrounds in chess, where a single inaccuracy on either side is often fatal.",
+  "ideas": {
+    "white": [
+      "Set up the Yugoslav Attack with Be3, f3, Qd2, and O-O-O, storming the kingside with h4-h5.",
+      "Trade off the fianchettoed bishop with Bh6 to weaken the dark squares around Black's king.",
+      "Race to open lines against the king before Black's queenside counterplay lands."
+    ],
+    "black": [
+      "Fianchetto the bishop and castle quickly, then counterattack on the queenside with ...a5-a4, ...Rc8, and ...Nxd4/...b5 breaks.",
+      "Trade off White's dark-squared bishop whenever possible to blunt the attack on the king.",
+      "Keep rooks ready to swing to the c-file or b-file for the counterattack."
+    ]
+  },
+  "structure": "Opposite-side castling is the norm in the main Yugoslav lines: White storms with h4-h5 and g4 while Black counters on the queenside with a5-a4 and piece play down the c-file; a single tempo often decides the whole game.",
+  "keySquares": [
+    "g7",
+    "h5",
+    "d5",
+    "c3"
+  ],
+  "lines": [
+    {
+      "id": "yugoslav-main",
+      "name": "Yugoslav Attack, Main Line",
+      "moves": [
+        "e4",
+        "c5",
+        "Nf3",
+        "d6",
+        "d4",
+        "cxd4",
+        "Nxd4",
+        "Nf6",
+        "Nc3",
+        "g6",
+        "Be3",
+        "Bg7",
+        "f3",
+        "O-O",
+        "Qd2",
+        "Nc6",
+        "O-O-O",
+        "d5"
+      ],
+      "notes": {
+        "9": "Fianchettoing the bishop immediately aims straight at the long diagonal and the queenside.",
+        "13": "Castling into safety before White's pawn storm begins.",
+        "17": "Striking in the center right when White castles is the thematic way to generate quick counterplay."
+      },
+      "idea": "The classical Yugoslav Attack tabiya, famous for sharp, opposite-side castling races where both sides storm the opposing king."
+    },
+    {
+      "id": "soltis-variation",
+      "name": "Yugoslav Attack, Soltis Variation",
+      "moves": [
+        "e4",
+        "c5",
+        "Nf3",
+        "d6",
+        "d4",
+        "cxd4",
+        "Nxd4",
+        "Nf6",
+        "Nc3",
+        "g6",
+        "Be3",
+        "Bg7",
+        "f3",
+        "O-O",
+        "Qd2",
+        "Nc6",
+        "O-O-O",
+        "Rb8"
+      ],
+      "notes": {
+        "17": "Preparing ...b5 immediately rather than the central break, one of the most respected and resilient defensive tries."
+      },
+      "idea": "A patient, modern approach that prepares the queenside pawn storm with maximum efficiency, named after American master Andrew Soltis."
+    },
+    {
+      "id": "chinese-dragon",
+      "name": "Chinese Dragon",
+      "moves": [
+        "e4",
+        "c5",
+        "Nf3",
+        "d6",
+        "d4",
+        "cxd4",
+        "Nxd4",
+        "Nf6",
+        "Nc3",
+        "g6",
+        "Be3",
+        "Bg7",
+        "f3",
+        "Nc6",
+        "Qd2",
+        "a5"
+      ],
+      "notes": {
+        "13": "Developing the knight before castling, keeping the king flexible for a moment.",
+        "15": "Launching the queenside pawn storm immediately, even before castling — the hallmark of the sharp Chinese Dragon approach."
+      },
+      "idea": "A razor-sharp modern treatment where Black races forward on the queenside before even committing the king, pioneered by Chinese players in the 1990s."
+    },
+    {
+      "id": "classical-dragon",
+      "name": "Classical Variation",
+      "moves": [
+        "e4",
+        "c5",
+        "Nf3",
+        "d6",
+        "d4",
+        "cxd4",
+        "Nxd4",
+        "Nf6",
+        "Nc3",
+        "g6",
+        "Be2",
+        "Bg7",
+        "O-O",
+        "O-O",
+        "Be3",
+        "Nc6"
+      ],
+      "notes": {
+        "10": "A quieter approach, castling kingside instead of committing to the sharp Yugoslav Attack.",
+        "14": "Both kings are now on the same side, leading to a more positional battle rather than a pawn-storm race."
+      },
+      "idea": "A calmer, more strategic battle where piece play and central breaks matter more than mutual pawn storms."
+    },
+    {
+      "id": "levenfish-attack",
+      "name": "Meeting the Levenfish Attack",
+      "moves": [
+        "e4",
+        "c5",
+        "Nf3",
+        "d6",
+        "d4",
+        "cxd4",
+        "Nxd4",
+        "Nf6",
+        "Nc3",
+        "g6",
+        "f4",
+        "Nc6",
+        "Be3",
+        "Bg7",
+        "Nb3",
+        "O-O"
+      ],
+      "notes": {
+        "10": "An early f4 aims for a quick kingside space grab before Black's bishop is even fianchettoed.",
+        "14": "Retreating the knight to a safer square, keeping options open before deciding the final setup."
+      },
+      "idea": "A direct, space-grabbing try that Black meets with calm, standard development."
+    }
+  ],
+  "traps": [
+    {
+      "id": "fischer-sozin-attack-line",
+      "name": "The Hasty Bxf7+ Sacrifice",
+      "moves": [
+        "e4",
+        "c5",
+        "Nf3",
+        "d6",
+        "d4",
+        "cxd4",
+        "Nxd4",
+        "Nf6",
+        "Nc3",
+        "g6",
+        "Bc4",
+        "Bg7",
+        "Nb3",
+        "Nc6",
+        "Be3",
+        "O-O",
+        "f3",
+        "a5",
+        "Bxf7+"
+      ],
+      "notes": {
+        "18": "Sacrificing the bishop looks thematic against the Dragon, but without enough pieces ready to follow up, it simply loses material."
+      },
+      "explain": "After 10.Bc4 Bg7 11.Nb3 Nc6 12.Be3 O-O 13.f3 a5 14.Bxf7+?, the sacrifice is premature: 14...Rxf7! and Black is simply up a clean piece, since White has no follow-up attack strong enough to compensate without queen and rook support already in place. The lesson for both sides: the classic Bxf7+/Nxe6 sacrifices against the Dragon only work once enough attacking pieces are actually ready to exploit the exposed king."
+    }
+  ],
+  "plans": {
+    "white": [
+      "Commit fully to the Yugoslav Attack plan once O-O-O is played; speed matters more than small inaccuracies.",
+      "Trade off the dark-squared bishop with Bh6 to weaken the king's defenses when possible.",
+      "Calculate sacrifices on f7, e6, or h5 carefully — only sacrifice once enough pieces support the attack."
+    ],
+    "black": [
+      "Fianchetto quickly and castle before committing to the queenside pawn storm.",
+      "Trade off White's dark-squared bishop whenever the opportunity arises.",
+      "Keep the attack moving at the same pace as White's; hesitation is usually fatal in these races."
+    ]
+  },
+  "mistakes": [
+    "Sacrificing on f7 or h5 before enough attacking pieces are actually in place to follow up.",
+    "Playing too slowly in the opposite-side castling race and letting the opponent's attack land first.",
+    "Trading off the fianchettoed bishop for no reason, removing Black's best defender of the king."
+  ]
+}

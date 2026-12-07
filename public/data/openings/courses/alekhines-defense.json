@@ -1,0 +1,213 @@
+{
+  "id": "alekhines-defense",
+  "name": "Alekhine's Defense",
+  "side": "black",
+  "eco": "B02-B05",
+  "family": "e4-other",
+  "level": "intermediate",
+  "popularity": 2,
+  "summary": "Black immediately invites White to chase the knight around the board with pawns, planning to undermine the resulting overextended center later with well-timed pawn breaks.",
+  "history": "Invented by the fourth World Champion Alexander Alekhine and introduced in a famous tournament game in 1921, this provocative hypermodern opening deliberately invites White to overextend, betting that the resulting pawns will become targets rather than assets. It remains a sharp, slightly offbeat weapon favored by players who enjoy unbalancing the game from move one.",
+  "ideas": {
+    "white": [
+      "Chase the knight with pawns (e5, c4, c5) to gain maximum space and a strong-looking center.",
+      "Complete development before the center can be successfully undermined.",
+      "Watch for the moment Black strikes back with ...d6 or ...c5 and be ready to defend the center concretely."
+    ],
+    "black": [
+      "Lure White's pawns forward, then strike at the overextended center with ...d6, ...c5, or ...Nc6.",
+      "Use the tempo gained from attacking the advanced pawns to develop pieces actively.",
+      "Keep the king safe, since the position can become sharp once the center is challenged."
+    ]
+  },
+  "structure": "White often gets a broad pawn front (e5, c4, d4) that looks imposing but can become a long-term weakness once Black successfully challenges it with ...d6 and ...c5 breaks.",
+  "keySquares": [
+    "d5",
+    "e5",
+    "c4"
+  ],
+  "lines": [
+    {
+      "id": "four-pawns-attack",
+      "name": "Four Pawns Attack",
+      "moves": [
+        "e4",
+        "Nf6",
+        "e5",
+        "Nd5",
+        "d4",
+        "d6",
+        "c4",
+        "Nb6",
+        "f4",
+        "dxe5",
+        "fxe5",
+        "Nc6",
+        "Be3",
+        "Bf5",
+        "Nc3",
+        "e6"
+      ],
+      "notes": {
+        "4": "The most ambitious reply, grabbing maximum central space with four pawns in a row.",
+        "5": "Striking back immediately at the base of the broad pawn front.",
+        "9": "Pushing another pawn forward, trying to maintain the imposing center at all costs.",
+        "11": "Developing a piece while keeping the structure intact, the thematic follow-up."
+      },
+      "idea": "The most theoretically critical test of the whole opening: White grabs everything in the center, and Black must prove it is overextended."
+    },
+    {
+      "id": "modern-variation",
+      "name": "Modern Variation",
+      "moves": [
+        "e4",
+        "Nf6",
+        "e5",
+        "Nd5",
+        "d4",
+        "d6",
+        "Nf3",
+        "Bg4",
+        "Be2",
+        "e6",
+        "O-O",
+        "Be7",
+        "c4",
+        "Nb6",
+        "Nc3",
+        "O-O"
+      ],
+      "notes": {
+        "6": "A calmer, more flexible setup, developing normally instead of grabbing every available central pawn.",
+        "9": "Pinning the knight develops a piece actively before committing the rest of the structure."
+      },
+      "idea": "A quieter, more strategic battle where piece activity and timing matter more than an immediate central confrontation."
+    },
+    {
+      "id": "exchange-variation",
+      "name": "Exchange Variation",
+      "moves": [
+        "e4",
+        "Nf6",
+        "e5",
+        "Nd5",
+        "d4",
+        "d6",
+        "c4",
+        "Nb6",
+        "exd6",
+        "cxd6",
+        "Nc3",
+        "g6",
+        "Be3",
+        "Bg7",
+        "Rc1",
+        "O-O"
+      ],
+      "notes": {
+        "8": "Trading off the advanced pawn simplifies the structure and avoids the sharpest Four Pawns theory.",
+        "11": "Fianchettoing the bishop, reaching a structure reminiscent of some King's Indian setups."
+      },
+      "idea": "A simplifying approach that leads to a balanced, flexible structure for both sides."
+    },
+    {
+      "id": "two-pawns-variation",
+      "name": "Two Pawns Variation",
+      "moves": [
+        "e4",
+        "Nf6",
+        "e5",
+        "Nd5",
+        "c4",
+        "Nb6",
+        "c5",
+        "Nd5",
+        "Nc3",
+        "Nxc3",
+        "dxc3",
+        "d6",
+        "Qxd6"
+      ],
+      "notes": {
+        "6": "Chasing the knight even further with another pawn, a committal but aggressive choice.",
+        "9": "Trading knights simplifies, though it gives White doubled pawns in exchange for open lines.",
+        "12": "Grabbing the pawn is well-analyzed and considered risky for White, since the queen comes out early."
+      },
+      "idea": "A sharp, forcing sequence where Black trades pieces and targets White's slightly exposed queen and structure."
+    },
+    {
+      "id": "normal-variation",
+      "name": "Normal Variation, 4...Bg4",
+      "moves": [
+        "e4",
+        "Nf6",
+        "e5",
+        "Nd5",
+        "d4",
+        "d6",
+        "Nf3",
+        "Bg4",
+        "Be2",
+        "e6",
+        "O-O",
+        "Be7",
+        "h3",
+        "Bh5",
+        "c4",
+        "Nb6"
+      ],
+      "notes": {
+        "7": "Developing the bishop outside the pawn chain before playing ...e6, a thematic idea borrowed from the Caro-Kann.",
+        "12": "Asking the bishop a question before continuing development."
+      },
+      "idea": "A solid, flexible main line that reaches a comfortable structure with the bishop already well placed."
+    }
+  ],
+  "traps": [
+    {
+      "id": "overextended-pawn-chain",
+      "name": "The Overextended Four Pawns",
+      "moves": [
+        "e4",
+        "Nf6",
+        "e5",
+        "Nd5",
+        "d4",
+        "d6",
+        "c4",
+        "Nb6",
+        "f4",
+        "Bf5",
+        "Nc3",
+        "e6",
+        "Nf3",
+        "dxe5",
+        "fxe5",
+        "Nc6"
+      ],
+      "notes": {
+        "9": "A natural developing move, but the center is already looking fragile with no piece support behind the pawns.",
+        "13": "Striking at the base of the overextended chain at the ideal moment.",
+        "15": "Developing with tempo, attacking the pawn on e5 which has very little support."
+      },
+      "explain": "If White pushes every available central pawn without developing enough pieces to support them, Black's timely ...dxe5 and ...Nc6 leave the e5 pawn as a long-term weakness rather than a strength — the entire strategic point of inviting the Four Pawns Attack in the first place. The lesson: an impressive-looking pawn front without piece support behind it is a target, not an asset."
+    }
+  ],
+  "plans": {
+    "white": [
+      "Gain maximum central space, but always keep enough pieces developed to actually support the advanced pawns.",
+      "Complete development before Black can successfully challenge the center.",
+      "Be ready to meet ...d6 and ...c5 breaks concretely rather than simply by overextending further."
+    ],
+    "black": [
+      "Lure White's pawns forward and strike back with ...d6 and ...c5 once the center looks overextended.",
+      "Develop pieces actively using the tempo gained from attacking advanced pawns.",
+      "Keep the king safe during the sharp central confrontations typical of this opening."
+    ]
+  },
+  "mistakes": [
+    "Overextending the pawn center without enough piece support to actually hold it together.",
+    "Attacking the center too early, before pieces are ready to exploit the resulting weaknesses.",
+    "Forgetting that an impressive-looking pawn chain can become a long-term liability rather than an asset."
+  ]
+}

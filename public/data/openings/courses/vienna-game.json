@@ -1,0 +1,229 @@
+{
+  "id": "vienna-game",
+  "name": "Vienna Game",
+  "side": "white",
+  "eco": "C25-C29",
+  "family": "e4-e5",
+  "level": "novice",
+  "popularity": 2,
+  "summary": "White develops the queen knight before the king knight, keeping the option of a quick f4 gambit or a quiet setup in reserve.",
+  "history": "Named after the great Vienna tournament of 1873, where Austrian masters such as Wilhelm Steinitz and Carl Hamppe used it to devastating attacking effect, the Vienna Game was a favorite Romantic-era try. Its flexible move order still appeals to players who want King's Gambit-style attacking chances without committing to f4 right away.",
+  "ideas": {
+    "white": [
+      "Keep the option of f4 in reserve; if Black is not careful, transpose into a King's Gambit with an extra useful move played.",
+      "Alternatively, fianchetto the king bishop with g3 for a calm, flexible game.",
+      "Watch for quick tactics along the a2-g8 and h5-e8 diagonals once the bishop reaches c4."
+    ],
+    "black": [
+      "Strike the center with an early ...d5 before White's pieces coordinate.",
+      "Develop solidly and castle before deciding whether to challenge the center.",
+      "Be very careful about grabbing pawns in gambit lines; development matters more than material here."
+    ]
+  },
+  "structure": "Flexible: if White plays f4, the structure resembles a King's Gambit; if White plays g3 or d3, it resembles a quiet Italian-style game.",
+  "keySquares": [
+    "e4",
+    "e5",
+    "f7",
+    "g2"
+  ],
+  "lines": [
+    {
+      "id": "vienna-gambit-main",
+      "name": "Vienna Gambit, Main Line",
+      "moves": [
+        "e4",
+        "e5",
+        "Nc3",
+        "Nf6",
+        "f4",
+        "d5",
+        "fxe5",
+        "Nxe4",
+        "Nf3",
+        "Be7",
+        "d4",
+        "O-O",
+        "Bd3",
+        "f5"
+      ],
+      "notes": {
+        "4": "White finally plays f4, reaching a King's Gambit structure but with the extra useful developing move Nc3 already in.",
+        "5": "Striking back in the center immediately is Black's best try, refusing to let White keep all the central space.",
+        "8": "Developing the knight to f3 is the safe, modern way to avoid the sharp tactical tricks tied to an early d3 and Qh4+.",
+        "13": "Black stakes a claim on the kingside, a thematic pawn lever that fights for the e4 square White just vacated."
+      },
+      "idea": "A modern handling of the Vienna Gambit that avoids early tactical traps while keeping the extra tempo from Nc3."
+    },
+    {
+      "id": "anderssen-defense",
+      "name": "Anderssen Defense",
+      "moves": [
+        "e4",
+        "e5",
+        "Nc3",
+        "Bc5",
+        "Nf3",
+        "d6",
+        "Bc4",
+        "Nf6",
+        "d3",
+        "Nc6",
+        "O-O",
+        "O-O"
+      ],
+      "notes": {
+        "3": "Developing the bishop actively to c5 instead of the knight keeps options open and avoids committing to an early ...Nf6 target.",
+        "6": "Both sides reach a calm Italian-like setup, where the fight will be decided by piece maneuvering rather than early tactics."
+      },
+      "idea": "A quiet transposition into Italian Game-style structures when neither side rushes the position."
+    },
+    {
+      "id": "paulsen-fianchetto",
+      "name": "Paulsen Variation, Fianchetto System",
+      "moves": [
+        "e4",
+        "e5",
+        "Nc3",
+        "Nc6",
+        "g3",
+        "Nf6",
+        "Bg2",
+        "Bc5",
+        "Nge2",
+        "d5"
+      ],
+      "notes": {
+        "4": "Fianchettoing the bishop keeps the position flexible and avoids early theoretical tactics, aiming the bishop at the long diagonal instead.",
+        "8": "Developing the knight to e2 keeps the f-pawn free to support a future f4 push if the position calls for it."
+      },
+      "idea": "A calm positional treatment that prioritizes piece safety and flexibility over immediate central confrontation."
+    },
+    {
+      "id": "frankenstein-dracula",
+      "name": "Frankenstein-Dracula Variation",
+      "moves": [
+        "e4",
+        "e5",
+        "Nc3",
+        "Nf6",
+        "Bc4",
+        "Nxe4",
+        "Qh5",
+        "Nd6",
+        "Bb3",
+        "Nc6",
+        "Nb5",
+        "g6",
+        "Qf3",
+        "f5",
+        "Qd5",
+        "Qe7",
+        "Nxc7+",
+        "Kd8",
+        "Nxa8",
+        "b6"
+      ],
+      "notes": {
+        "5": "Grabbing the e4 pawn is a very natural try, but it invites one of the wildest forcing sequences in all of chess theory.",
+        "8": "Jumping the knight to b5 threatens a fork on c7 and keeps Black's king stuck in the center.",
+        "16": "The knight grabs a full rook in the corner, giving White an exchange for the attack.",
+        "18": "With material wildly imbalanced, both sides must know this line precisely: Black gets real compensation in development and king safety for the exchange, but it takes nerves of steel to navigate."
+      },
+      "idea": "An extremely sharp, deeply analyzed forcing line where White grabs a rook but Black gets serious compensation; both sides need to know the theory cold."
+    },
+    {
+      "id": "philidor-countergambit-reply",
+      "name": "Meeting the Philidor Countergambit",
+      "moves": [
+        "e4",
+        "e5",
+        "Nc3",
+        "Nc6",
+        "d4",
+        "f5",
+        "d5",
+        "Nce7",
+        "Bc4",
+        "Nf6",
+        "Qe2"
+      ],
+      "notes": {
+        "5": "Black strikes immediately with ...f5, a sharp try to seize the initiative before White finishes developing.",
+        "6": "Pushing to d5 gains space and tempo on the knight, forcing it to an awkward square.",
+        "8": "The bishop eyes the long diagonal toward the weak e6 and f7 squares, which Black's last pawn move has permanently loosened."
+      },
+      "idea": "A principled response to Black's aggressive countergambit that exploits the weakened light squares around Black's king."
+    },
+    {
+      "id": "stanley-quiet-line",
+      "name": "Stanley Variation, Quiet Treatment",
+      "moves": [
+        "e4",
+        "e5",
+        "Nc3",
+        "Nf6",
+        "Bc4",
+        "Nc6",
+        "d3",
+        "Bc5",
+        "Nf3",
+        "d6",
+        "O-O",
+        "O-O"
+      ],
+      "notes": {
+        "4": "Developing the bishop to c4 before deciding on f4 keeps the game flexible and transposes into a calm, Italian-flavored middlegame."
+      },
+      "idea": "A simple, low-theory way to reach a comfortable position without memorizing sharp gambit lines."
+    }
+  ],
+  "traps": [
+    {
+      "id": "wurzburger-trap",
+      "name": "Wurzburger Trap",
+      "moves": [
+        "e4",
+        "e5",
+        "Nc3",
+        "Nf6",
+        "f4",
+        "d5",
+        "fxe5",
+        "Nxe4",
+        "d3",
+        "Qh4+",
+        "g3",
+        "Nxg3",
+        "Nf3",
+        "Qh5",
+        "Nxd5"
+      ],
+      "notes": {
+        "8": "This move looks natural but opens the king to a check and invites Black to get greedy.",
+        "9": "The check wins a tempo, but Black has an even greedier idea in mind.",
+        "11": "Grabbing the second pawn with the knight looks fantastic, forking the rook on h1, but it ignores White's next move entirely.",
+        "12": "Attacking the queen forces it to a passive square.",
+        "14": "White has regained all the material and more: the knight on d5 attacks the loose bishop on f5... wait, it simply wins back the pawn while leaving Black's position full of holes."
+      },
+      "explain": "After 5.d3 Qh4+ 6.g3 Nxg3??, Black is tempted by the fork on h1, but 7.Nf3! kicks the queen and 7...Qh5 8.Nxd5! leaves White comfortably ahead, since 8...Nxh1 can be met with strong development and the knight on g3 has no safe retreat. The lesson: in gambit lines, always check whether a \"free\" pawn grab leaves your own pieces hanging before taking it."
+    }
+  ],
+  "plans": {
+    "white": [
+      "Decide early whether to commit to f4 for sharp play or keep things calm with g3/d3.",
+      "In gambit lines, prioritize piece activity and king safety over regaining material immediately.",
+      "Use the extra tempo from an early Nc3 to reach favorable versions of King's Gambit or Italian structures."
+    ],
+    "black": [
+      "Strike back in the center with ...d5 before White's pieces fully coordinate.",
+      "Avoid grabbing more than one pawn in sharp gambit lines without very precise calculation.",
+      "Castle quickly to keep the king safe from early tactics."
+    ]
+  },
+  "mistakes": [
+    "Grabbing a second pawn in a gambit line without checking for tactical refutations.",
+    "Playing an early check that only helps the opponent develop with tempo.",
+    "Delaying development in sharp lines like the Frankenstein-Dracula without knowing the concrete theory."
+  ]
+}

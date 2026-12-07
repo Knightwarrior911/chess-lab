@@ -1,0 +1,215 @@
+{
+  "id": "ruy-lopez-berlin",
+  "name": "Ruy Lopez: Berlin Defense",
+  "side": "black",
+  "eco": "C65-C67",
+  "family": "e4-e5",
+  "level": "advanced",
+  "popularity": 4,
+  "summary": "Black develops the knight to f6 and, after the trade on e4 and the queen trade on d8, reaches the famous Berlin endgame — one of the most important defensive structures in modern chess.",
+  "history": "Known for over a century, the Berlin Defense exploded in popularity after Vladimir Kramnik used it to neutralize Garry Kasparov's attacking ambitions in their 2000 World Championship match in London, earning it the nickname \"the Berlin Wall.\" Since then it has become a top-level mainstay, proving that a queenless middlegame can still offer real winning chances for a patient defender.",
+  "ideas": {
+    "white": [
+      "Trade queens and aim for the long-term structural edge: healthy kingside majority against Black's slightly compromised structure.",
+      "In the Berlin endgame, use the extra space and better minor piece coordination to press for decades if needed.",
+      "Try the Anti-Berlin (4.d3) to avoid the queenless middlegame entirely and keep more pieces on the board."
+    ],
+    "black": [
+      "Accept the doubled pawns and queenless middlegame confidently; the structure is famously resilient.",
+      "Use the bishop pair (in some lines) and active king in the endgame to hold or even win long-term.",
+      "In the Anti-Berlin lines, develop naturally and aim for a comfortable, flexible middlegame."
+    ]
+  },
+  "structure": "The Berlin endgame features Black's doubled c-pawns against White's healthy kingside majority; despite the structural imperfection, Black's active pieces and the reduced attacking chances for White make the position famously hard to crack.",
+  "keySquares": [
+    "e4",
+    "d5",
+    "c6"
+  ],
+  "lines": [
+    {
+      "id": "berlin-endgame-main",
+      "name": "Berlin Endgame, Main Line",
+      "moves": [
+        "e4",
+        "e5",
+        "Nf3",
+        "Nc6",
+        "Bb5",
+        "Nf6",
+        "O-O",
+        "Nxe4",
+        "d4",
+        "Nd6",
+        "Bxc6",
+        "dxc6",
+        "dxe5",
+        "Nf5",
+        "Qxd8+",
+        "Kxd8",
+        "Nc3",
+        "Ke8"
+      ],
+      "notes": {
+        "5": "Developing the knight and inviting White to prove the pin matters immediately.",
+        "7": "Grabbing the e4 pawn is well known to be completely safe here.",
+        "10": "Trading the bishop for the knight doubles Black's pawns, the point behind heading into the endgame.",
+        "14": "The queens leave the board, giving the position its famous name.",
+        "17": "Centralizing the king immediately, the standard plan in this queenless middlegame."
+      },
+      "idea": "The famous Berlin Wall: a queenless middlegame where Black's active pieces and resilient structure neutralize White's extra central space."
+    },
+    {
+      "id": "rio-de-janeiro-variation",
+      "name": "Rio de Janeiro Variation",
+      "moves": [
+        "e4",
+        "e5",
+        "Nf3",
+        "Nc6",
+        "Bb5",
+        "Nf6",
+        "O-O",
+        "Nxe4",
+        "d4",
+        "Nd6",
+        "Bxc6",
+        "dxc6",
+        "dxe5",
+        "Nf5",
+        "Qxd8+",
+        "Kxd8",
+        "h3",
+        "h5"
+      ],
+      "notes": {
+        "16": "A flexible, modern alternative to the immediate king centralization, preparing kingside piece activity first."
+      },
+      "idea": "A slightly more flexible treatment of the Berlin endgame that delays committing the king immediately."
+    },
+    {
+      "id": "anti-berlin-main",
+      "name": "Anti-Berlin, 4.d3",
+      "moves": [
+        "e4",
+        "e5",
+        "Nf3",
+        "Nc6",
+        "Bb5",
+        "Nf6",
+        "d3",
+        "Bc5",
+        "c3",
+        "O-O",
+        "O-O",
+        "Re8",
+        "Re1",
+        "h6",
+        "Nbd2",
+        "d6"
+      ],
+      "notes": {
+        "3": "The popular modern try that sidesteps the Berlin endgame entirely, keeping queens on the board.",
+        "8": "Challenging the center and preparing to meet d4 with active counterplay.",
+        "14": "A useful developing move, keeping flexibility about the final piece setup."
+      },
+      "idea": "A quieter, flexible modern system favored by players who want to avoid the deeply analyzed Berlin endgame theory."
+    },
+    {
+      "id": "mortimer-trap-line",
+      "name": "Meeting the Anti-Berlin with ...Ne7",
+      "moves": [
+        "e4",
+        "e5",
+        "Nf3",
+        "Nc6",
+        "Bb5",
+        "Nf6",
+        "d3",
+        "Be7",
+        "O-O",
+        "O-O",
+        "Re1",
+        "d6",
+        "c3",
+        "Na5"
+      ],
+      "notes": {
+        "13": "Retreating the knight to the rim prepares a future ...c5 and queenside expansion."
+      },
+      "idea": "A solid alternative setup within the Anti-Berlin, developing flexibly and preparing queenside counterplay."
+    },
+    {
+      "id": "beverwijk-variation",
+      "name": "Beverwijk Variation",
+      "moves": [
+        "e4",
+        "e5",
+        "Nf3",
+        "Nc6",
+        "Bb5",
+        "Nf6",
+        "O-O",
+        "Bc5",
+        "c3",
+        "O-O",
+        "d4",
+        "Bb6",
+        "a4",
+        "d6",
+        "a5"
+      ],
+      "notes": {
+        "3": "Developing the bishop actively instead of taking on e4, a flexible, less-explored main alternative.",
+        "10": "Challenging the center directly, since Black has not committed the knight to e4 this time.",
+        "12": "Gaining queenside space while keeping pressure on the center."
+      },
+      "idea": "A flexible, aggressive treatment of the Berlin that avoids the queenless endgame while keeping active bishop placement."
+    }
+  ],
+  "traps": [
+    {
+      "id": "mortimer-trap",
+      "name": "The Mortimer Trap",
+      "moves": [
+        "e4",
+        "e5",
+        "Nf3",
+        "Nc6",
+        "Bb5",
+        "Nf6",
+        "d3",
+        "Ne7",
+        "Nxe5",
+        "c6",
+        "Ba4",
+        "d5",
+        "Nf3",
+        "Nxe4"
+      ],
+      "notes": {
+        "7": "An unusual, old-fashioned retreat that blocks the other knight's best developing square.",
+        "8": "Grabbing the pawn looks natural since the knight on e7 no longer guards e5.",
+        "9": "Attacking the bishop while preparing to recapture the pawn with full central control."
+      },
+      "explain": "The old Mortimer Trap idea (4...Ne7?!) invites 5.Nxe5?! c6! 6.Ba4 d5!, when Black's central counterplay fully compensates for the pawn and threatens to win material back immediately with active piece play; White must retreat precisely to avoid ending up clearly worse. The lesson: grabbing a seemingly free pawn in the opening always requires a careful check for an immediate central counter-strike first."
+    }
+  ],
+  "plans": {
+    "white": [
+      "In the Berlin endgame, use the healthy kingside majority and better minor piece activity to press patiently.",
+      "Consider the Anti-Berlin setups to keep queens on the board and more winning chances available.",
+      "Target the doubled c-pawns as a long-term structural weakness in the endgame."
+    ],
+    "black": [
+      "Accept the Berlin endgame confidently; the structure has been proven resilient at the very highest level.",
+      "Centralize the king actively in the resulting queenless middlegame.",
+      "In Anti-Berlin lines, develop naturally and look for timely central or queenside counterplay."
+    ]
+  },
+  "mistakes": [
+    "Avoiding the trade on e4 out of fear of the doubled pawns, missing out on the fully equal Berlin endgame.",
+    "Grabbing a pawn in the opening without checking for an immediate central counter-strike.",
+    "Playing passively in the Berlin endgame instead of actively centralizing the king and pieces."
+  ]
+}

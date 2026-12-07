@@ -1,0 +1,230 @@
+{
+  "id": "sicilian-alapin",
+  "name": "Anti-Sicilian: Alapin Variation",
+  "side": "white",
+  "eco": "B22",
+  "family": "sicilian",
+  "level": "intermediate",
+  "popularity": 3,
+  "summary": "White meets the Sicilian with the modest-looking 2.c3, preparing to answer ...d5 or ...Nf6 with a full classical center on d4, sidestepping the sharpest Open Sicilian theory.",
+  "history": "Named after the 19th-century Russian master Semyon Alapin, who distrusted the main lines of the Sicilian, this system became a serious weapon once positional players like Evgeny Sveshnikov took it up in the 1970s and 80s as a low-theory way to fight for a small, stable edge. It remains a favorite club-level and even top-level surprise weapon against well-prepared Najdorf and Sveshnikov players.",
+  "ideas": {
+    "white": [
+      "Build a full pawn center with c3 and d4 before Black can trade off the c-pawn the normal Sicilian way.",
+      "Develop naturally with Nf3, Be2 or Bc4, and O-O, aiming for a small structural or spatial edge typical of French or Caro-Kann positions.",
+      "Meet an early ...d5 by trading and developing quickly, since the resulting positions resemble a favorable Exchange French."
+    ],
+    "black": [
+      "Strike back immediately in the center with ...d5 to prevent White from ever completing the full c3/d4 setup comfortably.",
+      "Develop naturally and challenge d4 with ...Nc6 and ...cxd4 at the right moment.",
+      "Avoid passive setups that let White simply enjoy a free hand in the center."
+    ]
+  },
+  "structure": "Often resembles an Exchange French or Caro-Kann structure after central trades, or a classical isolated-queen-pawn position if Black trades on d4 early; generally quieter and less theoretical than the Open Sicilian.",
+  "keySquares": [
+    "d4",
+    "d5",
+    "c4"
+  ],
+  "lines": [
+    {
+      "id": "barmen-defense-main",
+      "name": "Barmen Defense, Main Line",
+      "moves": [
+        "e4",
+        "c5",
+        "c3",
+        "d5",
+        "exd5",
+        "Qxd5",
+        "d4",
+        "Nf6",
+        "Nf3",
+        "Bg4",
+        "Be2",
+        "e6",
+        "O-O",
+        "Nc6",
+        "h3",
+        "Bh5"
+      ],
+      "notes": {
+        "5": "Recapturing with the queen is the most natural and most popular reply, since Black has nothing better developed yet to recapture with.",
+        "6": "White claims the full center immediately, the entire point of meeting the Sicilian with c3 first.",
+        "9": "Pinning the knight on f3 develops a piece actively and keeps the queen flexible on d5 for now.",
+        "12": "Castling tucks the king away before White starts gaining time by harassing the queen.",
+        "14": "This useful move asks the bishop a question, preparing g4 later if Black does not retreat."
+      },
+      "idea": "The main tabiya of the Alapin: White has a healthy center and a slight development lead, while Black has active piece play to compensate for less space."
+    },
+    {
+      "id": "barmen-endgame",
+      "name": "Barmen Defense, Central Exchange Endgame",
+      "moves": [
+        "e4",
+        "c5",
+        "c3",
+        "d5",
+        "exd5",
+        "Qxd5",
+        "d4",
+        "cxd4",
+        "cxd4",
+        "Nc6",
+        "Nf3",
+        "Bg4",
+        "Nc3",
+        "Bxf3",
+        "gxf3",
+        "Qxd4",
+        "Qxd4",
+        "Nxd4"
+      ],
+      "notes": {
+        "7": "Trading in the center simplifies into an isolated d-pawn structure rather than keeping the tension.",
+        "12": "Pinning the newly developed knight is natural, but it walks into a tactic that trades down to an endgame.",
+        "13": "Giving up the bishop for the knight doubles White's pawns, but opens the g-file for White's rook.",
+        "15": "Grabbing the isolated pawn forces queens off the board."
+      },
+      "idea": "A forcing sequence that reaches a slightly better endgame for White thanks to the extra central pawn and open g-file, despite the doubled f-pawns."
+    },
+    {
+      "id": "anti-alapin-gambit",
+      "name": "Anti-Alapin Gambit Declined",
+      "moves": [
+        "e4",
+        "c5",
+        "c3",
+        "Nf6",
+        "e5",
+        "Nd5",
+        "d4",
+        "cxd4",
+        "Nf3",
+        "Nc6",
+        "cxd4",
+        "d6",
+        "Bc4",
+        "Nb6",
+        "Bb3",
+        "dxe5",
+        "Nxe5",
+        "Nxe5",
+        "dxe5",
+        "Qxd1+"
+      ],
+      "notes": {
+        "2": "Developing the knight immediately attacks e4 and invites White to push the pawn forward.",
+        "4": "Pushing e5 gains space and a tempo, a thematic resource whenever Black's knight sits on f6.",
+        "8": "White recaptures toward the center, reaching a healthy isolated-pawn-free position with easy development.",
+        "16": "Trading the central pawns leads to a balanced position where the slight development lead favors White."
+      },
+      "idea": "A direct central clash where White trades down to a simple, comfortable position with no real weaknesses."
+    },
+    {
+      "id": "delayed-alapin",
+      "name": "Delayed Alapin via 2.Nf3",
+      "moves": [
+        "e4",
+        "c5",
+        "Nf3",
+        "e6",
+        "c3",
+        "d5",
+        "exd5",
+        "exd5",
+        "Bb5+",
+        "Nc6",
+        "O-O",
+        "Bd6",
+        "d4",
+        "Ne7",
+        "dxc5",
+        "Bxc5"
+      ],
+      "notes": {
+        "3": "Transposing into the Alapin a move later still reaches the same thematic structure once ...e6 and ...d5 are in.",
+        "8": "The check is awkward for Black to meet, since blocking with the knight blocks in the other knight.",
+        "10": "Castling first keeps all options open before deciding how to challenge the center.",
+        "14": "Trading on c5 removes the central tension and leaves White with the slightly freer position thanks to the earlier check."
+      },
+      "idea": "A flexible move order that reaches a favorable isolated-pawn structure with an extra useful check already in the bank."
+    },
+    {
+      "id": "stoltz-attack",
+      "name": "Stoltz Attack",
+      "moves": [
+        "e4",
+        "c5",
+        "c3",
+        "Nf6",
+        "e5",
+        "Nd5",
+        "Nf3",
+        "Nc6",
+        "Bc4",
+        "Nb6",
+        "Bb3",
+        "d5",
+        "exd6",
+        "Qxd6",
+        "O-O",
+        "e5"
+      ],
+      "notes": {
+        "8": "The bishop develops actively, keeping an eye on the long diagonal toward f7.",
+        "10": "Black immediately challenges the center rather than allowing White to consolidate.",
+        "12": "Taking en passant removes the central tension and leaves Black with a slightly exposed queen on d6.",
+        "14": "Castling first is safest, since the position has opened up more than expected this early."
+      },
+      "idea": "A sharper try where White develops actively and invites an early central clash rather than a slow buildup."
+    }
+  ],
+  "traps": [
+    {
+      "id": "overextended-knight",
+      "name": "The Overextended Knight Trap",
+      "moves": [
+        "e4",
+        "c5",
+        "c3",
+        "Nf6",
+        "e5",
+        "Nd5",
+        "Nf3",
+        "Nc6",
+        "Bc4",
+        "Nb6",
+        "Bb3",
+        "c4",
+        "Bxc4",
+        "Nxc4",
+        "Qa4"
+      ],
+      "notes": {
+        "11": "Pushing the pawn to attack the bishop looks active, but it leaves the knight on b6 without a safe retreat.",
+        "12": "White simply grabs the free pawn with the bishop.",
+        "13": "Recapturing with the knight looks natural, but the knight lands on a square it cannot actually hold.",
+        "14": "This check forks the king and the undefended knight on c4 along the fourth rank."
+      },
+      "explain": "After 6...c4?! 7.Bxc4 Nxc4, the knight on c4 looks fine at first glance, but 8.Qa4+! forks the king and the loose knight along the a4-e8 diagonal and the fourth rank at once. Black cannot block on b5, c6, or d7 (all occupied by Black's own pieces and pawns), so the king must move, and 9.Qxc4 wins the piece clean. The lesson: never advance a pawn to win a tempo if it leaves a piece behind it without a safe square to go to."
+    }
+  ],
+  "plans": {
+    "white": [
+      "Build the full c3/d4 center and develop naturally before deciding on a plan.",
+      "Trade toward isolated-pawn positions where the extra space and development lead matter most.",
+      "Watch for tactics along open diagonals and files once the center opens up."
+    ],
+    "black": [
+      "Strike back immediately with ...d5 before White's center becomes too comfortable.",
+      "Develop actively and pressure d4 rather than playing too passively.",
+      "Avoid advancing pawns that leave pieces behind them without safe retreat squares."
+    ]
+  },
+  "mistakes": [
+    "Allowing White to complete c3 and d4 without any central counterplay.",
+    "Pushing a pawn to gain a tempo while leaving a piece without a safe retreat square.",
+    "Recapturing automatically on c4 or similar squares without checking for a family-fork in reply."
+  ]
+}

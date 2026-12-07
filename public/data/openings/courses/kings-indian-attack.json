@@ -1,0 +1,168 @@
+{
+  "id": "kings-indian-attack",
+  "name": "King's Indian Attack",
+  "side": "white",
+  "eco": "A07-A08",
+  "family": "flank",
+  "level": "intermediate",
+  "popularity": 3,
+  "summary": "White builds a King's-Indian-style set-up (Nf3, g3, Bg2, O-O, d3, Nbd2) with colours reversed, regardless of what Black plays.",
+  "history": "A favourite of Bobby Fischer in the 1960s and 70s, used to beat strong grandmasters with a simple, repeatable plan requiring little memorisation.",
+  "ideas": {
+    "white": [
+      "Build the same five-move set-up almost no matter what Black does.",
+      "Expand in the centre with e4 and look for a kingside pawn storm with f4-f5 once Black castles short.",
+      "Meet a ...c5/...Nc6 set-up (a reversed Sicilian) with the natural e4 break."
+    ],
+    "black": [
+      "Meet it with an early ...d5 and quick development, or set up a King's-Indian-style fianchetto of their own."
+    ]
+  },
+  "structure": "A universal White set-up: Nf3, g3, Bg2, O-O, d3, Nbd2, e4 and often f4, independent of Black's structure.",
+  "keySquares": [
+    "e4",
+    "e5",
+    "f5"
+  ],
+  "lines": [
+    {
+      "id": "main",
+      "name": "Main line vs the French-style set-up",
+      "moves": [
+        "Nf3",
+        "d5",
+        "g3",
+        "Nf6",
+        "Bg2",
+        "c5",
+        "O-O",
+        "Nc6",
+        "d3",
+        "e6",
+        "Nbd2",
+        "Be7",
+        "e4",
+        "O-O",
+        "Re1",
+        "b5",
+        "e5"
+      ],
+      "notes": {
+        "12": "e4 is the thematic central break once development is complete, gaining space and preparing a kingside attack.",
+        "16": "e5 gains more space and restricts the f6-knight, often the prelude to f4-f5 and a direct attack."
+      },
+      "idea": "Build the standard five moves, then strike with e4 and, if Black castles short, follow with f4-f5 for a kingside attack."
+    },
+    {
+      "id": "vs-sicilian-setup",
+      "name": "Against a reversed Sicilian set-up",
+      "moves": [
+        "Nf3",
+        "c5",
+        "g3",
+        "Nc6",
+        "Bg2",
+        "g6",
+        "O-O",
+        "Bg7",
+        "d3",
+        "d6",
+        "Nbd2",
+        "e5",
+        "e4",
+        "Nge7",
+        "Nc4",
+        "O-O"
+      ],
+      "notes": {
+        "12": "Nc4 eyes the d6 and e5 squares, a typical manoeuvre once Black has committed to a King's Indian-style structure."
+      },
+      "idea": "The reversed-colour King's Indian structure favours White by exactly one tempo, enough to generate real attacking chances."
+    },
+    {
+      "id": "fischer-sosonko",
+      "name": "Fischer-style kingside storm",
+      "moves": [
+        "Nf3",
+        "d5",
+        "g3",
+        "g6",
+        "Bg2",
+        "Bg7",
+        "O-O",
+        "e5",
+        "d3",
+        "Ne7",
+        "Nbd2",
+        "O-O",
+        "e4",
+        "Nbc6",
+        "Re1",
+        "b5",
+        "a3",
+        "a5",
+        "h4"
+      ],
+      "notes": {
+        "12": "With the centre closed, both sides race pawn storms on opposite flanks.",
+        "18": "h4-h5 is the classic King's Indian Attack break against a fianchettoed king, aiming to crack open the h-file."
+      },
+      "idea": "Once the centre locks, race to attack the enemy king before it attacks yours; h4-h5 is the standard lever against a fianchetto."
+    },
+    {
+      "id": "vs-caro-setup",
+      "name": "Against a Caro-Kann-style set-up",
+      "moves": [
+        "Nf3",
+        "d5",
+        "g3",
+        "c6",
+        "Bg2",
+        "Bg4",
+        "O-O",
+        "Nd7",
+        "d3",
+        "e5",
+        "Nbd2",
+        "Bd6",
+        "e4",
+        "Ngf6",
+        "Re1",
+        "O-O",
+        "h3"
+      ],
+      "notes": {
+        "14": "h3 first gains space and prevents any future pin, before committing to e4-e5 or f4 plans."
+      },
+      "idea": "Against a Caro-Kann-style set-up, the same universal plan applies; small prophylactic moves like h3 keep everything safe before committing further."
+    }
+  ],
+  "traps": [
+    {
+      "id": "e5-space-grab",
+      "name": "Punishing a slow setup",
+      "moves": [
+        "Nf3",
+        "d5",
+        "g3",
+        "Nf6",
+        "Bg2",
+        "c5",
+        "O-O",
+        "Nc6",
+        "d3",
+        "e6",
+        "Nbd2",
+        "Be7",
+        "e4",
+        "d4",
+        "Nc4",
+        "O-O"
+      ],
+      "notes": {
+        "12": "If Black closes the centre with an early ...d4 instead of trading, the knight simply redeploys to c4, eyeing d6 and b6, with excellent long-term chances."
+      },
+      "explain": "A reminder that King's Indian Attack positions reward patience: even when Black closes the centre, manoeuvring the knight to c4 or f5 keeps real chances alive."
+    }
+  ]
+}

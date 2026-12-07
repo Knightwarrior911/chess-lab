@@ -1,0 +1,183 @@
+{
+  "id": "queens-gambit-accepted",
+  "name": "Queen's Gambit Accepted",
+  "side": "black",
+  "eco": "D20-D29",
+  "family": "d4-d5",
+  "level": "intermediate",
+  "popularity": 4,
+  "summary": "Black simply takes the c4-pawn, planning to give it back at a convenient moment while developing freely and comfortably.",
+  "history": "One of the oldest replies to 1.d4, revived at the top level by players like Korchnoi, Short, and more recently as a surprise weapon by elite grandmasters looking for easy equality.",
+  "ideas": {
+    "black": [
+      "Develop naturally with ...Nf6, ...e6, ...c5, and give back the pawn with ...cxd4 or after White regains it, in exchange for comfortable piece play.",
+      "Avoid trying to hold the pawn with ...b5, which usually overextends unless precisely calculated."
+    ],
+    "white": [
+      "Recapture with Bxc4, often with tempo, and aim for a lead in development."
+    ]
+  },
+  "structure": "Open, symmetrical-ish pawn structures where piece activity and central play matter more than any long-term structural factor.",
+  "keySquares": [
+    "c4",
+    "d5",
+    "e4"
+  ],
+  "lines": [
+    {
+      "id": "main",
+      "name": "Main line",
+      "moves": [
+        "d4",
+        "d5",
+        "c4",
+        "dxc4",
+        "Nf3",
+        "Nf6",
+        "e3",
+        "e6",
+        "Bxc4",
+        "c5",
+        "O-O",
+        "a6",
+        "Qe2",
+        "b5",
+        "Bb3",
+        "Bb7"
+      ],
+      "notes": {
+        "2": "Taking the pawn immediately is completely safe; White cannot hold the centre and punish Black for it.",
+        "8": "Striking back in the centre with ...c5 is the standard follow-up, fighting for equality immediately.",
+        "14": "Fianchettoing the bishop on b7 completes a harmonious, active set-up."
+      },
+      "idea": "Grab the pawn, strike back with ...c5, and develop actively; the extra central space White gets is not dangerous as long as Black reacts quickly."
+    },
+    {
+      "id": "classical",
+      "name": "Classical Defense",
+      "moves": [
+        "d4",
+        "d5",
+        "c4",
+        "dxc4",
+        "Nf3",
+        "Nf6",
+        "e3",
+        "e6",
+        "Bxc4",
+        "c5",
+        "O-O",
+        "a6",
+        "a4",
+        "Nc6",
+        "Qe2",
+        "cxd4",
+        "Rd1",
+        "Be7"
+      ],
+      "notes": {
+        "12": "a4 restrains ...b5, a common prophylactic try that slightly slows Black's queenside expansion."
+      },
+      "idea": "If White restrains ...b5 with a4, simply continue developing normally; the position remains comfortable and roughly balanced."
+    },
+    {
+      "id": "alekhine-system",
+      "name": "Central Variation, Alekhine System",
+      "moves": [
+        "d4",
+        "d5",
+        "c4",
+        "dxc4",
+        "e4",
+        "Nf6",
+        "e5",
+        "Nd5",
+        "Bxc4",
+        "Nb6",
+        "Bb3",
+        "Nc6",
+        "Nf3",
+        "Bg4"
+      ],
+      "notes": {
+        "4": "White grabs a big centre immediately with e4; Black must be ready to meet it with precise piece play rather than panic."
+      },
+      "idea": "Against the ambitious e4 central approach, develop quickly and challenge the centre; the extra space is less important than it looks once pieces are active."
+    },
+    {
+      "id": "furman",
+      "name": "Furman Variation",
+      "moves": [
+        "d4",
+        "d5",
+        "c4",
+        "dxc4",
+        "Nf3",
+        "Nf6",
+        "e3",
+        "e6",
+        "Bxc4",
+        "c5",
+        "Qe2",
+        "a6",
+        "dxc5",
+        "Bxc5",
+        "O-O",
+        "O-O"
+      ],
+      "notes": {
+        "8": "Trading on c5 simplifies and leads to a quick, easy equalising path for Black with no real weaknesses."
+      },
+      "idea": "When White trades on c5, recapture with the bishop and finish development; the position is simple and comfortable."
+    },
+    {
+      "id": "vs-mannheim",
+      "name": "Meeting the Mannheim Variation",
+      "moves": [
+        "d4",
+        "d5",
+        "c4",
+        "dxc4",
+        "Nf3",
+        "Nf6",
+        "Qa4+",
+        "c6",
+        "Qxc4",
+        "Bf5",
+        "Nc3",
+        "e6",
+        "g3",
+        "Nbd7"
+      ],
+      "notes": {
+        "6": "An early queen check followed by recapturing immediately is a simpler try for White; Black just develops normally with no real problems."
+      },
+      "idea": "Early queen checks that immediately win back the pawn are the least testing try; simple, natural development fully equalises."
+    }
+  ],
+  "traps": [
+    {
+      "id": "greedy-b5",
+      "name": "The danger of over-extending with ...b5",
+      "moves": [
+        "d4",
+        "d5",
+        "c4",
+        "dxc4",
+        "Nf3",
+        "Nf6",
+        "e3",
+        "b5",
+        "a4",
+        "c6",
+        "axb5",
+        "cxb5",
+        "Qb3"
+      ],
+      "notes": {
+        "8": "Trying to hold onto everything with ...b5 and ...c6 leaves too many weaknesses; axb5 followed by cxb5 opens the a-file and Qb3 piles onto the loose b5-pawn while also eyeing b7."
+      },
+      "explain": "Greedily clinging to every extra pawn is the single most common mistake in the QGA; give the pawn back at the right moment with ...c5 rather than overextending on the queenside."
+    }
+  ]
+}

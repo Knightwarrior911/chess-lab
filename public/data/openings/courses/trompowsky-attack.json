@@ -1,0 +1,173 @@
+{
+  "id": "trompowsky-attack",
+  "name": "Trompowsky Attack",
+  "side": "white",
+  "eco": "A45",
+  "family": "d4-other",
+  "level": "intermediate",
+  "popularity": 3,
+  "summary": "White pins or trades off Black's king knight immediately with 2.Bg5, avoiding huge amounts of mainstream Queen's Gambit and Indian theory.",
+  "history": "Named after Brazilian master Octávio Trompowsky, it became a top-level weapon through Julian Hodgson and later Levon Aronian and Hikaru Nakamura.",
+  "ideas": {
+    "white": [
+      "Meet ...Ne4 by keeping the bishop active with Bf4 or Bh4, or trade it off with Bxe4.",
+      "After ...c5, play Bxf6 to damage Black's structure, then target the doubled pawns.",
+      "Keep a flexible central pawn structure, choosing between e3/e4 and c4 setups depending on Black's reply."
+    ],
+    "black": [
+      "Challenge the bishop immediately with ...Ne4, or play a solid ...e6/...d5 structure."
+    ]
+  },
+  "structure": "Highly flexible; White often damages Black's kingside pawns with an early Bxf6, then plays against the resulting weaknesses.",
+  "keySquares": [
+    "e4",
+    "f6",
+    "d5"
+  ],
+  "lines": [
+    {
+      "id": "main-ne4",
+      "name": "Main line: 2...Ne4",
+      "moves": [
+        "d4",
+        "Nf6",
+        "Bg5",
+        "Ne4",
+        "Bf4",
+        "c5",
+        "f3",
+        "Qa5+",
+        "c3",
+        "Nf6",
+        "d5",
+        "Qb6",
+        "Qc2"
+      ],
+      "notes": {
+        "4": "Bf4 keeps the bishop active rather than retreating passively, a key modern treatment.",
+        "6": "f3 kicks the knight back while preparing e4, a typical central expansion.",
+        "10": "d5 grabs space and restricts Black's pieces."
+      },
+      "idea": "Keep the bishop active and gain central space with f3 and d5 once the knight is kicked back."
+    },
+    {
+      "id": "classical",
+      "name": "Classical Defense: 2...e6",
+      "moves": [
+        "d4",
+        "Nf6",
+        "Bg5",
+        "e6",
+        "e4",
+        "h6",
+        "Bxf6",
+        "Qxf6",
+        "Nc3",
+        "d6",
+        "Nf3",
+        "Nd7",
+        "Qd2",
+        "g6",
+        "O-O-O"
+      ],
+      "notes": {
+        "6": "Trading the bishop for the knight damages nothing structurally here, but White gets a free hand in the centre with e4 and fast development.",
+        "14": "Opposite-side castling leads to a sharp race, typical of many Trompowsky lines."
+      },
+      "idea": "Giving up the bishop pair is fine when it comes with a big centre and faster development; aim for opposite-side castling and a pawn storm."
+    },
+    {
+      "id": "vs-c5",
+      "name": "Against an early ...c5",
+      "moves": [
+        "d4",
+        "Nf6",
+        "Bg5",
+        "c5",
+        "Bxf6",
+        "gxf6",
+        "d5",
+        "Qb6",
+        "Qc1",
+        "f5",
+        "e3",
+        "d6",
+        "Nc3"
+      ],
+      "notes": {
+        "4": "Trading on f6 damages Black's kingside structure; those doubled f-pawns are a long-term target.",
+        "8": "Qc1 cleverly defends b2 while staying flexible, since Qb6 would otherwise win a pawn."
+      },
+      "idea": "Doubling Black's f-pawns is a long-term structural plus that often matters more than any short-term piece activity."
+    },
+    {
+      "id": "raptor",
+      "name": "Raptor Variation: 2...Ne4 3.h4",
+      "moves": [
+        "d4",
+        "Nf6",
+        "Bg5",
+        "Ne4",
+        "h4",
+        "Nxg5",
+        "hxg5",
+        "d5",
+        "Nd2",
+        "Nd7",
+        "e4"
+      ],
+      "notes": {
+        "4": "The provocative h4 offers the bishop for rapid development and an open h-file.",
+        "8": "Nd2 develops toward the queenside while White builds a huge pawn centre."
+      },
+      "idea": "The piece sacrifice is only a pawn in reality (the h-pawn becomes an attacker along the open file), and White gets excellent central control."
+    },
+    {
+      "id": "poisoned-pawn",
+      "name": "Poisoned Pawn Variation",
+      "moves": [
+        "d4",
+        "Nf6",
+        "Bg5",
+        "c5",
+        "d5",
+        "Qb6",
+        "Nc3",
+        "Qxb2",
+        "Bd2",
+        "Qb6",
+        "e4"
+      ],
+      "notes": {
+        "4": "Black grabs the b2-pawn, a critical test of the whole system.",
+        "8": "Bd2 calmly retreats to defend the knight on c3 and prepares Rb1, after which Black's queen will need to retreat anyway having achieved little."
+      },
+      "idea": "The Poisoned Pawn variation leads to sharp but well-known play where White's development and central space outweigh the lost pawn."
+    }
+  ],
+  "traps": [
+    {
+      "id": "ne4-bxd8-trick",
+      "name": "A tactical point after careless ...Qa5+",
+      "moves": [
+        "d4",
+        "Nf6",
+        "Bg5",
+        "Ne4",
+        "Bf4",
+        "d5",
+        "f3",
+        "Nf6",
+        "e4",
+        "dxe4",
+        "fxe4",
+        "Nxe4",
+        "Qf3"
+      ],
+      "notes": {
+        "12": "Qf3 hits the knight on e4 and the f7-pawn simultaneously; Black must give back material or suffer a weakened king."
+      },
+      "explain": "If Black grabs the e4-pawn too greedily without finishing development, Qf3 forks the knight and f7, regaining the pawn with a strong initiative."
+    }
+  ]
+}

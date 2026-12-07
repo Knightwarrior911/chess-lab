@@ -2,7 +2,7 @@
 node_modules/
 __pycache__/
 *.pyc
-data/
+/data/
 .env*
 .vercel/
 scripts/data_cache/

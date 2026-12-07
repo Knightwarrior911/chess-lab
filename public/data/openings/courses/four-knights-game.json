@@ -1,0 +1,227 @@
+{
+  "id": "four-knights-game",
+  "name": "Four Knights Game",
+  "side": "white",
+  "eco": "C47-C49",
+  "family": "e4-e5",
+  "level": "novice",
+  "popularity": 2,
+  "summary": "Both sides develop both knights before committing a bishop anywhere, reaching solid, classical positions that reward patient maneuvering.",
+  "history": "One of the oldest systematically analyzed openings, the Four Knights Game was a favorite of classical champions such as Emanuel Lasker and José Raúl Capablanca, who used its solid symmetry to outplay opponents in the middlegame and endgame. Modern players still use it as a safe, low-risk way to fight for a small edge, particularly through the Scotch Four Knights or Spanish (Rubinstein) treatments.",
+  "ideas": {
+    "white": [
+      "Use the extra tempo from symmetric development to strike first with a central break, often d4.",
+      "In the Spanish Four Knights, pin the knight on c6 just as in the Ruy Lopez.",
+      "Keep an eye out for sharp tactical tries like the Halloween Gambit when a surprise is useful."
+    ],
+    "black": [
+      "Mirror White's development and watch for the moment the symmetry breaks.",
+      "Meet central breaks actively rather than passively.",
+      "Be ready to meet a Spanish-style pin with ...Nd4 or solid development."
+    ]
+  },
+  "structure": "Balanced and symmetric at first, typically resolved by a d4 central break that leads to open, piece-driven middlegames.",
+  "keySquares": [
+    "d4",
+    "d5",
+    "e4"
+  ],
+  "lines": [
+    {
+      "id": "scotch-four-knights",
+      "name": "Scotch Four Knights, Main Line",
+      "moves": [
+        "e4",
+        "e5",
+        "Nf3",
+        "Nc6",
+        "Nc3",
+        "Nf6",
+        "d4",
+        "exd4",
+        "Nxd4",
+        "Bb4",
+        "Nxc6",
+        "bxc6",
+        "Bd3",
+        "d5",
+        "exd5",
+        "cxd5",
+        "O-O",
+        "O-O"
+      ],
+      "notes": {
+        "6": "Breaking the symmetry first with d4 is White's most ambitious try, using the extra developing tempo to open the center.",
+        "9": "Pinning the knight on c3 is Black's most active response, preparing to meet the coming trade with central counterplay.",
+        "12": "Trading on c6 doubles Black's pawns, but the bishop on d3 will soon target the kingside in return.",
+        "13": "Striking back in the center at once is the modern way to prove the doubled pawns give enough activity to compensate."
+      },
+      "idea": "The most popular modern main line, leading to a balanced position with chances for both sides."
+    },
+    {
+      "id": "spanish-rubinstein-accepted",
+      "name": "Spanish Variation, Rubinstein Accepted",
+      "moves": [
+        "e4",
+        "e5",
+        "Nf3",
+        "Nc6",
+        "Nc3",
+        "Nf6",
+        "Bb5",
+        "Nd4",
+        "Nxd4",
+        "exd4",
+        "e5",
+        "dxc3",
+        "exf6",
+        "Qxf6",
+        "dxc3"
+      ],
+      "notes": {
+        "7": "Counterattacking the bishop with the centralized knight is Black's sharpest reply to the pin.",
+        "8": "Trading knights simplifies the position and heads into forcing, well-analyzed territory.",
+        "10": "Pushing the pawn forward wins a tempo on the f6 knight while gaining central space."
+      },
+      "idea": "A forcing sequence that trades material evenly and reaches a balanced position with chances for both sides."
+    },
+    {
+      "id": "italian-four-knights",
+      "name": "Italian Variation",
+      "moves": [
+        "e4",
+        "e5",
+        "Nf3",
+        "Nc6",
+        "Bc4",
+        "Nf6",
+        "Nc3",
+        "Bc5",
+        "d3",
+        "d6",
+        "O-O",
+        "O-O"
+      ],
+      "notes": {
+        "4": "Developing the bishop to c4 before Nc3 transposes directly into Italian Game-style structures."
+      },
+      "idea": "A simple transposition into the familiar, quiet Italian Game middlegame."
+    },
+    {
+      "id": "glek-system",
+      "name": "Glek System",
+      "moves": [
+        "e4",
+        "e5",
+        "Nf3",
+        "Nc6",
+        "Nc3",
+        "Nf6",
+        "g3",
+        "d5",
+        "exd5",
+        "Nxd5",
+        "Bg2",
+        "Nxc3",
+        "bxc3"
+      ],
+      "notes": {
+        "6": "Fianchettoing the bishop is a modern, flexible treatment that keeps the position solid while eyeing the long diagonal.",
+        "10": "Recapturing toward the center with the b-pawn gives White a healthy pawn majority and open lines for the rooks."
+      },
+      "idea": "A calm, modern system that avoids early tactics while building long-term structural chances."
+    },
+    {
+      "id": "halloween-gambit",
+      "name": "Halloween Gambit",
+      "moves": [
+        "e4",
+        "e5",
+        "Nf3",
+        "Nc6",
+        "Nc3",
+        "Nf6",
+        "Nxe5",
+        "Nxe5",
+        "d4",
+        "Ng6",
+        "e5",
+        "Ng8",
+        "Bc4",
+        "Bb4",
+        "Qf3",
+        "f5"
+      ],
+      "notes": {
+        "6": "Sacrificing a full knight for just one pawn looks shocking, but the point is a massive, if temporary, lead in development and space.",
+        "8": "Chasing the knight back and forth with pawns gains serious space while Black struggles to develop normally.",
+        "12": "The bishop and queen both join the attack on the still-undeveloped kingside."
+      },
+      "idea": "A wild, surprise gambit that sacrifices a whole knight for space and development; best used as an occasional practical weapon rather than a main repertoire choice."
+    },
+    {
+      "id": "gunsberg-variation",
+      "name": "Gunsberg Variation",
+      "moves": [
+        "e4",
+        "e5",
+        "Nf3",
+        "Nc6",
+        "Nc3",
+        "Nf6",
+        "a3",
+        "d6",
+        "h3"
+      ],
+      "notes": {
+        "6": "The quiet a3 prevents any future ...Bb4 pin and keeps options flexible for both bishops."
+      },
+      "idea": "A low-key, modern try that avoids forcing lines and keeps the position flexible for a slow maneuvering game."
+    }
+  ],
+  "traps": [
+    {
+      "id": "rubinstein-nxe5-trap",
+      "name": "Rubinstein Variation: The Greedy Nxe5",
+      "moves": [
+        "e4",
+        "e5",
+        "Nf3",
+        "Nc6",
+        "Nc3",
+        "Nf6",
+        "Bb5",
+        "Nd4",
+        "Nxe5",
+        "Qe7",
+        "Nd3",
+        "Nxb5",
+        "Nxb5",
+        "Qxe4+"
+      ],
+      "notes": {
+        "8": "Grabbing the e5 pawn instead of trading on d4 looks greedy but reasonable at first glance.",
+        "9": "This counterattack hits the knight on e5 and sets up tricks along the e-file, the real point behind allowing the capture.",
+        "13": "Black simply collects the e4 pawn with check, since the e-file is now wide open, leaving White worse off for the earlier greed."
+      },
+      "explain": "After 5.Bb5 Nd4 6.Nxe5?? Qe7, White's knight and bishop are both under pressure, and even the calm 7.Nd3 Nxb5 8.Nxb5 Qxe4+ leaves Black comfortably up a clean pawn with an active position. White should prefer 6.Nxd4 or simply castle, never grabbing the e5 pawn while the knight on c3 is attacked and the king is still in the center."
+    }
+  ],
+  "plans": {
+    "white": [
+      "Look for the first opportunity to break the symmetry with d4.",
+      "In the Spanish treatment, use the pin on c6 just as in the Ruy Lopez.",
+      "Keep development simple and look for small, lasting structural edges."
+    ],
+    "black": [
+      "Match White's development and look for the right moment to contest the center.",
+      "Meet a Spanish-style pin actively with ...Nd4 rather than passively.",
+      "Avoid greedy pawn grabs that leave pieces undeveloped."
+    ]
+  },
+  "mistakes": [
+    "Grabbing a central pawn while a piece remains under attack elsewhere on the board.",
+    "Playing passively in symmetric positions and letting the opponent seize the first central break.",
+    "Forgetting that an open e-file can lead to a check that wins back material with interest."
+  ]
+}

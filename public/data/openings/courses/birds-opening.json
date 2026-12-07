@@ -1,0 +1,153 @@
+{
+  "id": "birds-opening",
+  "name": "Bird's Opening",
+  "side": "white",
+  "eco": "A02-A03",
+  "family": "flank",
+  "level": "novice",
+  "popularity": 2,
+  "summary": "White starts with 1.f4, grabbing kingside space and preparing a Dutch-Stonewall-style set-up with colours reversed.",
+  "history": "Named after English master Henry Bird, who used it throughout the 19th century, including a famous win over Wilhelm Steinitz in 1876.",
+  "ideas": {
+    "white": [
+      "Build a Stonewall-style structure with d4, e3, Bd3, and Nf3, aiming the pieces at the kingside.",
+      "Meet 1...e5 (From's Gambit) carefully, since accepting the pawn allows sharp play for Black.",
+      "Fianchetto with g3/Bg2 as an alternative, flexible set-up."
+    ],
+    "black": [
+      "Strike in the centre with ...d5 or challenge immediately with 1...e5."
+    ]
+  },
+  "structure": "A reversed Dutch Stonewall: pawns on f4/d4/e3/c4, with pieces (especially the dark bishop) aimed at the kingside.",
+  "keySquares": [
+    "e5",
+    "d5",
+    "g5"
+  ],
+  "lines": [
+    {
+      "id": "main",
+      "name": "Bird vs 1...d5",
+      "moves": [
+        "f4",
+        "d5",
+        "Nf3",
+        "Nf6",
+        "e3",
+        "g6",
+        "Be2",
+        "Bg7",
+        "O-O",
+        "O-O",
+        "b3",
+        "c5",
+        "Bb2",
+        "Nc6",
+        "Ne5"
+      ],
+      "notes": {
+        "2": "f4 grabs space on the kingside and prepares a Stonewall-style set-up with colours reversed.",
+        "10": "The fianchetto aims straight at the long diagonal, a flexible and reliable plan.",
+        "14": "Ne5 occupies the key central outpost that the whole f4 structure was designed to support."
+      },
+      "idea": "Occupy e5 with a knight as soon as possible; it is the single most important square the whole opening revolves around."
+    },
+    {
+      "id": "from-decline",
+      "name": "Declining From's Gambit",
+      "moves": [
+        "f4",
+        "e5",
+        "fxe5",
+        "d6",
+        "Nf3",
+        "dxe5",
+        "Nxe5",
+        "Nd7",
+        "Nxd7",
+        "Bxd7"
+      ],
+      "notes": {
+        "2": "Accepting the pawn is fine as long as White returns it at the right moment rather than clinging to material.",
+        "6": "Grabbing the pawn with the knight and trading pieces leaves White simply a healthy structure up with no real weaknesses."
+      },
+      "idea": "The safest way to meet 1...e5 is to take the pawn and give it back for a comfortable position rather than wade into From's Gambit complications."
+    },
+    {
+      "id": "from-accept",
+      "name": "Accepting From's Gambit",
+      "moves": [
+        "f4",
+        "e5",
+        "fxe5",
+        "d6",
+        "exd6",
+        "Bxd6",
+        "Nf3",
+        "g5",
+        "g3",
+        "g4",
+        "Nh4",
+        "Ne7",
+        "d4"
+      ],
+      "notes": {
+        "8": "Accepting the full gambit leads to sharp, well-studied theoretical lines; White needs to know the key resource g3 and Nh4 to survive the attack."
+      },
+      "idea": "The critical test of From's Gambit requires precise defence; club players are usually better off with the simple decline (fxe5 and return the pawn with d6/exd6)."
+    },
+    {
+      "id": "leningrad-reversed",
+      "name": "Reversed Leningrad set-up",
+      "moves": [
+        "f4",
+        "d5",
+        "g3",
+        "g6",
+        "Bg2",
+        "Bg7",
+        "Nf3",
+        "Nf6",
+        "O-O",
+        "O-O",
+        "d3",
+        "c5",
+        "Qe1",
+        "Nc6",
+        "Ne5"
+      ],
+      "notes": {
+        "10": "Qe1 prepares a future rook lift or regrouping toward the kingside.",
+        "14": "Ne5 grabs the key central outpost that the whole f4/g3 structure is designed to support."
+      },
+      "idea": "With fianchetto set-ups on both sides, the extra tempo lets White occupy the key e5 square slightly faster than Black normally could."
+    }
+  ],
+  "traps": [
+    {
+      "id": "early-e4-trick",
+      "name": "Central break tactics",
+      "moves": [
+        "f4",
+        "d5",
+        "Nf3",
+        "g6",
+        "e3",
+        "Bg7",
+        "Be2",
+        "Nf6",
+        "O-O",
+        "O-O",
+        "d4",
+        "c5",
+        "c3",
+        "Nc6",
+        "Qe1"
+      ],
+      "notes": {
+        "14": "Qe1 prepares Qh4, eyeing a direct kingside attack once the centre is stable - a recurring and important regrouping idea."
+      },
+      "explain": "Whenever the centre is stable, rerouting the queen to h4 via e1 is the single most common way to generate real attacking chances in Bird's Opening."
+    }
+  ]
+}

@@ -1,0 +1,84 @@
+{
+  "id": "chigorin-defense",
+  "name": "Chigorin Defense",
+  "side": "black",
+  "eco": "D07",
+  "family": "d4-d5",
+  "level": "intermediate",
+  "popularity": 2,
+  "summary": "Black develops the queen's knight to c6 immediately, breaking the usual rules about pawn structure in exchange for quick, active piece play against White's centre.",
+  "history": "Named after the great 19th-century Russian master Mikhail Chigorin, who used unconventional piece play to fight the rigid positional doctrines of his era; still a sound surprise weapon today.",
+  "ideas": {
+    "black": [
+      "Develop the knight to c6 and the bishop to g4 immediately, pressuring d4 with pieces instead of the usual pawn structure.",
+      "Accept doubled pawns after ...Bxf3 in some lines in exchange for the bishop pair and active piece play.",
+      "Keep the position dynamic and avoid letting White simply consolidate a big, safe centre."
+    ],
+    "white": [
+      "Trade favourably in the centre and aim to exploit Black's slightly unusual pawn structure with patient, accurate play."
+    ]
+  },
+  "structure": "Often somewhat loose for Black (an isolated or doubled pawn is common), compensated for by active piece play and pressure on d4/e4.",
+  "keySquares": [
+    "d4",
+    "c3",
+    "f3"
+  ],
+  "lines": [
+    {
+      "id": "main-line",
+      "name": "Main Line",
+      "moves": [
+        "d4",
+        "d5",
+        "c4",
+        "Nc6",
+        "Nf3",
+        "Bg4",
+        "cxd5",
+        "Qxd5",
+        "Nc3",
+        "Qa5",
+        "e3",
+        "e5",
+        "Bd2",
+        "Bxf3",
+        "gxf3",
+        "Bb4",
+        "Qb3",
+        "Bxc3",
+        "bxc3",
+        "Qc5"
+      ],
+      "notes": {
+        "7": "Recapturing with the queen instead of the bishop is the main point of the Chigorin: the queen is active on a5, immediately pressuring the knight on c3.",
+        "10": "Striking at the centre with ...e5 at once is the standard follow-up, fighting for full equality rather than slow development.",
+        "19": "Trading down and attacking the doubled pawns with the queen keeps the position balanced and active for Black despite the slightly unusual structure."
+      },
+      "idea": "Keep the queen active on a5 and strike quickly in the centre with ...e5; the Chigorin's whole point is piece activity, not a textbook-solid structure."
+    }
+  ],
+  "traps": [
+    {
+      "id": "bxf3-greedy-trap",
+      "name": "The danger of grabbing the knight too early",
+      "moves": [
+        "d4",
+        "d5",
+        "c4",
+        "Nc6",
+        "Nf3",
+        "Bg4",
+        "cxd5",
+        "Bxf3",
+        "dxc6",
+        "bxc6",
+        "gxf3"
+      ],
+      "notes": {
+        "8": "Bxf3?! grabs the knight immediately instead of recapturing the pawn on d5, but it overlooks that the d5-pawn can simply continue forward and capture the undefended knight on c6."
+      },
+      "explain": "Always recapture the pawn on d5 with the queen first (4...Qxd5); grabbing the knight on f3 immediately before dealing with the hanging knight on c6 is a well-known move-order mistake that just loses material."
+    }
+  ]
+}

@@ -1,0 +1,158 @@
+{
+  "id": "modern-benoni",
+  "name": "Modern Benoni",
+  "side": "black",
+  "eco": "A56-A79",
+  "family": "d4-other",
+  "level": "advanced",
+  "popularity": 3,
+  "summary": "Black allows White a big queenside space advantage in exchange for a protected passed d-pawn and active piece play, fianchettoing the bishop and striking with ...b5 or central breaks later.",
+  "history": "Developed in the mid-20th century and championed by Tal, Fischer and later Topalov, the Modern Benoni is a sharp, double-edged fighting opening that avoids the solid but passive Old Benoni structures.",
+  "ideas": {
+    "black": [
+      "Fianchetto the bishop to pressure the long diagonal and the d5-pawn's support.",
+      "Expand on the queenside with ...b5, gaining space and activating pieces despite the cramped position.",
+      "Use the protected passed d6-pawn and outpost squares (c5, e5) for the pieces as long-term compensation for the space deficit."
+    ],
+    "white": [
+      "Expand with e4 and f4 (Four Pawns / Taimanov style) for a huge space advantage and quick attacking chances.",
+      "Play the calmer Fianchetto Variation (g3) for a smaller, safer, lasting edge."
+    ]
+  },
+  "structure": "An asymmetrical pawn structure: White has extra central space with pawns on c4/d5/e4, Black has a protected passed d6-pawn and active piece play down the long diagonal and semi-open e-file.",
+  "keySquares": [
+    "d5",
+    "e4",
+    "c5",
+    "e5"
+  ],
+  "lines": [
+    {
+      "id": "classical-main",
+      "name": "Classical Main Line",
+      "moves": [
+        "d4",
+        "Nf6",
+        "c4",
+        "c5",
+        "d5",
+        "e6",
+        "Nc3",
+        "exd5",
+        "cxd5",
+        "d6",
+        "e4",
+        "g6",
+        "Nf3",
+        "Bg7",
+        "Be2",
+        "O-O",
+        "O-O",
+        "Re8",
+        "Nd2",
+        "Na6"
+      ],
+      "notes": {
+        "9": "Instead of recapturing on d5 with a piece, White simply advances e4, building the big classical Benoni centre and accepting a backward d-pawn structure in exchange for space.",
+        "17": "The knight heads for c7 or b4, eyeing the d5-pawn and preparing ...b5 to gain queenside space in return for White's central space."
+      },
+      "idea": "Fianchetto quickly, put a rook on e8 to pressure e4, and manoeuvre a knight toward c7 or b4 to prepare the freeing ...b5 break."
+    },
+    {
+      "id": "taimanov-attack",
+      "name": "Taimanov (Four Pawns-style) Attack",
+      "moves": [
+        "d4",
+        "Nf6",
+        "c4",
+        "c5",
+        "d5",
+        "e6",
+        "Nc3",
+        "exd5",
+        "cxd5",
+        "d6",
+        "e4",
+        "g6",
+        "f4",
+        "Bg7",
+        "Bb5+",
+        "Nfd7",
+        "a4",
+        "O-O",
+        "Nf3",
+        "Na6"
+      ],
+      "notes": {
+        "6": "f4 signals the aggressive Taimanov Attack, grabbing even more central and kingside space at the cost of some structural looseness.",
+        "8": "Bb5+ is an important check, provoking a concession before Black can castle and consolidate comfortably."
+      },
+      "idea": "Against the sharp Taimanov Attack, meet the check accurately and look for quick counterplay with ...a6, ...b5 or a timely ...f5 break rather than passive defence."
+    },
+    {
+      "id": "fianchetto-variation",
+      "name": "Fianchetto Variation",
+      "moves": [
+        "d4",
+        "Nf6",
+        "c4",
+        "c5",
+        "d5",
+        "e6",
+        "Nc3",
+        "exd5",
+        "cxd5",
+        "d6",
+        "g3",
+        "g6",
+        "Bg2",
+        "Bg7",
+        "Nf3",
+        "O-O",
+        "O-O",
+        "Re8",
+        "Nd2",
+        "Na6"
+      ],
+      "notes": {
+        "10": "White fianchettoes as well, playing a quieter positional game rather than racing for a big centre or a kingside attack."
+      },
+      "idea": "Against the calmer Fianchetto Variation, the same long-term plan applies: regroup toward c7/b4 and prepare ...b5 at the right moment."
+    }
+  ],
+  "traps": [
+    {
+      "id": "e5-e6-sac-idea",
+      "name": "The thematic e5-e6 pawn sacrifice",
+      "moves": [
+        "d4",
+        "Nf6",
+        "c4",
+        "c5",
+        "d5",
+        "e6",
+        "Nc3",
+        "exd5",
+        "cxd5",
+        "d6",
+        "e4",
+        "g6",
+        "f4",
+        "Bg7",
+        "Nf3",
+        "O-O",
+        "Be2",
+        "Re8",
+        "e5",
+        "dxe5",
+        "fxe5",
+        "Nfd7",
+        "e6"
+      ],
+      "notes": {
+        "20": "e6! is the thematic Benoni pawn sacrifice: after ...fxe6, the half-open f-file and the weak e6/d6 light squares give White dangerous, long-lasting attacking chances that are often worth more than the extra pawn."
+      },
+      "explain": "Whenever White supports an e5 push in these structures, be very careful about the follow-up e6 sacrifice; it rips open the position around Black's king and frequently outweighs the material."
+    }
+  ]
+}

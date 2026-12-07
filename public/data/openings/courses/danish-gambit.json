@@ -1,0 +1,207 @@
+{
+  "id": "danish-gambit",
+  "name": "Danish Gambit",
+  "side": "white",
+  "eco": "C21",
+  "family": "e4-e5",
+  "level": "novice",
+  "popularity": 1,
+  "summary": "White sacrifices two pawns in the opening to fling both bishops onto open diagonals pointing straight at the Black king.",
+  "history": "Popularized in the late 1800s by Danish players such as Martin Severin From, the Danish Gambit was a devastating weapon in the Romantic era, scoring countless quick attacking wins. Modern engines have found reliable ways for Black to defuse it, but it remains a dangerous surprise weapon against anyone who has not studied the precise defenses.",
+  "ideas": {
+    "white": [
+      "Open both long diagonals for the bishops, with one landing on c4 and the other on b2 after recapturing on b2.",
+      "Use the two-pawn deficit purely for speed: develop every piece with a threat attached.",
+      "Target f7 and g7 at the same time once both bishops are active."
+    ],
+    "black": [
+      "Accept the pawns but return one or both at the right moment to finish development safely.",
+      "Consider declining the second pawn with an early ...d5 to blunt the attack before it starts.",
+      "Watch out for tactics along the long diagonals once both of White's bishops are developed."
+    ]
+  },
+  "structure": "Open and tactical, typically with White down one or two pawns but miles ahead in development and piece activity, both bishops bearing down on the kingside.",
+  "keySquares": [
+    "f7",
+    "g7",
+    "b2",
+    "c3"
+  ],
+  "lines": [
+    {
+      "id": "accepted-main-line",
+      "name": "Danish Gambit Accepted, Main Line",
+      "moves": [
+        "e4",
+        "e5",
+        "d4",
+        "exd4",
+        "c3",
+        "dxc3",
+        "Bc4",
+        "cxb2",
+        "Bxb2",
+        "d6",
+        "Nf3",
+        "Nc6",
+        "Qb3",
+        "Qd7",
+        "Nc3"
+      ],
+      "notes": {
+        "4": "Offering yet another pawn keeps the attack flowing: both central pawns are now gone in exchange for massive piece activity.",
+        "6": "The bishop lands on c4, already eyeing f7, while the dark-squared bishop will do the same to g7 after recapturing.",
+        "8": "Both long diagonals are now open for the bishops, the entire point of the gambit.",
+        "12": "The queen joins the attack on b3, eyeing both f7 and the long diagonal toward b7, forcing Black to play very carefully."
+      },
+      "idea": "The classical main tabiya: White is down two pawns but has both bishops raking the board and a huge lead in development."
+    },
+    {
+      "id": "chigorin-defense",
+      "name": "Chigorin Defense",
+      "moves": [
+        "e4",
+        "e5",
+        "d4",
+        "exd4",
+        "c3",
+        "dxc3",
+        "Bc4",
+        "cxb2",
+        "Bxb2",
+        "Qe7",
+        "Nf3",
+        "Nf6",
+        "Nc3",
+        "c6"
+      ],
+      "notes": {
+        "9": "Defending e5 and preparing to castle quickly is Black's soundest practical approach, keeping the extra pawns while staying solid."
+      },
+      "idea": "A solid defensive setup where Black keeps both extra pawns and relies on careful development to survive the initiative."
+    },
+    {
+      "id": "copenhagen-defense",
+      "name": "Copenhagen Defense",
+      "moves": [
+        "e4",
+        "e5",
+        "d4",
+        "exd4",
+        "c3",
+        "dxc3",
+        "Bc4",
+        "cxb2",
+        "Bxb2",
+        "Bb4+",
+        "Nc3",
+        "Nf6",
+        "Nf3",
+        "d6",
+        "Qc2"
+      ],
+      "notes": {
+        "9": "Checking with the bishop forces White to block, slightly slowing down the attack while Black catches up on development.",
+        "14": "The queen steps off the d-file and eyes the long diagonal and the h7 square, keeping the pressure on."
+      },
+      "idea": "A common defensive try that trades a tempo for development, forcing White's pieces to slightly awkward squares first."
+    },
+    {
+      "id": "declined-sorensen",
+      "name": "Danish Gambit Declined, Sörensen Defense",
+      "moves": [
+        "e4",
+        "e5",
+        "d4",
+        "exd4",
+        "c3",
+        "d5",
+        "exd5",
+        "Qxd5",
+        "cxd4",
+        "Nc6",
+        "Nf3",
+        "Bg4",
+        "Be2"
+      ],
+      "notes": {
+        "5": "Striking back in the center immediately, instead of grabbing the second pawn, is the safest way to decline the gambit.",
+        "8": "White recaptures the pawn and reaches a normal, balanced isolated-pawn structure instead of the wild gambit lines."
+      },
+      "idea": "A calm way for Black to sidestep the sharpest theory, reaching a simple position with a Caro-Kann-like isolated pawn structure."
+    },
+    {
+      "id": "classical-defense",
+      "name": "Classical Defense",
+      "moves": [
+        "e4",
+        "e5",
+        "d4",
+        "exd4",
+        "c3",
+        "dxc3",
+        "Bc4",
+        "cxb2",
+        "Bxb2",
+        "Nf6",
+        "e5",
+        "d5",
+        "Bd3",
+        "Nc6",
+        "Ne2"
+      ],
+      "notes": {
+        "9": "Developing the knight to challenge e4 is a natural, flexible defensive try.",
+        "10": "Pushing the pawn forward gains a tempo on the knight and keeps Black from easily castling kingside without a fight."
+      },
+      "idea": "A flexible defense where Black develops naturally and meets the central pawn push with active piece play."
+    }
+  ],
+  "traps": [
+    {
+      "id": "ng4-blunder",
+      "name": "The Knight Retreat Blunder",
+      "moves": [
+        "e4",
+        "e5",
+        "d4",
+        "exd4",
+        "c3",
+        "dxc3",
+        "Bc4",
+        "cxb2",
+        "Bxb2",
+        "Nf6",
+        "e5",
+        "Ng4",
+        "Bxf7+",
+        "Kxf7",
+        "Qxg4"
+      ],
+      "notes": {
+        "10": "Pushing the pawn forward attacks the knight on f6, gaining a tempo.",
+        "11": "Retreating to g4 looks natural but lands on a square with no real safety.",
+        "12": "The bishop sacrifices itself to drag the king into the open, since the knight on g4 cannot be defended afterward.",
+        "14": "White simply scoops up the stray knight, netting a full piece for the pawn invested."
+      },
+      "explain": "After 10.e5, the knight has to move, and 10...Ng4?? walks into 11.Bxf7+! Kxf7 12.Qxg4, winning a clean piece since nothing defends g4. The knight should instead retreat to d5 or e4, where it is much safer — always double-check that a retreating piece actually lands on a protected square."
+    }
+  ],
+  "plans": {
+    "white": [
+      "Develop every piece with a threat attached rather than slow, quiet moves.",
+      "Point both bishops at the kingside and look for sacrifices that rip open the position.",
+      "Bring the queen and rooks into the attack quickly before Black consolidates."
+    ],
+    "black": [
+      "Return one of the extra pawns at the right moment to finish development safely.",
+      "Castle as quickly as possible to get away from the open diagonals.",
+      "Always check that a square a piece retreats to is actually defended."
+    ]
+  },
+  "mistakes": [
+    "Trying to hold onto both extra pawns while falling badly behind in development.",
+    "Retreating a piece to an undefended square under threat without checking for tactics first.",
+    "Delaying castling while both of White's bishops are aimed at the king."
+  ]
+}

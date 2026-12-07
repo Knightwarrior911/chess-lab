@@ -1,0 +1,214 @@
+{
+  "id": "scotch-game",
+  "name": "Scotch Game",
+  "side": "white",
+  "eco": "C44-C45",
+  "family": "e4-e5",
+  "level": "novice",
+  "popularity": 3,
+  "summary": "White strikes the center immediately with 3.d4, opening the position before Black finishes developing and trading toward positions with concrete piece activity.",
+  "history": "Named after an 1824 correspondence match between the cities of London and Edinburgh, the Scotch Game was a popular weapon in the 19th century before falling out of favor as the Ruy Lopez took over. Garry Kasparov revived it in his 1990 World Championship match against Anatoly Karpov specifically to avoid Karpov's deep Ruy Lopez preparation, and it remains a sound, low-maintenance way to fight for an edge.",
+  "ideas": {
+    "white": [
+      "Open the center immediately rather than maneuvering slowly, trading the central tension for piece activity.",
+      "Use the tempo gained by Nxc6 or similar trades to develop quickly and target f7 or the Black queen.",
+      "Aim for an endgame or middlegame where active pieces outweigh any minor structural concession."
+    ],
+    "black": [
+      "Recapture actively and develop quickly rather than clinging to extra pawns.",
+      "Challenge White's centralized knight on d4 with ...Bc5 or ...Nf6 as soon as possible.",
+      "Castle promptly, since many Scotch lines open the position very quickly."
+    ]
+  },
+  "structure": "The central e- and d-pawns are traded off early, usually leaving an open position decided more by piece activity and king safety than by long-term pawn structure.",
+  "keySquares": [
+    "d4",
+    "d5",
+    "f7"
+  ],
+  "lines": [
+    {
+      "id": "mieses-variation",
+      "name": "Mieses Variation",
+      "moves": [
+        "e4",
+        "e5",
+        "Nf3",
+        "Nc6",
+        "d4",
+        "exd4",
+        "Nxd4",
+        "Nf6",
+        "Nc3",
+        "Bb4",
+        "Nxc6",
+        "bxc6",
+        "Bd3",
+        "d5",
+        "exd5",
+        "cxd5",
+        "O-O",
+        "O-O"
+      ],
+      "notes": {
+        "4": "White strikes the center immediately rather than developing slowly, the whole point of the Scotch Game.",
+        "8": "Pinning the knight on c3 is Black's most active try, preparing to meet Nxc6 with doubled pawns but active piece play.",
+        "10": "Trading on c6 doubles Black's pawns but hands over a tempo, since the bishop on d3 will soon eye the kingside.",
+        "13": "Black strikes back in the center at once, the modern way to prove the doubled pawns are not a real weakness."
+      },
+      "idea": "The modern main line, used by Kasparov against Karpov, where both sides trade down to a position with chances for both colors."
+    },
+    {
+      "id": "classical-variation",
+      "name": "Classical Variation",
+      "moves": [
+        "e4",
+        "e5",
+        "Nf3",
+        "Nc6",
+        "d4",
+        "exd4",
+        "Nxd4",
+        "Bc5",
+        "Be3",
+        "Qf6",
+        "c3",
+        "Nge7",
+        "Bc4",
+        "Ne5"
+      ],
+      "notes": {
+        "7": "Developing the bishop actively to c5 immediately challenges the knight on d4.",
+        "9": "The queen comes to f6, defending the knight on d4's target square and eyeing f2 at the same time, a sharp and ambitious try for Black.",
+        "13": "The knight jumps to a strong central square, attacking the bishop on c4 and keeping the position dynamic."
+      },
+      "idea": "A sharper try for Black that pressures d4 immediately and keeps the position full of tactics."
+    },
+    {
+      "id": "scotch-gambit",
+      "name": "Scotch Gambit",
+      "moves": [
+        "e4",
+        "e5",
+        "Nf3",
+        "Nc6",
+        "d4",
+        "exd4",
+        "Bc4",
+        "Nf6",
+        "O-O",
+        "Nxe4",
+        "Re1",
+        "d5",
+        "Bxd5",
+        "Qxd5",
+        "Nc3",
+        "Qa5",
+        "Nxe4",
+        "Be6"
+      ],
+      "notes": {
+        "6": "Instead of recapturing the pawn immediately with the knight, White develops the bishop with tempo, keeping options open for a gambit approach.",
+        "9": "Taking the second pawn is risky, since White has a full tempo's worth of extra development to show for it.",
+        "10": "The rook steps onto the open e-file, immediately pressuring the knight that just captured on e4."
+      },
+      "idea": "A gambit approach that trades a pawn or two for fast development and long-term initiative."
+    },
+    {
+      "id": "schmidt-variation",
+      "name": "Schmidt Variation",
+      "moves": [
+        "e4",
+        "e5",
+        "Nf3",
+        "Nc6",
+        "d4",
+        "exd4",
+        "Nxd4",
+        "Nf6",
+        "Nxc6",
+        "bxc6",
+        "e5",
+        "Qe7",
+        "Qe2",
+        "Nd5",
+        "c4",
+        "Ba6"
+      ],
+      "notes": {
+        "7": "Developing the knight to attack e4 is Black's most natural and popular response.",
+        "10": "Pushing e5 gains space and a tempo on the knight, a thematic resource whenever Black's knight sits on f6 facing White's e-pawn.",
+        "14": "The pawn push to c4 gains more space and prepares to meet the knight on d5 with Nc3 if it ever gets kicked."
+      },
+      "idea": "A main-line approach where White trades the centralized knight for a pawn-space advantage and active piece play."
+    },
+    {
+      "id": "qh4-variation",
+      "name": "4...Qh4 Variation",
+      "moves": [
+        "e4",
+        "e5",
+        "Nf3",
+        "Nc6",
+        "d4",
+        "exd4",
+        "Nxd4",
+        "Qh4",
+        "Nb3",
+        "Bb4+",
+        "c3",
+        "Ba5"
+      ],
+      "notes": {
+        "7": "Grabbing the center with the queen looks aggressive, but it develops the queen early where it can be harassed.",
+        "8": "Retreating the knight to b3 is the simplest response, defending against any immediate queen tricks while preparing quick development."
+      },
+      "idea": "An aggressive-looking try for Black that White meets with simple, solid development."
+    }
+  ],
+  "traps": [
+    {
+      "id": "nb5-blunder",
+      "name": "The Nb5 Blunder",
+      "moves": [
+        "e4",
+        "e5",
+        "Nf3",
+        "Nc6",
+        "d4",
+        "exd4",
+        "Nxd4",
+        "Bc5",
+        "Nb5",
+        "Bxf2+",
+        "Kxf2",
+        "Qf6+",
+        "Kg1",
+        "Qxb2"
+      ],
+      "notes": {
+        "8": "Jumping the knight to b5 to attack c7 looks tempting, but it abandons the defense of the king far too early.",
+        "9": "This bishop sacrifice rips open the king, since taking it is forced.",
+        "11": "The queen check picks up the pawn on b2 next, and the knight on b5 is also left hanging with no defender in sight."
+      },
+      "explain": "After the natural-looking 9.Nb5??, Black wins material by force with 9...Bxf2+! 10.Kxf2 Qf6+ 11.Kg1 Qxb2, scooping up pawns while the misplaced knight on b5 is also about to fall. White should instead play the solid 9.Nxc6 or 9.Be3, never leaving the king exposed on the f-file while the knight wanders to the rim."
+    }
+  ],
+  "plans": {
+    "white": [
+      "Use the tempo gained from central trades to develop quickly and target f7.",
+      "In gambit lines, prioritize piece activity over winning back material immediately.",
+      "Aim to reach an endgame or middlegame with freer piece play, even if the pawn structure is simplified."
+    ],
+    "black": [
+      "Develop actively with ...Bc5 or ...Nf6 rather than passive moves.",
+      "Strike back in the center with ...d5 once pieces are ready to support it.",
+      "Castle quickly before White's open lines become dangerous."
+    ]
+  },
+  "mistakes": [
+    "Jumping the knight to b5 before the king is safe, allowing a bishop sacrifice on f2.",
+    "Clinging to extra gambit pawns instead of finishing development.",
+    "Delaying castling for too long in these quickly-opening positions."
+  ]
+}

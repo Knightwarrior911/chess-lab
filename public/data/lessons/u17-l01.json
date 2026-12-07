@@ -1,0 +1,144 @@
+{
+  "id": "u17-l01",
+  "unit": "u17",
+  "title": "The Rule of the Square",
+  "level": "novice",
+  "minutes": 7,
+  "summary": "Judge at a glance whether a king can catch a running pawn.",
+  "objectives": [
+    "Draw the square of a passed pawn",
+    "Decide whether a defending king is in time",
+    "Race a pawn home when the defender is too far away"
+  ],
+  "steps": [
+    {
+      "t": "say",
+      "fen": "k7/8/8/8/4P3/8/8/K7 w - - 0 1",
+      "say": "Here is your first rule for king and pawn endings, the rule of the square. Picture a square drawn from your pawn to its queening square, with each side as long as the number of moves the pawn still needs. If the enemy king can step inside that square, it will catch the pawn. If it cannot, the pawn runs home untouched. I have marked the four corners of the square for this pawn on e four.",
+      "marks": [
+        [
+          "e4",
+          "y"
+        ],
+        [
+          "e8",
+          "y"
+        ],
+        [
+          "a4",
+          "y"
+        ],
+        [
+          "a8",
+          "y"
+        ]
+      ]
+    },
+    {
+      "t": "say",
+      "fen": "k7/8/8/8/4P3/8/8/K7 w - - 0 1",
+      "say": "Count it yourself. From e four to a four is four files, and from e four to e eight is four ranks, because the pawn needs four moves to reach the back rank. Any defending king that starts outside this square is already too late, unless it is that king is move and it can step inside right away."
+    },
+    {
+      "t": "quiz",
+      "fen": "k7/8/8/8/4P3/8/8/K7 w - - 0 1",
+      "q": "The black king sits on a8, right on the corner of the marked square. If it becomes Black to move, is Black in time to stop this pawn?",
+      "choices": [
+        "Yes, a king on the edge of the square is already in time",
+        "No, corners never count toward the square",
+        "Only if Black also had a rook",
+        "It is always too late once a pawn has moved twice"
+      ],
+      "answer": 0,
+      "explain": "A king standing exactly on the edge of the square is already inside it, so it can shepherd the pawn home and hold the draw."
+    },
+    {
+      "t": "say",
+      "fen": "K7/8/8/8/4P3/8/8/7k w - - 0 1",
+      "say": "Now watch what happens when the defending king starts outside the square entirely. The black king here cannot reach the pawn is path in time, no matter how it moves."
+    },
+    {
+      "t": "demo",
+      "fen": "K7/8/8/8/4P3/8/8/7k w - - 0 1",
+      "say": "Watch the race unfold.",
+      "moves": [
+        "e5",
+        "Kg2",
+        "e6",
+        "Kf3",
+        "e7",
+        "Kf4",
+        "e8=Q"
+      ],
+      "notes": [
+        "The pawn pushes forward, well outside the black king is reach.",
+        null,
+        "Another step closer to promotion.",
+        null,
+        "Almost there, and the black king is nowhere near the square.",
+        null,
+        "The pawn reaches the back rank and becomes a new queen. The race was never close."
+      ]
+    },
+    {
+      "t": "say",
+      "fen": "8/8/8/8/4P3/k7/8/7K b - - 0 1",
+      "say": "Here is a tighter race. The pawn is on e four again, but now the black king is close enough that one precise move decides everything. It is Black to move."
+    },
+    {
+      "t": "find",
+      "fen": "8/8/8/8/4P3/k7/8/7K b - - 0 1",
+      "say": "Find the move that steps your king inside the pawn is square and starts the chase.",
+      "line": [
+        "Kb4",
+        "e5",
+        "Kc5",
+        "e6",
+        "Kd6",
+        "e7",
+        "Kxe7"
+      ],
+      "hint": "Measure the pawn is remaining distance to the back rank, then measure your own king is distance to that same corner.",
+      "ok": "Exactly. Once your king is inside the square you can shadow the pawn all the way and capture it the instant it promotes.",
+      "no": "That move does not shrink the distance to the pawn is path. Step toward the square instead."
+    },
+    {
+      "t": "squares",
+      "fen": "k7/8/8/8/4P3/8/8/K7 w - - 0 1",
+      "say": "Tap the four corners that outline the square of this pawn on e four.",
+      "answer": [
+        "e4",
+        "e8",
+        "a4",
+        "a8"
+      ]
+    },
+    {
+      "t": "say",
+      "fen": "k7/8/8/8/4P3/8/8/K7 w - - 0 1",
+      "say": "One warning before you trust this shortcut: the count assumes nothing is in the way. Other pieces, or a pawn that can still move two squares from its own starting rank, can shift the count by a tempo, so always double check the position in front of you."
+    },
+    {
+      "t": "play",
+      "fen": "8/8/8/8/4P3/8/8/k6K w - - 0 1",
+      "say": "The black king here starts hopelessly far from any version of the square. Push this pawn all the way to promotion.",
+      "goal": "promote",
+      "maxMoves": 12,
+      "engine": {
+        "depth": 8
+      }
+    },
+    {
+      "t": "say",
+      "fen": "k7/8/8/8/4P3/8/8/K7 w - - 0 1",
+      "say": "The rule of the square is your fastest tool for judging a pawn race at a glance. Next we look at what happens when the kings themselves fight for control of the squares in front of the pawn. That fight is called the opposition."
+    }
+  ],
+  "practice": {
+    "themes": [
+      "pawnEndgame"
+    ],
+    "ratingOffset": 0,
+    "count": 10
+  }
+}

@@ -1,0 +1,213 @@
+{
+  "id": "english-opening",
+  "name": "English Opening",
+  "side": "white",
+  "eco": "A10-A39",
+  "family": "flank",
+  "level": "intermediate",
+  "popularity": 5,
+  "summary": "A flexible flank opening starting 1.c4 that can transpose into Queen's Gambit, Indian, or wholly independent structures with reversed-colour Sicilian ideas.",
+  "history": "Named after English champion Howard Staunton, who played it in his 1843 match with Saint-Amant; a lifelong favourite of Botvinnik, Karpov, and Carlsen.",
+  "ideas": {
+    "white": [
+      "Reach a reversed Sicilian with 1...e5, where the extra tempo matters a great deal.",
+      "Play symmetrically and outplay Black in a very slightly favourable mirror position.",
+      "Fianchetto with g3/Bg2 in almost every line for long-term pressure on the long diagonal."
+    ],
+    "black": [
+      "Strike back in the centre with ...d5 or mirror White's set-up for safety."
+    ]
+  },
+  "structure": "Highly flexible; can resemble a Sicilian, a King's Indian, or a Catalan depending on move order.",
+  "keySquares": [
+    "d5",
+    "e4",
+    "d4"
+  ],
+  "lines": [
+    {
+      "id": "reversed-sicilian",
+      "name": "Reversed Sicilian: 1...e5",
+      "moves": [
+        "c4",
+        "e5",
+        "Nc3",
+        "Nf6",
+        "Nf3",
+        "Nc6",
+        "g3",
+        "d5",
+        "cxd5",
+        "Nxd5",
+        "Bg2",
+        "Nb6",
+        "O-O",
+        "Be7",
+        "d3",
+        "O-O"
+      ],
+      "notes": {
+        "6": "The fianchetto aims at the long diagonal exactly as in a Sicilian Dragon, except White has an extra tempo compared to the normal Sicilian.",
+        "8": "Trading on d5 and fianchettoing is the main strategic try, fighting for the key d5 square."
+      },
+      "idea": "Treat the position like a favourable reversed Sicilian: the extra tempo lets White fight for an edge in a structure Black normally plays for equality."
+    },
+    {
+      "id": "symmetrical",
+      "name": "Symmetrical English",
+      "moves": [
+        "c4",
+        "c5",
+        "Nc3",
+        "Nc6",
+        "g3",
+        "g6",
+        "Bg2",
+        "Bg7",
+        "Nf3",
+        "Nf6",
+        "O-O",
+        "O-O",
+        "d4",
+        "cxd4",
+        "Nxd4",
+        "Nxd4",
+        "Qxd4"
+      ],
+      "notes": {
+        "10": "White breaks symmetry first with d4, a small but real initiative since White moves first.",
+        "16": "The resulting position is balanced but slightly more comfortable for White, who dictates the pace."
+      },
+      "idea": "In symmetrical structures the first player to break symmetry usefully (often with d4) tends to keep a small, lasting edge."
+    },
+    {
+      "id": "kings-english",
+      "name": "King's English, Four Knights",
+      "moves": [
+        "c4",
+        "e5",
+        "Nc3",
+        "Nf6",
+        "Nf3",
+        "Nc6",
+        "g3",
+        "d5",
+        "cxd5",
+        "Nxd5",
+        "Bg2",
+        "Nb6",
+        "O-O",
+        "Be7",
+        "a3",
+        "O-O"
+      ],
+      "notes": {
+        "6": "The fianchetto and central fight for d5 define this whole family of lines.",
+        "14": "a3 is a useful prophylactic move preparing b4 and avoiding ...Nb4 or ...Bb4+ ideas later."
+      },
+      "idea": "A rich, flexible middlegame where both sides manoeuvre for the key central squares before committing to a plan."
+    },
+    {
+      "id": "hedgehog",
+      "name": "Facing the Hedgehog",
+      "moves": [
+        "c4",
+        "c5",
+        "Nf3",
+        "Nf6",
+        "Nc3",
+        "e6",
+        "g3",
+        "b6",
+        "Bg2",
+        "Bb7",
+        "O-O",
+        "Be7",
+        "d4",
+        "cxd4",
+        "Qxd4",
+        "d6",
+        "Rd1",
+        "a6"
+      ],
+      "notes": {
+        "14": "Black adopts the resilient Hedgehog structure: a solid wall of pawns on the 6th rank with pieces ready to spring forward with ...b5 or ...d5 at the right moment."
+      },
+      "idea": "Against the Hedgehog, patience is key: build up slowly with Rd1, Be3, and b3, and avoid releasing the central tension prematurely."
+    },
+    {
+      "id": "vs-dutch-setup",
+      "name": "Against a Dutch-style ...f5",
+      "moves": [
+        "c4",
+        "f5",
+        "Nc3",
+        "Nf6",
+        "g3",
+        "g6",
+        "Bg2",
+        "Bg7",
+        "d4",
+        "O-O",
+        "Nf3",
+        "d6",
+        "O-O",
+        "Qe8"
+      ],
+      "notes": {
+        "2": "Black can meet 1.c4 with a Dutch-style set-up; White simply develops naturally and reaches a favourable King's Indian / Dutch hybrid."
+      },
+      "idea": "Against a Leningrad Dutch set-up, mirror the normal King's Indian plans: central space with d4 and quick, natural development."
+    },
+    {
+      "id": "botvinnik-system",
+      "name": "Botvinnik System",
+      "moves": [
+        "c4",
+        "c5",
+        "Nc3",
+        "Nc6",
+        "g3",
+        "g6",
+        "Bg2",
+        "Bg7",
+        "e4",
+        "e5",
+        "Nge2",
+        "Nge7",
+        "O-O",
+        "O-O",
+        "d3",
+        "d6"
+      ],
+      "notes": {
+        "8": "Botvinnik's favourite set-up: pawns on c4/e4 and a knight on e2 rather than f3, aiming for f4 at the right moment with total central control."
+      },
+      "idea": "The Botvinnik System trades piece activity for an unshakeable grip on d5 and f5, often followed by a timely f4 break."
+    }
+  ],
+  "traps": [
+    {
+      "id": "early-e4-push",
+      "name": "Punishing a premature ...e4",
+      "moves": [
+        "c4",
+        "e5",
+        "Nc3",
+        "Nf6",
+        "Nf3",
+        "e4",
+        "Ng5",
+        "d5",
+        "cxd5",
+        "Nxd5",
+        "Ncxe4"
+      ],
+      "notes": {
+        "6": "Pushing the e-pawn looks active but only wins a tempo for White's knight.",
+        "10": "Once the d-pawn trade removes one defender and the knight recaptures on d5 removes the other, the e4-pawn is simply hanging, and the other knight scoops it up for free."
+      },
+      "explain": "An early, unsupported ...e4 push is a common beginner mistake against the English; count the attackers and defenders of the e4 square carefully before committing to it."
+    }
+  ]
+}

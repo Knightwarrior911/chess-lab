@@ -1,0 +1,129 @@
+{
+  "id": "u17-l02",
+  "unit": "u17",
+  "title": "Opposition Basics",
+  "level": "novice",
+  "minutes": 8,
+  "summary": "Learn how facing kings decide who controls the key squares.",
+  "objectives": [
+    "Recognise direct opposition",
+    "Understand why the side forced to move often loses ground",
+    "Use opposition to march a king into a winning square"
+  ],
+  "steps": [
+    {
+      "t": "say",
+      "fen": "8/4k3/8/4K3/4P3/8/8/8 b - - 0 1",
+      "say": "The kings are facing each other two ranks apart, with one empty square between them on the e file. This standoff is called direct opposition. It is Black to move, and that is bad news for Black."
+    },
+    {
+      "t": "quiz",
+      "fen": "8/4k3/8/4K3/4P3/8/8/8 b - - 0 1",
+      "q": "Why is it bad for Black to be the side that must move here?",
+      "choices": [
+        "Moving the king away from the standoff lets White slip into a key square in front of the pawn",
+        "Black is already in checkmate",
+        "Black has no king to move",
+        "The position is a draw no matter who moves"
+      ],
+      "answer": 0,
+      "explain": "Whoever is forced to break the face off first lets the opponent is king advance, and that decides who controls the critical squares."
+    },
+    {
+      "t": "demo",
+      "fen": "8/4k3/8/4K3/4P3/8/8/8 b - - 0 1",
+      "say": "Watch the natural consequence of losing the opposition.",
+      "moves": [
+        "Kf7",
+        "Kd6"
+      ],
+      "notes": [
+        "Black has no other legal king move that keeps the standoff alive.",
+        "White immediately claims one of the key squares in front of the pawn. From here the winning method takes over."
+      ]
+    },
+    {
+      "t": "say",
+      "fen": "8/4k3/8/4K3/4P3/8/8/8 w - - 0 1",
+      "say": "Now the exact same picture, but it is White to move instead. Watch how the roles reverse completely."
+    },
+    {
+      "t": "demo",
+      "fen": "8/4k3/8/4K3/4P3/8/8/8 w - - 0 1",
+      "say": "Black simply mirrors every approach.",
+      "moves": [
+        "Kd5",
+        "Kd7",
+        "Ke5",
+        "Ke7",
+        "Kf5",
+        "Kf7"
+      ],
+      "notes": [
+        "White tries one side.",
+        "Black copies the move on the opposite side, keeping the standoff.",
+        "White tries the centre.",
+        "Black keeps mirroring.",
+        "White tries the other side.",
+        "Black still keeps the opposition. White cannot make progress this way."
+      ]
+    },
+    {
+      "t": "quiz",
+      "fen": "8/4k3/8/4K3/4P3/8/8/8 w - - 0 1",
+      "q": "How many empty squares lie between the two kings along the e file in this position?",
+      "choices": [
+        "Zero",
+        "One",
+        "Two",
+        "Three"
+      ],
+      "answer": 1,
+      "explain": "e5 and e7 have exactly one empty square, e6, between them. An odd number of empty squares on a shared file, rank, or diagonal is the signature of direct opposition."
+    },
+    {
+      "t": "find",
+      "fen": "8/5k2/8/4K3/4P3/8/8/8 w - - 0 1",
+      "say": "Here is a fresh standoff. Black has just been forced to step aside toward the kingside. Find the move that claims the key square in front of the pawn.",
+      "line": [
+        "Kd6",
+        "Ke8",
+        "Ke6",
+        "Kf8",
+        "Kd7",
+        "Kg7"
+      ],
+      "hint": "The key squares for this pawn sit two ranks ahead of it, on the d, e and f files.",
+      "ok": "Perfect. Your king marches straight in and the pawn now queens with full support.",
+      "no": "That does not take one of the key squares in front of the pawn. Look two ranks ahead of it."
+    },
+    {
+      "t": "say",
+      "fen": "8/4k3/8/4K3/4P3/8/8/8 w - - 0 1",
+      "say": "Remember the rule this way. Count the empty squares between two kings that face each other on a shared file, rank, or diagonal. If the count is odd, whoever is NOT on the move controls that opposition and usually wins the fight for the key squares."
+    },
+    {
+      "t": "play",
+      "fen": "4k3/8/4K3/4P3/8/8/8/8 w - - 0 1",
+      "say": "Your king has already reached a key square and the pawn stands one step behind it. Finish the job.",
+      "goal": "win",
+      "maxMoves": 30,
+      "engine": {
+        "depth": 6
+      }
+    },
+    {
+      "t": "say",
+      "fen": "4k3/8/4K3/4P3/8/8/8/8 w - - 0 1",
+      "say": "Opposition is the engine behind almost every king and pawn ending. Next we will name the exact squares you are fighting over, the key squares themselves, and see how they shift as the pawn advances."
+    }
+  ],
+  "practice": {
+    "themes": [
+      "pawnEndgame",
+      "zugzwang"
+    ],
+    "ratingOffset": 0,
+    "count": 10
+  }
+}

@@ -1,0 +1,189 @@
+{
+  "id": "petrov-defense",
+  "name": "Petrov's Defense",
+  "side": "black",
+  "eco": "C42-C43",
+  "family": "e4-e5",
+  "level": "intermediate",
+  "popularity": 3,
+  "summary": "Black meets 2.Nf3 by counterattacking the e4 pawn immediately with 2...Nf6, one of the most solid and symmetrical ways to answer 1.e4, favored by players who want minimal risk with the black pieces.",
+  "history": "Named after Russian master Alexander Petrov, who analyzed it in the 1820s, this symmetrical defense became known as the \"Russian Game\" and has been a favorite drawing weapon of elite players from Petrosian to Kramnik and Caruana, prized for its reputation of neutralizing White's first-move advantage with precise, well-known theory.",
+  "ideas": {
+    "white": [
+      "Play the Classical Attack with 3.Nxe5 d6 4.Nf3 Nxe4, keeping a small development edge in the resulting symmetric structure.",
+      "Try sharper tries like the Steinitz Attack (3.d4) to keep more pieces on the board and more winning chances.",
+      "Avoid simplifying too quickly, since Petrov structures are notoriously drawish if handled passively."
+    ],
+    "black": [
+      "Know the main theoretical lines precisely, since the symmetry means small inaccuracies matter more than usual.",
+      "Equalize comfortably in the main lines and look for chances in the resulting balanced middlegame or endgame.",
+      "Watch for the sharp 3.Nxe5 lines and the less common gambit tries that punish careless play."
+    ]
+  },
+  "structure": "Highly symmetric in the main lines, with small, well-studied imbalances (like an extra tempo for White or a slightly different pawn structure) deciding most games; considered one of the most solid replies to 1.e4.",
+  "keySquares": [
+    "e4",
+    "e5",
+    "d4"
+  ],
+  "lines": [
+    {
+      "id": "classical-attack-main",
+      "name": "Classical Attack, Main Line",
+      "moves": [
+        "e4",
+        "e5",
+        "Nf3",
+        "Nf6",
+        "Nxe5",
+        "d6",
+        "Nf3",
+        "Nxe4",
+        "d4",
+        "d5",
+        "Bd3",
+        "Nc6",
+        "O-O",
+        "Be7",
+        "Re1",
+        "Bg4"
+      ],
+      "notes": {
+        "4": "Recapturing the e4 pawn in return, since White's e5 knight has to retreat first.",
+        "8": "Claiming the center with both sides having traded a pawn and a tempo, the main tabiya.",
+        "9": "Supporting the knight on e4 and claiming central space, the standard follow-up.",
+        "14": "A natural developing move, pinning the knight on f3."
+      },
+      "idea": "The classical main tabiya, a near-symmetric structure where small, well-known imbalances decide most games."
+    },
+    {
+      "id": "steinitz-attack",
+      "name": "Steinitz Attack",
+      "moves": [
+        "e4",
+        "e5",
+        "Nf3",
+        "Nf6",
+        "d4",
+        "Nxe4",
+        "Bd3",
+        "d5",
+        "Nxe5",
+        "Nd7",
+        "Nxd7",
+        "Bxd7",
+        "O-O",
+        "Bd6",
+        "c4",
+        "c6"
+      ],
+      "notes": {
+        "4": "A sharper try, offering a pawn to keep more pieces on the board.",
+        "8": "Grabbing the e5 pawn right back, keeping the material balance even.",
+        "13": "Castling into safety before deciding on the next central pawn break."
+      },
+      "idea": "A sharper, more ambitious try for White that keeps more tension and winning chances than the main Classical line."
+    },
+    {
+      "id": "three-knights-transposition",
+      "name": "Meeting 3.Nc3",
+      "moves": [
+        "e4",
+        "e5",
+        "Nf3",
+        "Nf6",
+        "Nc3",
+        "Nc6",
+        "Bb5",
+        "Bb4",
+        "O-O",
+        "O-O",
+        "d3",
+        "d6",
+        "Bg5",
+        "Bxc3",
+        "bxc3",
+        "Qe7"
+      ],
+      "notes": {
+        "4": "Transposing into a symmetric Four Knights-style structure instead of the sharper main theory.",
+        "13": "A natural pin, keeping pressure on the position."
+      },
+      "idea": "A calm, symmetric transposition that avoids the sharpest main-line Petrov theory entirely."
+    },
+    {
+      "id": "cochrane-gambit-defense",
+      "name": "Meeting the Cochrane Gambit",
+      "moves": [
+        "e4",
+        "e5",
+        "Nf3",
+        "Nf6",
+        "Nxe5",
+        "d6",
+        "Nxf7",
+        "Kxf7",
+        "d4",
+        "g6",
+        "Nc3",
+        "Bg7",
+        "Be3",
+        "Re8",
+        "Qd2",
+        "c6"
+      ],
+      "notes": {
+        "6": "A sharp piece sacrifice for long-term attacking chances against the king stuck in the center.",
+        "9": "Accepting the sacrifice is well-analyzed and considered sound with precise, careful defense.",
+        "13": "Developing and preparing to meet White's attacking ideas with solid, flexible piece play."
+      },
+      "idea": "A sharp theoretical battleground where Black must defend precisely after accepting the sacrificed piece."
+    }
+  ],
+  "traps": [
+    {
+      "id": "marshall-trap",
+      "name": "The Marshall Trap",
+      "moves": [
+        "e4",
+        "e5",
+        "Nf3",
+        "Nf6",
+        "Nxe5",
+        "d6",
+        "Nf3",
+        "Nxe4",
+        "d4",
+        "d5",
+        "Bd3",
+        "Bd6",
+        "O-O",
+        "O-O",
+        "c4",
+        "Bg4"
+      ],
+      "notes": {
+        "14": "A natural developing move, pinning the knight on f3, but it walks into a well-known tactical trick.",
+        "15": "Pushing the c-pawn to challenge the center prepares a strong tactical shot if Black is not careful."
+      },
+      "explain": "After 8.O-O O-O 9.c4 Bg4?, the classic Marshall Trap idea is 10.cxd5! Bxf3 11.Qxf3! (not 11.gxf3?? which ruins the kingside) Qxd5 12.Nc3!, when the queen is attacked and forced to an awkward square, allowing White to win the knight on e4 with a discovered attack from the rook on e1. Black should insert 9...c6 or 9...Nc6 before developing the bishop to g4 to avoid this exact tactical sequence."
+    }
+  ],
+  "plans": {
+    "white": [
+      "Keep a small development or structural edge and avoid simplifying too much, since the position is naturally symmetric.",
+      "Consider sharper tries like the Steinitz Attack or Cochrane Gambit for more winning chances.",
+      "Look for tactical tricks tied to the symmetric structure, like the Marshall Trap pattern."
+    ],
+    "black": [
+      "Know the precise main-line theory, since small inaccuracies matter more in symmetric positions.",
+      "Equalize comfortably and look for chances in the resulting balanced middlegame.",
+      "Insert useful moves like ...c6 before committing pieces to squares vulnerable to known tactics."
+    ]
+  },
+  "mistakes": [
+    "Developing a piece to a natural-looking square without checking for known tactical tricks in symmetric positions.",
+    "Playing for complications in an inherently drawish structure without a concrete plan.",
+    "Accepting a sharp gambit without knowing the precise defensive theory required afterward."
+  ]
+}

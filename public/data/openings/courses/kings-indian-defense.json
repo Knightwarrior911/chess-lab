@@ -1,0 +1,222 @@
+{
+  "id": "kings-indian-defense",
+  "name": "King's Indian Defense",
+  "side": "black",
+  "eco": "E60-E99",
+  "family": "indian",
+  "level": "advanced",
+  "popularity": 5,
+  "summary": "Black fianchettoes the dark-squared bishop and lets White build a big classical centre, planning to undermine or attack it later with ...e5 or ...c5 and a kingside pawn storm.",
+  "history": "Popularised in the mid-20th century by Bronstein, Boleslavsky and especially Fischer, and later a lifelong weapon of Garry Kasparov, the King's Indian is the sharpest and most combative reply to 1.d4.",
+  "ideas": {
+    "black": [
+      "Strike with ...e5 against the classical centre, aiming for the Mar del Plata race: White attacks the queenside, Black attacks the king.",
+      "Strike with ...c5 against the Sämisch or other set-ups when ...e5 is less effective.",
+      "Keep the dark-squared bishop on g7 as the single most important piece, supporting both central breaks and a kingside attack."
+    ],
+    "white": [
+      "Build the classical e4 centre and meet ...e5 with d5, then expand on the queenside with c5 and b4 before Black's kingside attack arrives.",
+      "Play the sharp Sämisch (f3, Be3, Qd2) for an opposite-side-castling race, or the quieter Fianchetto Variation for a long strategic game."
+    ]
+  },
+  "structure": "After d5, a closed centre with races on opposite wings: White pushes c5/b4 on the queenside while Black pushes f5-f4-g5 on the kingside (Mar del Plata structure).",
+  "keySquares": [
+    "e4",
+    "d5",
+    "e5",
+    "f4"
+  ],
+  "lines": [
+    {
+      "id": "classical-mar-del-plata",
+      "name": "Classical Variation, Mar del Plata",
+      "moves": [
+        "d4",
+        "Nf6",
+        "c4",
+        "g6",
+        "Nc3",
+        "Bg7",
+        "e4",
+        "d6",
+        "Nf3",
+        "O-O",
+        "Be2",
+        "e5",
+        "O-O",
+        "Nc6",
+        "d5",
+        "Ne7",
+        "Ne1",
+        "Nd7",
+        "Nd3",
+        "f5",
+        "Bd2",
+        "f4"
+      ],
+      "notes": {
+        "7": "Castling into the centre before committing further is standard; White will soon decide how to meet the coming ...e5 break.",
+        "11": "The central e5 break is the heart of the King's Indian: Black challenges the centre directly rather than attacking it from the flank.",
+        "13": "d5 closes the centre, the critical moment of the whole opening: once this happens, the game becomes a race between White's queenside play and Black's kingside attack.",
+        "20": "Pushing ...f4 locks the kingside and starts the classic Mar del Plata pawn storm with ...g5, ...Ng6 or ...Nf6-h5-f4, aiming straight at White's king."
+      },
+      "idea": "Once the centre locks with d5, play exclusively on the kingside: push f4, bring the g6-knight and f6-knight toward the attack, and ignore the queenside - speed decides the race."
+    },
+    {
+      "id": "samisch",
+      "name": "Sämisch Variation",
+      "moves": [
+        "d4",
+        "Nf6",
+        "c4",
+        "g6",
+        "Nc3",
+        "Bg7",
+        "e4",
+        "d6",
+        "f3",
+        "O-O",
+        "Be3",
+        "e5",
+        "Nge2",
+        "c6",
+        "Qd2",
+        "a6",
+        "O-O-O",
+        "b5"
+      ],
+      "notes": {
+        "4": "f3 supports a future e4-e5 push and prepares Be3/Qd2, a sharp, flexible set-up that often leads to opposite-side castling.",
+        "16": "Castling queenside turns the game into a direct mutual pawn-storm race, exactly the kind of sharp fight the Sämisch is known for.",
+        "17": "Black launches the queenside pawn storm first since White's king just landed there, a thematic answer whenever White castles long in the Sämisch."
+      },
+      "idea": "If White castles queenside in the Sämisch, attack immediately with ...b5 and ...a5-a4; speed is everything once both kings have committed to opposite wings."
+    },
+    {
+      "id": "four-pawns-attack",
+      "name": "Four Pawns Attack",
+      "moves": [
+        "d4",
+        "Nf6",
+        "c4",
+        "g6",
+        "Nc3",
+        "Bg7",
+        "e4",
+        "d6",
+        "f4",
+        "O-O",
+        "Nf3",
+        "c5",
+        "d5",
+        "e6",
+        "Be2",
+        "exd5",
+        "cxd5",
+        "Re8",
+        "e5",
+        "dxe5",
+        "fxe5",
+        "Ng4"
+      ],
+      "notes": {
+        "4": "The ambitious f4 grabs maximum space but leaves White's centre a potential long-term target once Black strikes back.",
+        "19": "Hitting back immediately in the centre is the critical test of the Four Pawns Attack: Black must play actively, not passively, against such a big pawn mass."
+      },
+      "idea": "Meet the Four Pawns Attack head-on with quick central strikes (...c5, ...e6) rather than quiet development - the huge pawn centre is a target, not just a wall."
+    },
+    {
+      "id": "fianchetto",
+      "name": "Fianchetto Variation",
+      "moves": [
+        "d4",
+        "Nf6",
+        "c4",
+        "g6",
+        "g3",
+        "Bg7",
+        "Bg2",
+        "O-O",
+        "Nf3",
+        "d6",
+        "O-O",
+        "Nbd7",
+        "Nc3",
+        "e5",
+        "e4",
+        "c6",
+        "h3",
+        "Qb6",
+        "Re1",
+        "exd4"
+      ],
+      "notes": {
+        "2": "White fianchettoes as well, avoiding the sharp races of the Classical and Sämisch for a calmer, more strategic battle.",
+        "17": "Qb6 is a thematic King's Indian idea against the Fianchetto, pressuring b2 and preparing central or queenside counterplay rather than a pure kingside storm."
+      },
+      "idea": "Against the calmer Fianchetto Variation, central breaks with ...e5 and ...c6 followed by active piece play (...Qb6, ...Re8) are more important than the all-out kingside storms used elsewhere."
+    },
+    {
+      "id": "averbakh",
+      "name": "Averbakh Variation",
+      "moves": [
+        "d4",
+        "Nf6",
+        "c4",
+        "g6",
+        "Nc3",
+        "Bg7",
+        "e4",
+        "d6",
+        "Be2",
+        "O-O",
+        "Bg5",
+        "c5",
+        "d5",
+        "h6",
+        "Bf4",
+        "e6",
+        "Qd2",
+        "exd5",
+        "cxd5",
+        "Na6"
+      ],
+      "notes": {
+        "4": "The early Bg5 pins the f6-knight and delays Nf3, a quieter but still ambitious try for an edge.",
+        "16": "Trading in the centre and re-routing the knight toward c7 or b4 is the standard plan against the Averbakh set-up."
+      },
+      "idea": "Against the Averbakh bishop pin, challenge the centre with ...c5 and be ready to meet Bf4 with a timely ...e6 central strike."
+    }
+  ],
+  "traps": [
+    {
+      "id": "premature-f5-blunder",
+      "name": "The danger of a premature ...f5",
+      "moves": [
+        "d4",
+        "Nf6",
+        "c4",
+        "g6",
+        "Nc3",
+        "Bg7",
+        "e4",
+        "d6",
+        "Nf3",
+        "O-O",
+        "Be2",
+        "e5",
+        "d5",
+        "Nh5",
+        "Nd2",
+        "f5",
+        "exf5",
+        "gxf5",
+        "f4"
+      ],
+      "notes": {
+        "18": "f4! strikes right back, exploiting the fact that Black has not yet regrouped the other knight to d7 to support e5; the pawn on e5 becomes a long-term weakness and Black's king position is already slightly loosened by the earlier ...gxf5."
+      },
+      "explain": "Never rush ...f5 before the king-knight has rerouted away from f6 (usually via ...Ne8 or ...Nh5); playing it too early hands White a powerful central and kingside initiative instead of the other way around."
+    }
+  ]
+}

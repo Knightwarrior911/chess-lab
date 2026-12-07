@@ -1,0 +1,281 @@
+{
+  "id": "italian-game",
+  "name": "Italian Game",
+  "side": "white",
+  "eco": "C50-C54",
+  "family": "e4-e5",
+  "level": "beginner",
+  "popularity": 5,
+  "summary": "One of the oldest openings in chess: White develops the knight and bishop straight toward the center and aims the bishop at f7, Black's weakest point.",
+  "history": "The Italian Game was analyzed as far back as the 1500s by Italian masters like Polerio and Greco, who already understood the power of aiming a bishop at f7. It fell out of fashion at the top level once the Ruy Lopez took over in the 19th century, but quiet d3 setups (the Giuoco Pianissimo) have become a favorite tool of modern grandmasters, including Magnus Carlsen, as a low-theory way to pose Black real problems.",
+  "ideas": {
+    "white": [
+      "Point the bishop at f7, the only square in Black's camp defended solely by the king.",
+      "Build a broad center with c3 and d4, or keep it flexible with a slow d3.",
+      "Castle quickly, then regroup a knight toward the kingside (Nbd2-f1-g3) to prepare a kingside attack."
+    ],
+    "black": [
+      "Mirror White's development with ...Bc5, aiming at f2 in return.",
+      "Challenge the center with ...d5 in one go when the pieces are ready for it.",
+      "Castle early so a sudden d4 or Ng5 shot has no target."
+    ]
+  },
+  "structure": "An open e4-e5 structure. If White plays c3 and d4, the central tension usually resolves into an isolated or hanging White d-pawn that grants piece activity; if White plays the quiet d3, the position stays closed and both sides maneuver before committing to a central break.",
+  "keySquares": [
+    "f7",
+    "d5",
+    "e4"
+  ],
+  "lines": [
+    {
+      "id": "giuoco-pianissimo",
+      "name": "Giuoco Pianissimo",
+      "moves": [
+        "e4",
+        "e5",
+        "Nf3",
+        "Nc6",
+        "Bc4",
+        "Bc5",
+        "c3",
+        "Nf6",
+        "d3",
+        "d6",
+        "O-O",
+        "O-O",
+        "Re1",
+        "a6",
+        "Nbd2",
+        "Ba7",
+        "Nf1",
+        "Be6"
+      ],
+      "notes": {
+        "0": "White opens with the king pawn, claiming the center and opening lines for the bishop and queen.",
+        "5": "Black mirrors the setup, aiming a bishop at f2 just as White's bishop aims at f7.",
+        "8": "Instead of the sharper d4, White plays the quiet Giuoco Pianissimo move d3. The position stays closed while White prepares a slow build-up rather than an immediate fight for the center.",
+        "14": "The knight heads toward f1 and then g3, a classic Italian Game regrouping that adds a piece to a kingside attack without weakening the pawn structure."
+      },
+      "idea": "A quiet, strategic battle where both sides finish development and maneuver before either side breaks with d4 or d5."
+    },
+    {
+      "id": "moller-attack",
+      "name": "Möller Attack",
+      "moves": [
+        "e4",
+        "e5",
+        "Nf3",
+        "Nc6",
+        "Bc4",
+        "Bc5",
+        "c3",
+        "Nf6",
+        "d4",
+        "exd4",
+        "cxd4",
+        "Bb4+",
+        "Nc3",
+        "Nxe4",
+        "O-O",
+        "Bxc3",
+        "d5",
+        "Bf6",
+        "Re1",
+        "Ne7",
+        "Rxe4",
+        "d6"
+      ],
+      "notes": {
+        "8": "White strikes in the center at once with d4, offering a pawn to rip open the position before Black finishes developing.",
+        "13": "Grabbing the e4 pawn looks tempting, but it walks straight into one of the most famous gambit lines in the Italian Game.",
+        "14": "White castles instead of recapturing immediately, keeping every piece ready to join the attack rather than winning back the pawn right away.",
+        "16": "The pawn pushes to d5, gaining a tempo on the knight on c6 while the loose bishop on c3 is still up for grabs.",
+        "20": "The rook swings all the way to e4, a picturesque square where it defends d4, controls the open e-file, and keeps Black's king stuck in the middle."
+      },
+      "idea": "A sharp pawn sacrifice where White trades material for a huge lead in development and open lines toward Black's king."
+    },
+    {
+      "id": "classical-bd2",
+      "name": "Classical Variation, Bd2 Line",
+      "moves": [
+        "e4",
+        "e5",
+        "Nf3",
+        "Nc6",
+        "Bc4",
+        "Bc5",
+        "c3",
+        "Nf6",
+        "d4",
+        "exd4",
+        "cxd4",
+        "Bb4+",
+        "Bd2",
+        "Bxd2+",
+        "Nbxd2",
+        "d5",
+        "exd5",
+        "Nxd5",
+        "Qb3",
+        "Nce7",
+        "O-O",
+        "O-O"
+      ],
+      "notes": {
+        "12": "Rather than the gambit with Nc3, White simply blocks the check with the bishop, offering a trade that keeps the extra central pawn safe.",
+        "15": "Black strikes back in the center immediately with d5, the standard way to fight for equality against White's big pawn duo.",
+        "18": "The queen comes to b3, eyeing both the loose knight on d5 and the sensitive f7 square at the same time."
+      },
+      "idea": "A calmer way to meet the check on b4 that keeps an extra central pawn and a small, safe advantage."
+    },
+    {
+      "id": "hungarian-defense",
+      "name": "Hungarian Defense",
+      "moves": [
+        "e4",
+        "e5",
+        "Nf3",
+        "Nc6",
+        "Bc4",
+        "Be7",
+        "d4",
+        "d6",
+        "Nc3",
+        "Nf6",
+        "O-O",
+        "O-O",
+        "Re1",
+        "Bg4",
+        "h3",
+        "Bh5"
+      ],
+      "notes": {
+        "5": "Retreating the bishop to e7 instead of c5 is very solid, but it gives up any fight for the center and leaves the bishop passive.",
+        "6": "White grabs a full pawn center with d4 since Black no longer contests e5 or d4 with a developed piece.",
+        "12": "With a free hand in the center and more space, White can slowly improve every piece while Black has few active plans."
+      },
+      "idea": "Shows why the passive Hungarian Defense is rarely played: White gets a safe, comfortable space advantage for nothing."
+    },
+    {
+      "id": "modern-nc3-system",
+      "name": "Modern Nc3 System",
+      "moves": [
+        "e4",
+        "e5",
+        "Nf3",
+        "Nc6",
+        "Bc4",
+        "Bc5",
+        "Nc3",
+        "Nf6",
+        "d3",
+        "d6",
+        "O-O",
+        "O-O",
+        "a4",
+        "a6"
+      ],
+      "notes": {
+        "6": "Playing Nc3 before d3 is a popular modern move order: it develops a piece immediately and only commits the center pawn once Black has shown a plan.",
+        "12": "The useful move a4 stops Black's knight from jumping to b4 or a5 with tempo and gains space on the queenside before White turns to the kingside."
+      },
+      "idea": "A flexible modern treatment that delays committing the center while finishing development."
+    },
+    {
+      "id": "canal-variation",
+      "name": "Giuoco Pianissimo, Canal Variation",
+      "moves": [
+        "e4",
+        "e5",
+        "Nf3",
+        "Nc6",
+        "Bc4",
+        "Bc5",
+        "d3",
+        "Nf6",
+        "Nc3",
+        "d6",
+        "Bg5",
+        "h6",
+        "Bxf6",
+        "Qxf6"
+      ],
+      "notes": {
+        "10": "White pins the knight and then trades it off for the bishop pair, a quiet but real long-term asset.",
+        "12": "Capturing on f6 damages Black's ability to ever play ...Nf6 again and leaves the queen a little awkwardly placed on f6."
+      },
+      "idea": "Trading the light-squared bishop for a knight to leave White with the bishop pair and a small structural plus."
+    }
+  ],
+  "traps": [
+    {
+      "id": "legals-mate",
+      "name": "Légal's Mate",
+      "moves": [
+        "e4",
+        "e5",
+        "Nf3",
+        "d6",
+        "Bc4",
+        "Bg4",
+        "Nc3",
+        "g6",
+        "Nxe5",
+        "Bxd1",
+        "Bxf7+",
+        "Ke7",
+        "Nd5#"
+      ],
+      "notes": {
+        "8": "White ignores the pin and simply takes the e5 pawn, because capturing the queen walks into a forced mate.",
+        "9": "Greedily grabbing the queen looks winning, but it leaves Black's king completely undefended.",
+        "10": "The bishop sacrifices itself on f7 to drag the king out into the open."
+      },
+      "explain": "If Black pins the knight with ...Bg4 and then carelessly plays a move like ...g6 that does not defend e5, White can sacrifice the queen: Nxe5 threatens the bishop and, after the greedy recapture ...Bxd1, Bxf7+ followed by Nd5 delivers checkmate. The lesson for White is to always watch for the e5 knight sacrifice whenever the queen is pinned by a bishop on g4; for Black, never leave e5 undefended while the bishop sits on g4."
+    },
+    {
+      "id": "blackburne-shilling-gambit",
+      "name": "Blackburne Shilling Gambit",
+      "moves": [
+        "e4",
+        "e5",
+        "Nf3",
+        "Nc6",
+        "Bc4",
+        "Nd4",
+        "Nxe5",
+        "Qg5",
+        "Nxf7",
+        "Qxg2",
+        "Rf1",
+        "Qxe4+",
+        "Be2",
+        "Nf3#"
+      ],
+      "notes": {
+        "5": "This knight move looks like a blunder, but it is a well-known trick: it sets a trap for any White player who grabs the pawn automatically.",
+        "6": "Taking the pawn looks completely safe since the knight on d4 seems to hang, but it ignores Black's next move.",
+        "7": "The point of the trap: this move forks the knight on e5 and the pawn on g2, and if White panics, mate follows quickly."
+      },
+      "explain": "After 3...Nd4, grabbing the pawn with 4.Nxe5?? loses on the spot to 4...Qg5!, forking the knight and g2. If White then also grabs material with 5.Nxf7??, Black wins outright with 5...Qxg2 6.Rf1 Qxe4+ 7.Be2 Nf3#. The correct response to 3...Nd4 is simply 4.O-O, 4.c3, or 4.Nxd4, none of which fall for the trick — never take the e5 pawn against an undeveloped knight on d4 without checking for a queen fork first."
+    }
+  ],
+  "plans": {
+    "white": [
+      "In the Pianissimo, regroup a knight to g3 or e3 and look for f4 or d4 breaks once pieces are ready.",
+      "In the Möller and other open lines, keep the initiative going with piece activity rather than rushing to win back the sacrificed pawn.",
+      "Trade the dark-squared bishop for a well-placed knight when it damages Black's structure, as in the Canal Variation."
+    ],
+    "black": [
+      "Meet an early d4 with ...exd4 and fast development rather than greedily defending the extra pawn.",
+      "Castle quickly so that tactics against f7 lose their sting.",
+      "Look for a timely ...d5 to free the position and contest the center."
+    ]
+  },
+  "mistakes": [
+    "Playing ...Bg4 before e5 is securely defended, inviting the Nxe5 sacrifice.",
+    "Grabbing a pawn on e4 or e5 without checking for a knight fork or discovered attack first.",
+    "Developing the dark bishop to e7 instead of c5, giving up the fight for the center for nothing.",
+    "Forgetting that a loose bishop on c3 or b4 can be won with a well-timed pawn push like d5."
+  ]
+}

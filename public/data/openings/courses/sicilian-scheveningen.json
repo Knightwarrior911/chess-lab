@@ -1,0 +1,216 @@
+{
+  "id": "sicilian-scheveningen",
+  "name": "Sicilian Defense: Scheveningen Variation",
+  "side": "black",
+  "eco": "B80-B89",
+  "family": "sicilian",
+  "level": "advanced",
+  "popularity": 3,
+  "summary": "Black builds a small, solid pawn duo on d6 and e6, a flexible and resilient structure that can meet almost any White setup while keeping central control.",
+  "history": "Named after the Dutch city where it was played in an international tournament in 1923, the Scheveningen became a favorite of Garry Kasparov in his world championship matches against Anatoly Karpov, prized for its flexibility and resilience against even the sharpest attacking tries, including the aggressive Keres Attack and English Attack.",
+  "ideas": {
+    "white": [
+      "Launch the aggressive Keres Attack with an early g4, aiming to exploit Black's slightly slower development.",
+      "Build the English Attack formation with Be3, f3, Qd2, and O-O-O for a direct kingside storm.",
+      "Occupy extra central space with f4 and aim pieces at the e6/d5 complex."
+    ],
+    "black": [
+      "Keep the small, solid d6/e6 pawn duo intact as long as possible, since it controls key central squares.",
+      "Develop actively with ...Nc6, ...Be7, and timely counterplay with ...b5 or ...d5 breaks.",
+      "Meet the Keres Attack with precise, well-known defensive resources rather than improvising."
+    ]
+  },
+  "structure": "The signature small center (pawns on d6 and e6) is flexible and hard to attack directly, though it concedes some central space; Black compensates with active piece play and well-timed pawn breaks.",
+  "keySquares": [
+    "d5",
+    "e6",
+    "g4"
+  ],
+  "lines": [
+    {
+      "id": "classical-main",
+      "name": "Classical Main Line",
+      "moves": [
+        "e4",
+        "c5",
+        "Nf3",
+        "e6",
+        "d4",
+        "cxd4",
+        "Nxd4",
+        "Nf6",
+        "Nc3",
+        "d6",
+        "Be2",
+        "a6",
+        "O-O",
+        "Qc7",
+        "f4",
+        "Nc6"
+      ],
+      "notes": {
+        "9": "Completing the signature small pawn center that defines the whole system.",
+        "11": "Preventing Nb5 or Bb5 ideas before continuing development.",
+        "13": "Developing the queen actively while preparing to castle and complete development."
+      },
+      "idea": "The classical, flexible Scheveningen tabiya, resilient against nearly every White attacking try."
+    },
+    {
+      "id": "keres-attack-defense",
+      "name": "Meeting the Keres Attack",
+      "moves": [
+        "e4",
+        "c5",
+        "Nf3",
+        "e6",
+        "d4",
+        "cxd4",
+        "Nxd4",
+        "Nf6",
+        "Nc3",
+        "d6",
+        "g4",
+        "h6",
+        "h4",
+        "Nc6",
+        "Rg1",
+        "d5"
+      ],
+      "notes": {
+        "10": "The aggressive Keres Attack throws the g-pawn forward immediately, trying to exploit Black's flexible but slightly slower setup.",
+        "11": "Restraining the pawn storm and preparing to meet g5 with a safe knight retreat.",
+        "15": "Striking back in the center immediately is the most critical and principled reply, fighting for full equality at once."
+      },
+      "idea": "The sharpest theoretical test of the whole system, requiring precise, well-known defensive technique."
+    },
+    {
+      "id": "english-attack-defense",
+      "name": "Meeting the English Attack",
+      "moves": [
+        "e4",
+        "c5",
+        "Nf3",
+        "e6",
+        "d4",
+        "cxd4",
+        "Nxd4",
+        "Nf6",
+        "Nc3",
+        "d6",
+        "Be3",
+        "a6",
+        "f3",
+        "Nc6",
+        "Qd2",
+        "Be7"
+      ],
+      "notes": {
+        "10": "Preventing annoying checks before continuing development, as always in these systems.",
+        "13": "Supporting the center and preparing to castle long, the English Attack plan.",
+        "15": "Completing development calmly, keeping the position flexible and solid."
+      },
+      "idea": "A calm, well-tested way to meet the modern main attacking plan with simple, solid development."
+    },
+    {
+      "id": "fianchetto-variation",
+      "name": "Meeting the Fianchetto Variation",
+      "moves": [
+        "e4",
+        "c5",
+        "Nf3",
+        "e6",
+        "d4",
+        "cxd4",
+        "Nxd4",
+        "Nf6",
+        "Nc3",
+        "d6",
+        "g3",
+        "Nc6",
+        "Bg2",
+        "Be7",
+        "O-O",
+        "O-O"
+      ],
+      "notes": {
+        "10": "A quieter fianchetto approach, aiming for a long-term positional squeeze rather than a direct attack.",
+        "14": "Both sides complete development and castle, heading toward a strategic middlegame."
+      },
+      "idea": "A calmer strategic battle where piece activity and central breaks matter more than sharp tactics."
+    },
+    {
+      "id": "najdorf-transposition",
+      "name": "Transposing via a6 (Najdorf Order)",
+      "moves": [
+        "e4",
+        "c5",
+        "Nf3",
+        "d6",
+        "d4",
+        "cxd4",
+        "Nxd4",
+        "Nf6",
+        "Nc3",
+        "a6",
+        "Be2",
+        "e6",
+        "O-O",
+        "Be7",
+        "f4",
+        "O-O"
+      ],
+      "notes": {
+        "9": "Playing the useful ...a6 first, which can transpose between Najdorf and Scheveningen structures depending on what follows.",
+        "11": "Choosing the solid Scheveningen-style center instead of the sharper ...e5."
+      },
+      "idea": "A flexible move order that keeps opponents guessing between full Najdorf and Scheveningen theory."
+    }
+  ],
+  "traps": [
+    {
+      "id": "keres-g5-overreach",
+      "name": "The Overextended g5 Push",
+      "moves": [
+        "e4",
+        "c5",
+        "Nf3",
+        "e6",
+        "d4",
+        "cxd4",
+        "Nxd4",
+        "Nf6",
+        "Nc3",
+        "d6",
+        "g4",
+        "h6",
+        "g5",
+        "hxg5",
+        "Bxg5",
+        "Nc6"
+      ],
+      "notes": {
+        "12": "Pushing further without enough support behind it opens the kingside for Black to exploit later.",
+        "13": "Simply capturing the overextended pawn removes the attacker's main asset.",
+        "15": "Developing the knight with tempo, since White has spent several moves on a pawn storm without enough piece support."
+      },
+      "explain": "If White pushes the Keres Attack pawns too far without developing pieces to back them up, Black simply captures and consolidates with a comfortable game and a long-term structural target on the overextended kingside pawns. The lesson: a pawn storm without piece support behind it just creates weaknesses for the opponent to attack later."
+    }
+  ],
+  "plans": {
+    "white": [
+      "Commit to a clear attacking plan (Keres Attack or English Attack) and follow through with piece support, not just pawns.",
+      "Occupy extra central space with f4 while keeping development on schedule.",
+      "Target the e6/d5 complex with pieces, since the pawn structure alone is hard to crack."
+    ],
+    "black": [
+      "Keep the solid d6/e6 center intact and develop pieces actively around it.",
+      "Meet aggressive pawn storms with precise, well-known theoretical responses rather than improvisation.",
+      "Look for central or queenside breaks at the right moment to seize the initiative."
+    ]
+  },
+  "mistakes": [
+    "Pushing a kingside pawn storm too far without enough piece support behind it.",
+    "Forgetting the useful ...a6 move, allowing annoying checks or knight jumps.",
+    "Playing too passively and allowing White's attack to build without any central counterplay."
+  ]
+}

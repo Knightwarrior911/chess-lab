@@ -1,0 +1,144 @@
+{
+  "id": "u17-l03",
+  "unit": "u17",
+  "title": "Key Squares",
+  "level": "novice",
+  "minutes": 8,
+  "summary": "Identify the exact squares that guarantee promotion for a given pawn.",
+  "objectives": [
+    "Locate the key squares for a pawn on any rank",
+    "Understand why they shift as the pawn advances",
+    "Steer the king toward a key square instead of pushing blindly"
+  ],
+  "steps": [
+    {
+      "t": "say",
+      "fen": "3k4/8/3K4/8/4P3/8/8/8 w - - 0 1",
+      "say": "This square, d six, is called a key square for this pawn. Whenever your king reaches one of a pawn is key squares, the pawn is guaranteed to queen with correct play, no matter whose move it is.",
+      "marks": [
+        [
+          "d6",
+          "y"
+        ],
+        [
+          "e6",
+          "y"
+        ],
+        [
+          "f6",
+          "y"
+        ]
+      ]
+    },
+    {
+      "t": "demo",
+      "fen": "3k4/8/3K4/8/4P3/8/8/8 w - - 0 1",
+      "say": "Watch the win unfold from here.",
+      "moves": [
+        "Ke6",
+        "Ke8",
+        "e5",
+        "Kd8"
+      ],
+      "notes": [
+        "Any of the three key squares works just as well.",
+        "Black can only shuffle on the back rank.",
+        "The pawn advances with complete safety.",
+        "Black is helpless, the pawn will queen."
+      ]
+    },
+    {
+      "t": "quiz",
+      "fen": "3k4/8/3K4/8/4P3/8/8/8 w - - 0 1",
+      "q": "If the white king stood on c6 instead of d6, with everything else the same, would that still guarantee the win regardless of the move?",
+      "choices": [
+        "No, only d6, e6 and f6 are key squares for a pawn on e4, one file further is not enough",
+        "Yes, any central square near the pawn works identically",
+        "Only if the black king were also misplaced",
+        "It does not matter, every king and pawn ending is winning"
+      ],
+      "answer": 0,
+      "explain": "Key squares are specific. For a pawn that has not yet reached the fifth rank, they are exactly the three squares two ranks ahead of it."
+    },
+    {
+      "t": "say",
+      "fen": "3k4/8/3KP3/8/8/8/8/8 w - - 0 1",
+      "say": "Key squares do not stay fixed forever. Here the pawn has pushed on to the sixth rank, but the white king is still sitting on d six, the square that used to be key. Watch closely, because that is no longer enough on its own."
+    },
+    {
+      "t": "quiz",
+      "fen": "3k4/8/3KP3/8/8/8/8/8 w - - 0 1",
+      "q": "With the pawn now on the sixth rank, is d six still a key square that wins regardless of the move?",
+      "choices": [
+        "No, once the pawn reaches the sixth rank the key squares move one rank further forward",
+        "Yes, key squares never change once you reach them",
+        "No, because the position is already lost for White",
+        "Yes, but only on the queenside"
+      ],
+      "answer": 0,
+      "explain": "The key squares keep pace with the pawn. Once it reaches the sixth rank, the real key squares are one rank ahead of it, not two."
+    },
+    {
+      "t": "say",
+      "fen": "6k1/4K3/4P3/8/8/8/8/8 w - - 0 1",
+      "say": "Here are the true key squares for a pawn that has reached the sixth rank: d seven, e seven and f seven, right beside where it wants to promote. The king belongs on one of these now."
+    },
+    {
+      "t": "find",
+      "fen": "3k4/8/8/3K4/4P3/8/8/8 w - - 0 1",
+      "say": "Your king stands one step away from the pawn is key squares. Resist any temptation to push the pawn, and find the king move that claims one of them instead.",
+      "line": [
+        "Ke6",
+        "Kc7",
+        "Ke7",
+        "Kc6"
+      ],
+      "hint": "Two ranks ahead of a pawn that has not yet reached the fifth rank, there are three key squares waiting for your king.",
+      "ok": "Exactly right. Your king steps onto a key square, and the win is now completely safe regardless of how Black defends.",
+      "no": "That does not reach one of the three key squares for this pawn. Try again, two ranks ahead."
+    },
+    {
+      "t": "squares",
+      "fen": "k7/8/8/8/4P3/8/8/K7 w - - 0 1",
+      "say": "This pawn stands on e4. Tap its three key squares.",
+      "answer": [
+        "d6",
+        "e6",
+        "f6"
+      ]
+    },
+    {
+      "t": "squares",
+      "fen": "k7/8/8/8/2P5/8/8/K7 w - - 0 1",
+      "say": "Now try a pawn on a different file. Tap the three key squares for this pawn on c4.",
+      "answer": [
+        "b6",
+        "c6",
+        "d6"
+      ]
+    },
+    {
+      "t": "say",
+      "fen": "k7/8/8/8/4P3/8/8/K7 w - - 0 1",
+      "say": "Remember it this way. While the pawn is on its second, third or fourth rank, its key squares sit two ranks ahead, three squares wide. Once it reaches the fifth rank those same squares, now only one rank ahead of it, are still the key ones. Push it on to the sixth rank, and the key squares move forward one more rank, right beside the queening square."
+    },
+    {
+      "t": "play",
+      "fen": "3k4/8/8/3K4/4P3/8/8/8 w - - 0 1",
+      "say": "Put the idea into practice from scratch. Reach a key square, then escort this pawn home.",
+      "goal": "win",
+      "maxMoves": 30,
+      "engine": {
+        "depth": 6
+      }
+    }
+  ],
+  "practice": {
+    "themes": [
+      "pawnEndgame",
+      "zugzwang"
+    ],
+    "ratingOffset": 0,
+    "count": 10
+  }
+}

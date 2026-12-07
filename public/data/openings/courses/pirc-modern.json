@@ -1,0 +1,219 @@
+{
+  "id": "pirc-modern",
+  "name": "Pirc and Modern Defenses",
+  "side": "black",
+  "eco": "B00-B09",
+  "family": "e4-other",
+  "level": "intermediate",
+  "popularity": 3,
+  "summary": "Black allows White a full pawn center and fianchettoes the king bishop instead, planning to undermine the center later with ...c5 or ...e5 once development is complete.",
+  "history": "Named after Czech grandmaster Vasja Pirc, this hypermodern approach was refined in the mid-20th century by players willing to concede central space for active, flexible piece play; its close cousin, the Modern Defense (delaying ...Nf6), was a favorite surprise weapon of Bent Larsen and later a mainstay of many creative modern grandmasters, including Magnus Carlsen in must-win situations.",
+  "ideas": {
+    "white": [
+      "Build a big classical center with Nc3, Be2/Bc4, and Nf3, then push f4 or the aggressive 150 Attack with Be3/Qd2/h4.",
+      "Avoid overextending; a big center is only good if it can be maintained and does not become a target.",
+      "Target the fianchettoed bishop with Bh6 trades in sharper lines."
+    ],
+    "black": [
+      "Fianchetto the king bishop and castle quickly, keeping the king safe behind a solid pawn shield.",
+      "Strike back at the center with a well-timed ...c5 or ...e5 once development is complete.",
+      "Watch for the aggressive 150 Attack and meet it with precise, known defensive resources."
+    ]
+  },
+  "structure": "Black concedes central space for flexibility and piece activity, planning to undermine White's center with a timely pawn break once pieces are developed; the fianchettoed bishop on g7 is the key long-term asset.",
+  "keySquares": [
+    "d4",
+    "e4",
+    "g7",
+    "c5"
+  ],
+  "lines": [
+    {
+      "id": "classical-pirc",
+      "name": "Pirc, Classical Variation",
+      "moves": [
+        "e4",
+        "d6",
+        "d4",
+        "Nf6",
+        "Nc3",
+        "g6",
+        "Nf3",
+        "Bg7",
+        "Be2",
+        "O-O",
+        "O-O",
+        "Nbd7",
+        "Re1",
+        "e5",
+        "Bf1",
+        "exd4"
+      ],
+      "notes": {
+        "5": "Fianchettoing immediately, the defining move of the whole system.",
+        "9": "Castling quickly keeps the king safe before deciding on the central break.",
+        "13": "Striking in the center once development is complete, the standard Pirc counter-break."
+      },
+      "idea": "A flexible, solid main line that trades central space for active, well-coordinated piece play."
+    },
+    {
+      "id": "austrian-attack",
+      "name": "Pirc, Austrian Attack",
+      "moves": [
+        "e4",
+        "d6",
+        "d4",
+        "Nf6",
+        "Nc3",
+        "g6",
+        "f4",
+        "Bg7",
+        "Nf3",
+        "O-O",
+        "Bd3",
+        "Na6",
+        "O-O",
+        "c5",
+        "d5",
+        "Nc7"
+      ],
+      "notes": {
+        "6": "An aggressive, space-gaining setup aiming for a quick e5 push later.",
+        "11": "A flexible knight development, preparing a quick ...c5 central break.",
+        "13": "Striking at the center immediately before White's space advantage becomes overwhelming."
+      },
+      "idea": "A sharp, theoretical main line where Black must react accurately to White's aggressive central space grab."
+    },
+    {
+      "id": "150-attack-defense",
+      "name": "Meeting the 150 Attack",
+      "moves": [
+        "e4",
+        "d6",
+        "d4",
+        "Nf6",
+        "Nc3",
+        "g6",
+        "Be3",
+        "Bg7",
+        "Qd2",
+        "c6",
+        "Bh6",
+        "Bxh6",
+        "Qxh6",
+        "Qa5",
+        "O-O-O",
+        "Nbd7"
+      ],
+      "notes": {
+        "6": "The quick, direct \"150 Attack\" setup, aiming to swap off Black's best defender of the king.",
+        "10": "Trading the fianchettoed bishop is a key moment; Black must have a concrete plan ready.",
+        "13": "Counterattacking on the queenside at the same pace as White's kingside intentions."
+      },
+      "idea": "A sharp, well-known plan that club players often use to attack quickly; Black must know the precise defensive resources."
+    },
+    {
+      "id": "modern-defense-main",
+      "name": "Modern Defense, Main Line",
+      "moves": [
+        "e4",
+        "g6",
+        "d4",
+        "Bg7",
+        "Nc3",
+        "d6",
+        "Be3",
+        "a6",
+        "Qd2",
+        "b5",
+        "Nf3",
+        "Nd7",
+        "Bd3",
+        "Bb7",
+        "O-O",
+        "e5"
+      ],
+      "notes": {
+        "1": "Fianchettoing before committing the king knight, the hallmark of the pure Modern Defense move order.",
+        "9": "Expanding on the queenside immediately, a flexible, hypermodern approach.",
+        "15": "Striking in the center once pieces are developed, the thematic break against a big White center."
+      },
+      "idea": "An even more flexible version of the hypermodern approach, delaying every central commitment as long as possible."
+    },
+    {
+      "id": "gurgenidze-system",
+      "name": "Gurgenidze System",
+      "moves": [
+        "e4",
+        "g6",
+        "d4",
+        "Bg7",
+        "Nc3",
+        "c6",
+        "f4",
+        "d5",
+        "e5",
+        "h5",
+        "Nf3",
+        "Nh6",
+        "Be2",
+        "Bg4",
+        "O-O",
+        "e6"
+      ],
+      "notes": {
+        "3": "Preparing a central strike with ...d5 while keeping the king bishop fianchettoed.",
+        "7": "Striking in the center immediately, a sharp and combative choice against the big White center.",
+        "9": "Restraining a future g4 push and gaining kingside space."
+      },
+      "idea": "A sharp, Caro-Kann-flavored treatment of the Modern Defense with an early central strike and active piece play."
+    }
+  ],
+  "traps": [
+    {
+      "id": "premature-bh6-trade",
+      "name": "The Premature Bxh6 Trade",
+      "moves": [
+        "e4",
+        "d6",
+        "d4",
+        "Nf6",
+        "Nc3",
+        "g6",
+        "Be3",
+        "Bg7",
+        "Qd2",
+        "c6",
+        "Bh6",
+        "O-O",
+        "Bxg7",
+        "Kxg7",
+        "h4",
+        "d5"
+      ],
+      "notes": {
+        "11": "Castling into apparent danger is fine here, since the king is well-defended and development is nearly complete.",
+        "13": "Trading the bishop removes a defender but costs White time; Black recaptures and is completely fine.",
+        "15": "Striking in the center immediately exploits the tempo White just spent on the trade."
+      },
+      "explain": "Trading the dark-squared bishops with Bxh6/Bxg7 costs White a tempo and only helps if a concrete attacking follow-up is ready. Here Black simply strikes back with 8...d5! and stands at least equal, since the trade did not come with enough extra development to justify it. The lesson: trading your opponent's fianchettoed bishop is only useful when paired with a fast follow-up plan."
+    }
+  ],
+  "plans": {
+    "white": [
+      "Build a big, well-supported center, but be ready to meet the central break rather than just expanding blindly.",
+      "Consider the direct 150 Attack plan if a quick kingside attack is the priority.",
+      "Only trade the fianchettoed bishop when a concrete follow-up justifies the lost tempo."
+    ],
+    "black": [
+      "Fianchetto and castle quickly, keeping the king safe before committing to any specific break.",
+      "Strike back at the center with ...c5 or ...e5 once development is complete, not before.",
+      "Meet aggressive setups like the 150 Attack with known, precise defensive resources."
+    ]
+  },
+  "mistakes": [
+    "Delaying the central break for too long and letting White's space advantage become overwhelming.",
+    "Trading the fianchettoed bishop without a concrete follow-up plan to justify the lost tempo.",
+    "Castling into a 150 Attack setup without knowing the precise defensive resources first."
+  ]
+}

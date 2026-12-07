@@ -1,0 +1,222 @@
+{
+  "id": "sicilian-najdorf",
+  "name": "Sicilian Defense: Najdorf Variation",
+  "side": "black",
+  "eco": "B90-B99",
+  "family": "sicilian",
+  "level": "advanced",
+  "popularity": 5,
+  "summary": "Black plays the flexible ...a6, preparing ...e5 or ...e6 while ruling out White pieces from b5, and keeps every option for development open — the most respected and fought-over Sicilian of all.",
+  "history": "Named after Polish-Argentine grandmaster Miguel Najdorf, who developed the system in the 1940s, this opening became the signature weapon of Bobby Fischer, Garry Kasparov, and countless other world champions. Its reputation as the most theoretically dense opening in chess is well earned, with entire books devoted to single sub-variations like the Poisoned Pawn.",
+  "ideas": {
+    "white": [
+      "Build a big center and attack with the English Attack (Be3, f3, Qd2, O-O-O) or the classical Bg5 pin.",
+      "Target the d5 square and the weak light squares left by an eventual ...e5.",
+      "Race for a kingside or central attack before Black's queenside counterplay arrives."
+    ],
+    "black": [
+      "Play the flexible ...a6 first, ruling out Nb5 or Bb5 ideas before committing the center.",
+      "Expand with ...e5, fighting for the center and gaining space, or ...e6 for a more solid Scheveningen-like setup.",
+      "Counterattack on the queenside with ...b5, ...Nbd7-b6-c4 or similar plans."
+    ]
+  },
+  "structure": "After ...e5, Black gets a strong, mobile center at the cost of the d5 square, which White knights often use as an outpost; after ...e6, the structure is more Scheveningen-like with a flexible, somewhat passive but very solid pawn chain.",
+  "keySquares": [
+    "d5",
+    "b5",
+    "e5",
+    "c4"
+  ],
+  "lines": [
+    {
+      "id": "english-attack-main",
+      "name": "English Attack, Main Line",
+      "moves": [
+        "e4",
+        "c5",
+        "Nf3",
+        "d6",
+        "d4",
+        "cxd4",
+        "Nxd4",
+        "Nf6",
+        "Nc3",
+        "a6",
+        "Be3",
+        "e5",
+        "Nb3",
+        "Be6",
+        "f3",
+        "Be7",
+        "Qd2",
+        "O-O"
+      ],
+      "notes": {
+        "9": "Ruling out Nb5 and Bb5 ideas before committing further, the signature Najdorf move.",
+        "11": "Grabbing central space immediately, the most ambitious and popular choice.",
+        "13": "Developing the bishop to challenge the knight on b3 and prepare queenside castling for White, but Black mirrors development calmly.",
+        "17": "Castling into safety before the pawn storms on both wings really begin."
+      },
+      "idea": "The main modern tabiya of the whole Sicilian Defense, leading to a complex race between White's kingside storm and Black's queenside counterplay."
+    },
+    {
+      "id": "poisoned-pawn",
+      "name": "Poisoned Pawn Variation",
+      "moves": [
+        "e4",
+        "c5",
+        "Nf3",
+        "d6",
+        "d4",
+        "cxd4",
+        "Nxd4",
+        "Nf6",
+        "Nc3",
+        "a6",
+        "Bg5",
+        "e6",
+        "f4",
+        "Qb6",
+        "Qd2",
+        "Qxb2"
+      ],
+      "notes": {
+        "11": "Supporting the center and preparing queenside castling, the classical main line pin and push.",
+        "13": "Attacking the knight on d4 and the pawn on b2 at the same time, the aggressive, double-edged main try.",
+        "15": "Grabbing the b-pawn accepts the challenge; Black must navigate extremely sharp, heavily analyzed complications."
+      },
+      "idea": "One of the most theoretically loaded and double-edged lines in all of chess, where Black grabs a pawn and tries to survive a dangerous initiative."
+    },
+    {
+      "id": "lipnitsky-attack-reply",
+      "name": "Meeting the Lipnitsky (Bc4) Attack",
+      "moves": [
+        "e4",
+        "c5",
+        "Nf3",
+        "d6",
+        "d4",
+        "cxd4",
+        "Nxd4",
+        "Nf6",
+        "Nc3",
+        "a6",
+        "Bc4",
+        "e6",
+        "Bb3",
+        "b5",
+        "O-O",
+        "Be7"
+      ],
+      "notes": {
+        "9": "A flexible move that keeps options between ...e5 and ...e6 open against this setup.",
+        "13": "Gaining queenside space and preparing ...Bb7, challenging the bishop's diagonal right away.",
+        "15": "Developing naturally and preparing to castle, keeping the position solid against the Sozin-style bishop."
+      },
+      "idea": "A solid, well-tested way to meet the direct bishop development aimed at f7."
+    },
+    {
+      "id": "adams-attack",
+      "name": "Meeting the Adams Attack",
+      "moves": [
+        "e4",
+        "c5",
+        "Nf3",
+        "d6",
+        "d4",
+        "cxd4",
+        "Nxd4",
+        "Nf6",
+        "Nc3",
+        "a6",
+        "h3",
+        "e5",
+        "Nb3",
+        "Be6",
+        "g4",
+        "h6"
+      ],
+      "notes": {
+        "9": "A quiet-looking move that still prepares a kingside expansion with g4 later.",
+        "11": "Challenging the center in the usual Najdorf fashion, since h3 does not prevent it.",
+        "14": "Expanding on the kingside, trying to gain space before Black can castle comfortably.",
+        "15": "A useful restraining move that keeps the kingside under control."
+      },
+      "idea": "A modern try that delays the main plans by one useful move, but Black meets it with the standard central expansion."
+    },
+    {
+      "id": "scheveningen-setup",
+      "name": "Najdorf-Scheveningen Setup",
+      "moves": [
+        "e4",
+        "c5",
+        "Nf3",
+        "d6",
+        "d4",
+        "cxd4",
+        "Nxd4",
+        "Nf6",
+        "Nc3",
+        "a6",
+        "Be2",
+        "e6",
+        "O-O",
+        "Be7",
+        "f4",
+        "O-O"
+      ],
+      "notes": {
+        "11": "Choosing the more solid ...e6 instead of ...e5 reaches a Scheveningen-style structure with the extra useful ...a6 already in.",
+        "13": "Developing and castling calmly, prioritizing solidity over immediate counterplay."
+      },
+      "idea": "A flexible, resilient setup for players who prefer a more solid structure over the sharper ...e5 lines."
+    }
+  ],
+  "traps": [
+    {
+      "id": "polugaevsky-trap",
+      "name": "The Greedy e5 Push Trap",
+      "moves": [
+        "e4",
+        "c5",
+        "Nf3",
+        "d6",
+        "d4",
+        "cxd4",
+        "Nxd4",
+        "Nf6",
+        "Nc3",
+        "a6",
+        "Be3",
+        "Ng4",
+        "Bg5",
+        "h6",
+        "Bh4",
+        "g5"
+      ],
+      "notes": {
+        "11": "Jumping the knight out looks tempting, attacking the bishop on e3, but it invites a sharp reply.",
+        "12": "Maintaining the pin rather than retreating keeps the complications in White's favor.",
+        "15": "Capturing looks natural, but it overlooks a strong centralizing resource."
+      },
+      "explain": "After 6...Ng4?! 7.Bg5 h6 8.Bh4 g5 9.fxg5??, White grabs a pawn but overlooks 9...Nde5!, when the centralized knight threatens Nf3+ forking king and queen as well as Nd3+, and Black's initiative is overwhelming. White should instead retreat the bishop with 9.Bg3 or similar, always checking for knight jumps to e5 or d4 before grabbing a loose pawn."
+    }
+  ],
+  "plans": {
+    "white": [
+      "Commit to either the English Attack plan or the classical Bg5 pin and follow through consistently.",
+      "Target the d5 square and the weak light squares left behind after Black's ...e5.",
+      "Race for the attack before Black's queenside play becomes dangerous."
+    ],
+    "black": [
+      "Play ...a6 before committing the center, ruling out annoying knight and bishop checks.",
+      "Choose between the dynamic ...e5 and the solid ...e6 based on the specific move order White has chosen.",
+      "Generate queenside counterplay with ...b5 and piece activity at the same pace as White's attack."
+    ]
+  },
+  "mistakes": [
+    "Grabbing a loose pawn without checking for a strong knight jump to e5 or d4 in reply.",
+    "Playing ...e5 or ...e6 before ...a6, allowing an annoying Bb5+ or Nb5 in reply.",
+    "Falling behind in the race by playing too slowly on the queenside while White storms the kingside."
+  ]
+}

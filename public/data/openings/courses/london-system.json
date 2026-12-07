@@ -1,0 +1,246 @@
+{
+  "id": "london-system",
+  "name": "London System",
+  "side": "white",
+  "eco": "D02",
+  "family": "d4-other",
+  "level": "beginner",
+  "popularity": 5,
+  "summary": "A rock-solid, low-theory set-up: pawns on d4/e3/c3, bishop out to f4 before e3, knights to f3 and d2, and castle kingside.",
+  "history": "Named after the 1922 London tournament, it became a mainstream weapon for club and super-GM players alike once Magnus Carlsen and others showed its venom in the 2010s.",
+  "ideas": {
+    "white": [
+      "Develop the same way almost regardless of Black's reply.",
+      "Aim the dark-squared bishop at the long diagonal before it gets boxed in behind e3.",
+      "Look for Ne5, Qf3/Qe2-h5, and a kingside pawn storm with h4-h5 if Black castles short."
+    ],
+    "black": [
+      "Challenge the bishop on f4 with ...c5 and ...Qb6, or fianchetto with ...g6.",
+      "Play ...Nh5 to trade off the London bishop."
+    ]
+  },
+  "structure": "White's pawns on d4-e3-c3 form a solid triangle; the plan is piece activity and a kingside attack rather than central breaks.",
+  "keySquares": [
+    "e5",
+    "f4",
+    "h7"
+  ],
+  "lines": [
+    {
+      "id": "main",
+      "name": "Main line vs ...Nf6 and ...d5",
+      "moves": [
+        "d4",
+        "d5",
+        "Nf3",
+        "Nf6",
+        "Bf4",
+        "c5",
+        "e3",
+        "Nc6",
+        "Nbd2",
+        "e6",
+        "c3",
+        "Bd6",
+        "Bg3",
+        "O-O",
+        "Bd3",
+        "Qe7"
+      ],
+      "notes": {
+        "2": "The bishop develops before e3 is played, a key move-order point: outside the pawn chain, it would be shut in forever if played later.",
+        "6": "Nbd2 keeps the bishop's diagonal open and prepares to meet ...Qb6 with Qb1 or Rb1 rather than losing a tempo.",
+        "10": "White offers a trade of the dark bishops on g3; after a trade, the e5 square becomes a lovely outpost for a White knight."
+      },
+      "idea": "Develop naturally, trade the light-squared bishop for Black's dark one if offered, and look for Ne5 followed by f4 or a kingside pawn storm."
+    },
+    {
+      "id": "vs-g6",
+      "name": "Against the fianchetto",
+      "moves": [
+        "d4",
+        "Nf6",
+        "Nf3",
+        "g6",
+        "Bf4",
+        "Bg7",
+        "e3",
+        "O-O",
+        "Be2",
+        "d6",
+        "h3",
+        "Nbd7",
+        "O-O",
+        "c5",
+        "c3",
+        "b6"
+      ],
+      "notes": {
+        "10": "h3 is a useful prophylactic move preventing ...Nh5 or ...Ng4 hitting the bishop before White has castled."
+      },
+      "idea": "Against the King's Indian set-up, White just completes development; the bishop on f4 is not as strong here, so plans shift toward c3-d4 central solidity and slow manoeuvring."
+    },
+    {
+      "id": "qb6-line",
+      "name": "Meeting ...c5 and ...Qb6",
+      "moves": [
+        "d4",
+        "d5",
+        "Nf3",
+        "Nf6",
+        "Bf4",
+        "c5",
+        "e3",
+        "Qb6",
+        "Qc1",
+        "Nc6",
+        "c3",
+        "Bf5",
+        "Nbd2",
+        "e6",
+        "Be2",
+        "Be7",
+        "O-O",
+        "O-O"
+      ],
+      "notes": {
+        "8": "Queen to c1 is the simple, calm answer to the attack on b2: it keeps defending the f4-bishop and avoids any tactics, typical of the whole London approach.",
+        "12": "Nbd2 completes development while keeping the long diagonal for the bishop open."
+      },
+      "idea": "Black's most testing try is hitting b2 immediately; Qc1 is the simple, no-nonsense answer that keeps everything defended."
+    },
+    {
+      "id": "vs-nh5",
+      "name": "Meeting ...Nh5",
+      "moves": [
+        "d4",
+        "d5",
+        "Nf3",
+        "Nf6",
+        "Bf4",
+        "Nh5",
+        "Bg5",
+        "h6",
+        "Bh4",
+        "g5",
+        "Bg3",
+        "Nxg3",
+        "hxg3"
+      ],
+      "notes": {
+        "2": "Black immediately challenges the London bishop before it can retreat comfortably.",
+        "8": "Bg3 keeps the bishop alive; after the trade on g3, White gets an open h-file and doubled g-pawns that actually help attack the king."
+      },
+      "idea": "The doubled g-pawns look like a weakness but give White a half-open h-file and extra central control - a small concession for real attacking chances."
+    },
+    {
+      "id": "accelerated",
+      "name": "Accelerated London (2.Bf4)",
+      "moves": [
+        "d4",
+        "d5",
+        "Bf4",
+        "Nf6",
+        "e3",
+        "c5",
+        "c3",
+        "Nc6",
+        "Nd2",
+        "e6",
+        "Ngf3",
+        "Bd6",
+        "Bg3",
+        "O-O"
+      ],
+      "notes": {
+        "2": "Playing Bf4 before Nf3 avoids some ...Nh5 tricks and keeps move-order flexibility."
+      },
+      "idea": "The move-order nuance of developing the bishop immediately sidesteps a few annoying tries and transposes to the same healthy structure."
+    },
+    {
+      "id": "kingside-storm",
+      "name": "Attacking plan with h4",
+      "moves": [
+        "d4",
+        "d5",
+        "Nf3",
+        "Nf6",
+        "Bf4",
+        "e6",
+        "e3",
+        "Bd6",
+        "Bg3",
+        "O-O",
+        "Bd3",
+        "c5",
+        "c3",
+        "Nc6",
+        "Nbd2",
+        "b6",
+        "Ne5",
+        "Bb7",
+        "Qf3",
+        "Qe7",
+        "h4"
+      ],
+      "notes": {
+        "18": "Qf3 eyes f7 and h5, while Nbd2 and Ne5 occupy the key central outpost; once the queen and knight are posted, h4-h5 cracks open the kingside."
+      },
+      "idea": "The textbook London attacking plan: Ne5, Qf3, and h4-h5, often finishing with Bxh7+ or a mating attack if Black is slow to react."
+    },
+    {
+      "id": "vs-qgd-setup",
+      "name": "Against a QGD-style ...e6 first",
+      "moves": [
+        "d4",
+        "Nf6",
+        "Nf3",
+        "e6",
+        "Bf4",
+        "c5",
+        "e3",
+        "Qb6",
+        "Nc3",
+        "Qxb2",
+        "Nb5",
+        "Na6",
+        "Rb1",
+        "Qxa2",
+        "Bc4"
+      ],
+      "notes": {
+        "6": "An important trap-avoidance line: if Black grabs the b2-pawn too greedily, Nb5 threatens serious trouble around c7 and a8.",
+        "14": "Bc4 develops with tempo and keeps the initiative; Black's queen is offside and White has a huge lead in development for the pawn."
+      },
+      "idea": "Pawn-grabbing with an early ...Qxb2 is risky; White's piece activity and development lead are worth far more than the pawn."
+    }
+  ],
+  "traps": [
+    {
+      "id": "qxb2-trap",
+      "name": "Punishing greedy ...Qxb2",
+      "moves": [
+        "d4",
+        "Nf6",
+        "Nf3",
+        "e6",
+        "Bf4",
+        "c5",
+        "e3",
+        "Qb6",
+        "Nc3",
+        "Qxb2",
+        "Nb5",
+        "Na6",
+        "Rb1",
+        "Qxa2",
+        "Bc4"
+      ],
+      "notes": {
+        "8": "Nb5 attacks c7 and threatens to trap the queen if it strays further.",
+        "12": "Black has grabbed two pawns but is miles behind in development and king safety."
+      },
+      "explain": "Black's pawn grab on b2 and then a2 looks tempting but leaves the queen offside for many moves while White finishes development and prepares a direct attack; two pawns are rarely enough compensation here."
+    }
+  ]
+}

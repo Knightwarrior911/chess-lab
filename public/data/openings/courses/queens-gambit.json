@@ -1,0 +1,304 @@
+{
+  "id": "queens-gambit",
+  "name": "Queen's Gambit",
+  "side": "white",
+  "eco": "D06-D69",
+  "family": "d4-d5",
+  "level": "intermediate",
+  "popularity": 5,
+  "summary": "White offers the c-pawn on move two to open lines and build a big centre; Black almost never keeps the pawn for long.",
+  "history": "One of the oldest openings in chess, analysed as far back as the 1490s and the main weapon of nearly every World Champion from Steinitz to Carlsen when they held the white pieces.",
+  "ideas": {
+    "white": [
+      "Build the e3/c4/d4 centre and finish development before deciding where to attack.",
+      "Trade on d5 to reach the Carlsbad structure and launch the minority attack with b4-b5.",
+      "Meet the Albin and Chigorin with precise, modest development rather than greed."
+    ],
+    "black": [
+      "Decide early between keeping tension (Slav, QGD), grabbing the pawn (QGA), or counterattacking (Albin, Chigorin).",
+      "Solve the problem of the light-squared bishop, the classic QGD headache."
+    ]
+  },
+  "structure": "Most lines settle into a Carlsbad or isolated-queen-pawn structure; whoever understands the resulting pawn breaks (b4-b5 for White, e5 or c5 for Black) stands better.",
+  "keySquares": [
+    "d5",
+    "c4",
+    "e4"
+  ],
+  "lines": [
+    {
+      "id": "main",
+      "name": "Orthodox Queen's Gambit Declined",
+      "moves": [
+        "d4",
+        "d5",
+        "c4",
+        "e6",
+        "Nc3",
+        "Nf6",
+        "Bg5",
+        "Be7",
+        "e3",
+        "O-O",
+        "Nf3",
+        "Nbd7",
+        "Rc1",
+        "c6",
+        "Bd3",
+        "dxc4",
+        "Bxc4",
+        "Nd5",
+        "Bxe7",
+        "Qxe7"
+      ],
+      "notes": {
+        "2": "White offers the c-pawn with c4. It is not really a gift: if Black just grabs it and tries to hold on, White gets fast development and a big centre in return.",
+        "6": "The bishop pins the knight on f6 to the queen. This is the classical Queen's Gambit Declined set-up that Capablanca and Alekhine played countless times.",
+        "12": "Rook to c1 is quiet prophylaxis, placing the rook on the file that will open once the central pawns get traded.",
+        "15": "Black finally releases the tension and takes on c4. White recaptures with the bishop and keeps a pleasant, easy position.",
+        "17": "Knight to d5 centralises and offers a trade that relieves Black's slightly cramped position, a standard freeing idea."
+      },
+      "idea": "White aims for a small, lasting edge from easy development and the Carlsbad pawn structure."
+    },
+    {
+      "id": "exchange",
+      "name": "Exchange Variation",
+      "moves": [
+        "d4",
+        "d5",
+        "c4",
+        "e6",
+        "Nc3",
+        "Nf6",
+        "cxd5",
+        "exd5",
+        "Bg5",
+        "Be7",
+        "e3",
+        "c6",
+        "Bd3",
+        "Nbd7",
+        "Qc2",
+        "O-O",
+        "Nf3",
+        "Re8",
+        "O-O",
+        "Nf8"
+      ],
+      "notes": {
+        "4": "Trading on d5 fixes the Carlsbad structure. White's long-term plan is the minority attack: pushing b4 and b5 to create a weakness on c6.",
+        "8": "Queen to c2 eyes the long diagonal towards h7 and prepares to meet ...Nf6-e4 or ...Bf5 ideas.",
+        "18": "Black regroups the knight toward e6 or g6, a typical defensive set-up against the coming minority attack."
+      },
+      "idea": "The minority attack: White pushes b4-b5 to saddle Black with a weak c-pawn, even at the cost of letting Black's pieces get active."
+    },
+    {
+      "id": "slav",
+      "name": "Slav Defense, main line",
+      "moves": [
+        "d4",
+        "d5",
+        "c4",
+        "c6",
+        "Nf3",
+        "Nf6",
+        "Nc3",
+        "dxc4",
+        "a4",
+        "Bf5",
+        "e3",
+        "e6",
+        "Bxc4",
+        "Bb4",
+        "O-O",
+        "O-O"
+      ],
+      "notes": {
+        "6": "Black keeps the extra pawn for a moment and develops the bishop to f5 before White can play e4 and trap it.",
+        "8": "a4 stops Black from holding the pawn with ...b5, and prepares to meet it with axb5 followed by Ra4 ideas.",
+        "10": "White recaptures the pawn with the bishop, reaching a pleasant position with easy development and no weaknesses."
+      },
+      "idea": "White accepts a slightly slower game in exchange for a safe, well-developed position with no structural weaknesses."
+    },
+    {
+      "id": "semi-slav-meran",
+      "name": "Semi-Slav, Meran set-up",
+      "moves": [
+        "d4",
+        "d5",
+        "c4",
+        "c6",
+        "Nf3",
+        "Nf6",
+        "Nc3",
+        "e6",
+        "e3",
+        "Nbd7",
+        "Bd3",
+        "dxc4",
+        "Bxc4",
+        "b5",
+        "Bd3",
+        "Bb7",
+        "O-O",
+        "a6"
+      ],
+      "notes": {
+        "8": "The knight goes to d7 instead of b4 or d5, keeping options flexible and preparing ...dxc4 followed by ...b5.",
+        "12": "Black grabs the b5-c4 pawn duo, the hallmark of the Meran; White's central space is the compensation.",
+        "16": "Bishop to b7 aims at the long diagonal and supports a future ...c5 break."
+      },
+      "idea": "A sharp, double-edged structure where both sides race: White for a central e4 break, Black for queenside expansion."
+    },
+    {
+      "id": "qga",
+      "name": "Queen's Gambit Accepted, main line",
+      "moves": [
+        "d4",
+        "d5",
+        "c4",
+        "dxc4",
+        "Nf3",
+        "Nf6",
+        "e3",
+        "e6",
+        "Bxc4",
+        "c5",
+        "O-O",
+        "a6"
+      ],
+      "notes": {
+        "2": "Black grabs the pawn immediately. The point is that White cannot hold onto the extra material for long without losing time.",
+        "8": "The bishop recaptures the pawn with tempo, pointing at f7, and White is already slightly ahead in development.",
+        "10": "a6 prepares ...b5, gaining queenside space and fighting for the c4 and b5 squares before White can play a4."
+      },
+      "idea": "White trades the gambit pawn back for a lead in development and easy piece play against f7 and the d5 square."
+    },
+    {
+      "id": "tarrasch",
+      "name": "Tarrasch Defense",
+      "moves": [
+        "d4",
+        "d5",
+        "c4",
+        "e6",
+        "Nc3",
+        "c5",
+        "cxd5",
+        "exd5",
+        "Nf3",
+        "Nc6",
+        "g3",
+        "Nf6",
+        "Bg2",
+        "Be7",
+        "O-O",
+        "O-O"
+      ],
+      "notes": {
+        "2": "Black accepts an isolated d-pawn in return for active piece play, the classic Tarrasch trade-off.",
+        "10": "The fianchetto is White's most testing plan: the bishop presses the isolated pawn from the long diagonal rather than blocking it on e2 or d3."
+      },
+      "idea": "White plays patiently against the isolated queen pawn, trading pieces toward an endgame where the weak pawn finally falls."
+    },
+    {
+      "id": "vs-albin",
+      "name": "Meeting the Albin Countergambit",
+      "moves": [
+        "d4",
+        "d5",
+        "c4",
+        "e5",
+        "dxe5",
+        "d4",
+        "Nf3",
+        "Nc6",
+        "g3",
+        "Bb4+",
+        "Bd2",
+        "Qe7"
+      ],
+      "notes": {
+        "6": "Nf3 is the modern antidote: instead of grabbing more pawns, White develops naturally and prepares to fianchetto, neutralising Black's advanced d-pawn.",
+        "8": "g3 prepares Bg2, where the bishop will question the d4-pawn from a safe distance rather than getting harassed on e2 or d3."
+      },
+      "idea": "White sidesteps every known trick by developing calmly; the advanced black d-pawn becomes a long-term target, not a strength."
+    },
+    {
+      "id": "vs-chigorin",
+      "name": "Meeting the Chigorin Defense",
+      "moves": [
+        "d4",
+        "d5",
+        "c4",
+        "Nc6",
+        "Nf3",
+        "Bg4",
+        "cxd5",
+        "Bxf3",
+        "gxf3",
+        "Qxd5",
+        "Nc3",
+        "Qa5",
+        "e3"
+      ],
+      "notes": {
+        "4": "Nf3 develops naturally and avoids Nc3 lines where ...e5 gives Black easy equality.",
+        "8": "White's doubled f-pawns look ugly but give the bishop pair and a half-open g-file; the structure is deceptively solid."
+      },
+      "idea": "White accepts a slightly odd pawn structure for the bishop pair and central control, a favourable long-term trade."
+    }
+  ],
+  "traps": [
+    {
+      "id": "elephant-trap",
+      "name": "Elephant Trap",
+      "moves": [
+        "d4",
+        "d5",
+        "c4",
+        "e6",
+        "Nc3",
+        "Nf6",
+        "Bg5",
+        "Nbd7",
+        "cxd5",
+        "exd5",
+        "Nxd5",
+        "Nxd5",
+        "Bxd8",
+        "Bb4+",
+        "Qd2",
+        "Bxd2+",
+        "Kxd2",
+        "Kxd8"
+      ],
+      "notes": {
+        "10": "This looks like it simply wins the queen for a bishop."
+      },
+      "explain": "Taking on d5 with the knight looks like it wins a pawn, and Bxd8 looks like it wins the queen outright - but Black has Bb4+ in between. After the dust settles from the forced sequence, White has traded a knight and queen for a bishop and queen, ending up a clean piece down. Never grab on d5 here; just develop with e3 or Nf3 instead."
+    },
+    {
+      "id": "vulnerable-c4",
+      "name": "Premature knight sortie",
+      "moves": [
+        "d4",
+        "d5",
+        "c4",
+        "e6",
+        "Nc3",
+        "Nf6",
+        "Nf3",
+        "Nbd7",
+        "Bg5",
+        "c6",
+        "e3",
+        "Qa5"
+      ],
+      "notes": {
+        "10": "Black pins the knight on c3 with check-like pressure, preparing ...Ne4 or ...b5 ideas that are awkward if White has been careless with move order."
+      },
+      "explain": "If White delays castling and plays only natural-looking moves, the Cambridge Springs idea of ...Qa5 can win the pinned knight on c3 or force ugly concessions. Castle early and keep the c3-knight defended."
+    }
+  ]
+}

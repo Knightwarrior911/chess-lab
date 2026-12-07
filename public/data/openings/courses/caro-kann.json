@@ -1,0 +1,247 @@
+{
+  "id": "caro-kann",
+  "name": "Caro-Kann Defense",
+  "side": "black",
+  "eco": "B10-B19",
+  "family": "caro-kann",
+  "level": "intermediate",
+  "popularity": 4,
+  "summary": "Black plays the solid ...c6 before ...d5, preparing to recapture on d5 with a pawn and avoiding the light-squared bishop problems of the French while keeping a rock-solid structure.",
+  "history": "Named after 19th-century analysts Horatio Caro and Marcus Kann, this opening has long been a favorite of positionally minded world champions, including Anatoly Karpov and Magnus Carlsen, both of whom used its rock-solid reputation to neutralize opponents' preparation and grind out long technical games. It is widely considered one of the safest and most reliable ways to meet 1.e4.",
+  "ideas": {
+    "white": [
+      "Gain space with an early e5 (Advance Variation) and attack the solid structure directly.",
+      "Trade central pawns with exd5 and either accept a symmetric structure (Exchange) or play actively with c4 (Panov-Botvinnik Attack).",
+      "In the Classical lines, chase Black's light-squared bishop with h4-h5 before it settles comfortably."
+    ],
+    "black": [
+      "Develop the light-squared bishop to f5 or g4 before playing ...e6, solving the classic French-style problem piece immediately.",
+      "Challenge the center with ...c5 in Advance and Panov structures.",
+      "Keep the solid structure intact and aim for a comfortable, low-risk middlegame or endgame."
+    ]
+  },
+  "structure": "Often symmetric or near-symmetric after central trades, prized for its resilience; the key strategic difference from the French is that Black's light-squared bishop gets out before the pawn chain locks it in.",
+  "keySquares": [
+    "d5",
+    "e5",
+    "c4"
+  ],
+  "lines": [
+    {
+      "id": "classical-main",
+      "name": "Classical Variation, Main Line",
+      "moves": [
+        "e4",
+        "c6",
+        "d4",
+        "d5",
+        "Nc3",
+        "dxe4",
+        "Nxe4",
+        "Bf5",
+        "Ng3",
+        "Bg6",
+        "h4",
+        "h6",
+        "Nf3",
+        "Nd7",
+        "h5",
+        "Bh7"
+      ],
+      "notes": {
+        "5": "Trading in the center and recapturing with a piece keeps the structure sound.",
+        "7": "Developing the bishop outside the pawn chain before playing ...e6, the entire point of the Caro-Kann move order.",
+        "10": "Chasing the bishop with the h-pawn is the thematic try to gain time and space on the kingside.",
+        "15": "Pushing all the way forces the final retreat, but the bishop is safely tucked away and still useful on the long diagonal back home."
+      },
+      "idea": "The classical main tabiya, where Black solves the light-squared bishop problem immediately and reaches a rock-solid position."
+    },
+    {
+      "id": "advance-short",
+      "name": "Advance Variation, Short Variation",
+      "moves": [
+        "e4",
+        "c6",
+        "d4",
+        "d5",
+        "e5",
+        "Bf5",
+        "Nf3",
+        "e6",
+        "Be2",
+        "c5",
+        "c3",
+        "Nc6",
+        "O-O",
+        "Nge7",
+        "Na3",
+        "cxd4"
+      ],
+      "notes": {
+        "4": "Gaining space immediately, locking the center as in the French Advance.",
+        "5": "Developing the bishop before ...e6 is the key move that distinguishes the Caro-Kann from the French in this structure.",
+        "9": "Challenging the pawn chain's base, the standard plan in locked structures.",
+        "15": "Pressuring d4, continuing the standard attack on the chain."
+      },
+      "idea": "A modern, flexible main line where Black combines the solid structure with active pressure on White's center."
+    },
+    {
+      "id": "advance-botvinnik-carls",
+      "name": "Advance Variation, Botvinnik-Carls Defense",
+      "moves": [
+        "e4",
+        "c6",
+        "d4",
+        "d5",
+        "e5",
+        "c5",
+        "Nf3",
+        "Nc6",
+        "Be2",
+        "cxd4",
+        "Nxd4",
+        "Nxe5",
+        "Nb5",
+        "Bd7",
+        "N1c3",
+        "a6"
+      ],
+      "notes": {
+        "5": "An immediate central strike instead of the bishop development, a sharper modern approach.",
+        "11": "Grabbing the pawn is well-analyzed and considered fully sound with accurate follow-up.",
+        "12": "The knight jumps in with tempo, attacking c7 and d6, requiring precise defense."
+      },
+      "idea": "A sharper, more modern treatment that immediately challenges the center rather than the classical bishop-development approach."
+    },
+    {
+      "id": "panov-botvinnik",
+      "name": "Panov-Botvinnik Attack",
+      "moves": [
+        "e4",
+        "c6",
+        "d4",
+        "d5",
+        "exd5",
+        "cxd5",
+        "c4",
+        "Nf6",
+        "Nc3",
+        "Nc6",
+        "Nf3",
+        "Bg4",
+        "cxd5",
+        "Nxd5",
+        "Qb3",
+        "Bxf3"
+      ],
+      "notes": {
+        "6": "White trades and builds an isolated queen pawn structure for active piece play.",
+        "11": "Pinning the knight on f3 is a natural and thematic developing move.",
+        "14": "Trading in the center simplifies into a typical isolated-pawn middlegame.",
+        "15": "Attacking the knight and the pawn on b7 at once, a common tactical motif in these isolated-pawn structures."
+      },
+      "idea": "A dynamic, more open structure where White gets an isolated d-pawn but active piece play and attacking chances."
+    },
+    {
+      "id": "exchange-variation",
+      "name": "Exchange Variation",
+      "moves": [
+        "e4",
+        "c6",
+        "d4",
+        "d5",
+        "exd5",
+        "cxd5",
+        "Bd3",
+        "Nc6",
+        "c3",
+        "Nf6",
+        "Bf4",
+        "Bg4",
+        "Qb3",
+        "Qd7",
+        "Nd2",
+        "e6"
+      ],
+      "notes": {
+        "6": "A symmetric trade leads to a quieter, more positional structure.",
+        "10": "Developing the bishop actively before White can play Nf3 and limit it."
+      },
+      "idea": "A calmer, more symmetric structure where small piece-activity edges decide the game rather than sharp theory."
+    },
+    {
+      "id": "two-knights-variation",
+      "name": "Two Knights Variation",
+      "moves": [
+        "e4",
+        "c6",
+        "Nc3",
+        "d5",
+        "Nf3",
+        "Bg4",
+        "h3",
+        "Bxf3",
+        "Qxf3",
+        "e6",
+        "d4",
+        "Nf6",
+        "g3",
+        "Nbd7",
+        "Bg2",
+        "Be7"
+      ],
+      "notes": {
+        "2": "A flexible move order that delays d4, sometimes used to sidestep specific main-line theory.",
+        "7": "Trading the bishop for the knight rather than retreating, a common practical choice to avoid losing time."
+      },
+      "idea": "A flexible system where White delays the central structure decision, met by Black's standard solid development."
+    }
+  ],
+  "traps": [
+    {
+      "id": "greedy-knight-grab",
+      "name": "The Overextended Knight Grab",
+      "moves": [
+        "e4",
+        "c6",
+        "d4",
+        "d5",
+        "Nc3",
+        "dxe4",
+        "Nxe4",
+        "Nd7",
+        "Ng5",
+        "Ngf6",
+        "Bd3",
+        "e6",
+        "N1f3",
+        "h6",
+        "Nxe6",
+        "fxe6"
+      ],
+      "notes": {
+        "8": "A flexible knight development, sometimes chosen to meet an early Bc4 or Qe2 setup.",
+        "9": "Jumping into g5 attacks e6 and f7, a sharp but slightly premature try.",
+        "14": "The sacrifice looks tempting but simply loses material once Black recaptures correctly."
+      },
+      "explain": "If White sacrifices on e6 here without enough follow-up (15.Nxe6?! fxe6), Black simply recaptures with the pawn and remains a full piece ahead with a perfectly safe, solid position — the sacrifice has no real follow-up since White's remaining pieces are not yet coordinated enough to exploit the slightly open Black king. Sacrifices on e6 or f7 should only be played once enough attacking pieces actually support them."
+    }
+  ],
+  "plans": {
+    "white": [
+      "Gain space with e5 or trade in the center and aim for active piece play, since the structure alone rarely wins.",
+      "Chase Black's light-squared bishop with h4-h5 in the Classical lines to gain time and space.",
+      "In Panov structures, use the isolated d-pawn's dynamic potential before it becomes a long-term weakness."
+    ],
+    "black": [
+      "Get the light-squared bishop out before playing ...e6, the single most important move-order lesson of the whole opening.",
+      "Challenge the center with ...c5 in Advance and Panov structures rather than playing too passively.",
+      "Trade pieces when structurally ahead, since the solid Caro-Kann structure favors simplification."
+    ]
+  },
+  "mistakes": [
+    "Playing ...e6 before developing the light-squared bishop, falling into the exact problem the Caro-Kann move order is designed to avoid.",
+    "Sacrificing on e6 or f7 without enough supporting pieces already in place.",
+    "Playing too passively in Panov structures and letting White's isolated pawn become a long-term asset instead of a weakness."
+  ]
+}

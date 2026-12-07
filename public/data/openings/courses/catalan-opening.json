@@ -1,0 +1,194 @@
+{
+  "id": "catalan-opening",
+  "name": "Catalan Opening",
+  "side": "white",
+  "eco": "E00-E09",
+  "family": "d4-other",
+  "level": "advanced",
+  "popularity": 4,
+  "summary": "White combines a Queen's Gambit pawn centre with a kingside fianchetto, pointing the g2-bishop down the long diagonal at Black's queenside.",
+  "history": "Created for a 1929 Barcelona tournament (hence the name) and later championed by Kasparov, Kramnik, and Carlsen as one of the most resilient ways to press for a small edge with White.",
+  "ideas": {
+    "white": [
+      "Recapture a gambited c4-pawn later with the queen or knight, relying on the long diagonal for compensation even before it is won back.",
+      "In the Closed Catalan, slowly squeeze Black's queenside with Qc2, Rd1, and Ne5.",
+      "In the Open Catalan, the bishop on g2 plus pressure on d5/b7 usually wins the pawn back with a pleasant position."
+    ],
+    "black": [
+      "Return the extra pawn at the right moment to finish development (...a6, ...b5, ...Bb7) rather than clinging to it.",
+      "Challenge the long diagonal with ...c5 and ...Nc6, or block it entirely with ...b6/...Bb7."
+    ]
+  },
+  "structure": "A hybrid of Queen's Gambit and King's Indian Attack structures; the fianchettoed bishop is the single most important piece on the board.",
+  "keySquares": [
+    "d5",
+    "c4",
+    "g2-a8 diagonal"
+  ],
+  "lines": [
+    {
+      "id": "open-main",
+      "name": "Open Catalan, main line",
+      "moves": [
+        "d4",
+        "Nf6",
+        "c4",
+        "e6",
+        "g3",
+        "d5",
+        "Bg2",
+        "dxc4",
+        "Qa4+",
+        "Nbd7",
+        "Qxc4",
+        "a6",
+        "Qc2",
+        "b5",
+        "Nf3",
+        "Bb7",
+        "O-O",
+        "Be7",
+        "Nc3",
+        "O-O"
+      ],
+      "notes": {
+        "2": "Fianchettoing before committing the other pieces is the Catalan's signature move order.",
+        "6": "Black accepts the gambit pawn with dxc4, trusting that it can be returned later for comfortable development.",
+        "8": "Qa4+ picks up the pawn with check immediately, the simplest recovery mechanism when Black has not yet played ...Nc6 or ...Bd7.",
+        "12": "Queen retreats to c2 rather than let ...b5-b4 gain a tempo, a typical little dance in the Open Catalan."
+      },
+      "idea": "The long diagonal and lead in development are usually worth at least the gambit pawn, which White typically wins back within a few moves."
+    },
+    {
+      "id": "open-b5",
+      "name": "Open Catalan with ...b5",
+      "moves": [
+        "d4",
+        "Nf6",
+        "c4",
+        "e6",
+        "g3",
+        "d5",
+        "Bg2",
+        "dxc4",
+        "Nf3",
+        "b5",
+        "a4",
+        "c6",
+        "Ne5",
+        "Nd5",
+        "Nxc6"
+      ],
+      "notes": {
+        "8": "Holding the pawn with ...b5 is riskier; White has typical breaks with a4 and Ne5 hitting c6 and d7."
+      },
+      "idea": "If Black tries to hold the extra pawn with ...c6 and ...b5, sharp tactics on c6 and d7 often let White regain the material with interest."
+    },
+    {
+      "id": "closed",
+      "name": "Closed Catalan",
+      "moves": [
+        "d4",
+        "Nf6",
+        "c4",
+        "e6",
+        "g3",
+        "d5",
+        "Bg2",
+        "Be7",
+        "Nf3",
+        "O-O",
+        "O-O",
+        "Nbd7",
+        "Qc2",
+        "c6",
+        "Nbd2",
+        "b6",
+        "e4"
+      ],
+      "notes": {
+        "12": "Queen to c2 prepares e4, aiming for a favourable central break now that development is nearly complete.",
+        "16": "e4 is the point: White breaks in the centre with a space advantage while Black's pieces are still a little passive."
+      },
+      "idea": "In closed lines White slowly builds toward an e4 break, using Qc2, Nbd2 and Rd1 to prepare it safely."
+    },
+    {
+      "id": "vs-nbd7",
+      "name": "Tarrasch-style setup with ...c5",
+      "moves": [
+        "d4",
+        "Nf6",
+        "c4",
+        "e6",
+        "g3",
+        "d5",
+        "Bg2",
+        "c5",
+        "Nf3",
+        "cxd4",
+        "Nxd4",
+        "e5",
+        "Nb5",
+        "d4",
+        "N1c3",
+        "Bc5"
+      ],
+      "notes": {
+        "6": "An IQP-style structure can arise if Black breaks quickly with ...c5; White's fianchetto fits perfectly against the isolated pawn."
+      },
+      "idea": "Playing against hanging or isolated pawns, the Catalan bishop is ideally placed to blockade and later win the weakness."
+    },
+    {
+      "id": "qid-hybrid",
+      "name": "Transposing to a Queen's Indian structure",
+      "moves": [
+        "d4",
+        "Nf6",
+        "c4",
+        "e6",
+        "g3",
+        "b6",
+        "Bg2",
+        "Bb7",
+        "Nf3",
+        "Be7",
+        "O-O",
+        "O-O",
+        "Nc3",
+        "Ne4",
+        "Qc2",
+        "Nxc3",
+        "Qxc3"
+      ],
+      "notes": {
+        "2": "Black can meet the fianchetto with a fianchetto of their own, blunting the long diagonal entirely."
+      },
+      "idea": "When Black blocks the diagonal with ...b6 and ...Bb7, White shifts plans toward central expansion with e4 or queenside pressure with Rd1 and b4."
+    }
+  ],
+  "traps": [
+    {
+      "id": "ne5-fork-idea",
+      "name": "The Ne5 central jump",
+      "moves": [
+        "d4",
+        "Nf6",
+        "c4",
+        "e6",
+        "g3",
+        "d5",
+        "Bg2",
+        "dxc4",
+        "Nf3",
+        "a6",
+        "Ne5",
+        "c5",
+        "Na3"
+      ],
+      "notes": {
+        "10": "White can also jump the knight to e5 immediately rather than fianchetto-castle first, hitting c4 and preparing Na3 to recover the pawn with tempo."
+      },
+      "explain": "A quieter but very effective recovery of the gambit pawn: Ne5 and Na3 round it up without ever needing Qa4, keeping a small structural edge."
+    }
+  ]
+}

@@ -1,0 +1,207 @@
+{
+  "id": "scandinavian-defense",
+  "name": "Scandinavian Defense",
+  "side": "black",
+  "eco": "B01",
+  "family": "e4-other",
+  "level": "beginner",
+  "popularity": 3,
+  "summary": "Black challenges the center immediately with 1...d5, trading the center pawn and accepting an early queen development in exchange for simple, quick piece activity.",
+  "history": "One of the oldest recorded openings, played in a Spanish manuscript from 1475, the Scandinavian (also called the Center Counter) enjoyed a modern revival once players realized the early queen sortie was not nearly as risky as once believed, especially after the resilient ...Qd6 setup popularized by Grandmaster Michael Adams and others neutralized the classical objections.",
+  "ideas": {
+    "white": [
+      "Develop quickly and target the early-developed Black queen with tempo-gaining moves like Nc3 and Bc4/Nf3.",
+      "Build a healthy central majority after the trade on d5, aiming for a long-term structural edge.",
+      "Castle quickly and look for tactics against the queen before Black finishes developing."
+    ],
+    "black": [
+      "Choose the modern ...Qd6 retreat square, which avoids most of the tempo-losing tricks of the classical ...Qa5 and ...Qd8 setups.",
+      "Develop quickly and simply, aiming for solid piece placement rather than deep theoretical lines.",
+      "Castle queenside in some ...Qd6 setups, using the open d-file for the rook."
+    ]
+  },
+  "structure": "Usually symmetric pawns after the early trade, with the character of the game determined by how much time White gains harassing the Black queen versus how quickly Black completes development.",
+  "keySquares": [
+    "d5",
+    "d4",
+    "c4"
+  ],
+  "lines": [
+    {
+      "id": "modern-qd6-main",
+      "name": "Modern Variation, Qd6",
+      "moves": [
+        "e4",
+        "d5",
+        "exd5",
+        "Qxd5",
+        "Nc3",
+        "Qd6",
+        "d4",
+        "Nf6",
+        "Nf3",
+        "a6",
+        "g3",
+        "b5",
+        "Bg2",
+        "Bb7",
+        "O-O",
+        "e6"
+      ],
+      "notes": {
+        "5": "Retreating to d6 is the modern main choice, sidestepping tempo-losing tricks on a5 or the back rank.",
+        "9": "Developing naturally and keeping the queen safely tucked on d6.",
+        "11": "Expanding on the queenside, a flexible modern approach that gains space while the queen stays put."
+      },
+      "idea": "The modern, resilient main line that neutralizes most of White's traditional attempts to gain tempo on the queen."
+    },
+    {
+      "id": "classical-qa5",
+      "name": "Classical Variation, Qa5",
+      "moves": [
+        "e4",
+        "d5",
+        "exd5",
+        "Qxd5",
+        "Nc3",
+        "Qa5",
+        "d4",
+        "Nf6",
+        "Nf3",
+        "Bg4",
+        "h3",
+        "Bxf3",
+        "Qxf3",
+        "c6",
+        "Bc4",
+        "e6"
+      ],
+      "notes": {
+        "5": "The classical retreat square, pinning the future possibility of Bd2 ideas and keeping options flexible.",
+        "9": "Developing and pinning the knight, a natural and active continuation.",
+        "12": "Recapturing with the queen, reaching a comfortable, simple position for both sides."
+      },
+      "idea": "The traditional main line, slightly more tested than the modern Qd6 setup but equally sound with accurate play."
+    },
+    {
+      "id": "icelandic-gambit",
+      "name": "Icelandic Gambit",
+      "moves": [
+        "e4",
+        "d5",
+        "exd5",
+        "Nf6",
+        "c4",
+        "e6",
+        "dxe6",
+        "Bxe6",
+        "Nf3",
+        "Nc6",
+        "Nc3",
+        "Bb4"
+      ],
+      "notes": {
+        "3": "Instead of recapturing immediately, Black offers a pawn for fast development and open lines.",
+        "6": "Grabbing the second pawn is well-analyzed and considered acceptable with precise development.",
+        "11": "Pinning the knight on c3 keeps the pressure on while development catches up."
+      },
+      "idea": "A sharp, gambit approach for players who want fast piece activity instead of recapturing the pawn immediately."
+    },
+    {
+      "id": "portuguese-variation",
+      "name": "Portuguese Variation",
+      "moves": [
+        "e4",
+        "d5",
+        "exd5",
+        "Nf6",
+        "d4",
+        "Bg4",
+        "Be2",
+        "Qxd5",
+        "Nc3",
+        "Qa5",
+        "Bxg4",
+        "Nxg4",
+        "Qxg4"
+      ],
+      "notes": {
+        "3": "Developing before recapturing, pinning the future d4 pawn before it is even played.",
+        "7": "Recapturing with the queen, since the bishop pin prevents the normal pawn-based recapture.",
+        "12": "Grabbing a second central pawn with the queen, since the position opens up favorably."
+      },
+      "idea": "A tricky move-order sideline that develops a piece before recapturing the pawn, leading to sharp tactical play."
+    },
+    {
+      "id": "gubinsky-melts",
+      "name": "Gubinsky-Melts Defense",
+      "moves": [
+        "e4",
+        "d5",
+        "exd5",
+        "Qxd5",
+        "Nc3",
+        "Qd6",
+        "g3",
+        "c6",
+        "Bg2",
+        "Nf6",
+        "Nge2",
+        "Bf5",
+        "O-O",
+        "e6"
+      ],
+      "notes": {
+        "6": "Supporting a future queenside expansion while keeping the center solid.",
+        "12": "Developing the bishop actively outside the pawn chain, a comfortable and flexible setup."
+      },
+      "idea": "A flexible, solid setup within the modern Qd6 system that develops pieces naturally and keeps the position safe."
+    }
+  ],
+  "traps": [
+    {
+      "id": "early-queen-trap",
+      "name": "The Careless Nc3 Tempo Trap",
+      "moves": [
+        "e4",
+        "d5",
+        "exd5",
+        "Qxd5",
+        "Nc3",
+        "Qa5",
+        "Bc4",
+        "Nf6",
+        "Nf3",
+        "c6",
+        "O-O",
+        "Bg4",
+        "h3",
+        "Bh5",
+        "g4",
+        "Nxg4"
+      ],
+      "notes": {
+        "13": "Expanding on the kingside to try to win the bishop looks tempting but overextends the kingside pawns.",
+        "15": "Grabbing the pawn with the knight is well-analyzed and considered good for Black, since the resulting kingside weaknesses outweigh the piece activity White gains."
+      },
+      "explain": "Chasing the bishop on h5 with 13.g4?! looks aggressive, but it loosens White's own kingside permanently; 13...Nxg4! simply grabs the pawn, since 14.hxg4 Bxg4 leaves the queen on f3 or d1 under an awkward pin, and Black is simply better. The lesson: gaining a tempo by attacking a piece is not worth it if the attacking pawn move creates lasting weaknesses of its own."
+    }
+  ],
+  "plans": {
+    "white": [
+      "Develop with tempo against the early Black queen, but do not overextend pawns just to gain a single tempo.",
+      "Build a healthy central majority and aim for a long-term structural edge.",
+      "Castle quickly and look for tactics once Black's queen placement becomes a real target."
+    ],
+    "black": [
+      "Choose the modern ...Qd6 retreat to avoid most tempo-losing tricks.",
+      "Develop quickly and simply rather than trying to memorize deep forcing theory.",
+      "Watch for overextended pawn moves aimed at gaining a tempo and punish them with central or piece-based counterplay."
+    ]
+  },
+  "mistakes": [
+    "Retreating the queen to a square that allows an immediate further tempo-gaining attack.",
+    "Overextending pawns just to win a single tempo against the queen.",
+    "Delaying development too long while shuffling the queen around the board."
+  ]
+}

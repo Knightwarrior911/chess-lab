@@ -1,0 +1,132 @@
+{
+  "id": "u17-l06",
+  "unit": "u17",
+  "title": "Putting It Together",
+  "level": "novice",
+  "minutes": 10,
+  "summary": "Review the square, opposition, key squares and rook pawn draws together.",
+  "objectives": [
+    "Identify which rule applies to a given position",
+    "Combine the ideas in full practical endings",
+    "Build confidence before moving on to advanced king and pawn technique"
+  ],
+  "steps": [
+    {
+      "t": "say",
+      "fen": "3k4/8/3K4/8/4P3/8/8/8 w - - 0 1",
+      "say": "Let us bring together everything from this unit. You have learned four big ideas: the rule of the square for pure races, the opposition for standoffs between kings, key squares that guarantee promotion, and the special rook pawn fortress. Let us mix them up."
+    },
+    {
+      "t": "quiz",
+      "fen": "8/8/8/8/4P3/k7/8/7K b - - 0 1",
+      "q": "In this position, which rule tells you most directly whether the black king can catch the pawn?",
+      "choices": [
+        "The rule of the square",
+        "The opposition",
+        "Key squares",
+        "The rook pawn drawing technique"
+      ],
+      "answer": 0,
+      "explain": "Whenever the question is simply whether a king can catch a running pawn, measure the square first."
+    },
+    {
+      "t": "quiz",
+      "fen": "8/4k3/8/4K3/4P3/8/8/8 b - - 0 1",
+      "q": "In this position, which idea decides who gets to the key square first?",
+      "choices": [
+        "The rule of the square",
+        "The opposition",
+        "The rook pawn fortress",
+        "En passant"
+      ],
+      "answer": 1,
+      "explain": "Two kings facing off with one empty square between them is a direct opposition battle."
+    },
+    {
+      "t": "quiz",
+      "fen": "3k4/8/3KP3/8/8/8/8/8 w - - 0 1",
+      "q": "Is the white king standing on a key square in this exact position?",
+      "choices": [
+        "No, the pawn has already advanced to the sixth rank, so the key squares have shifted one rank further forward",
+        "Yes, this square is always key for this pawn",
+        "No, because White has no pawn at all",
+        "Yes, but only because it is White to move"
+      ],
+      "answer": 0,
+      "explain": "Key squares keep pace with the pawn. This square was key two ranks earlier, but it is stale now."
+    },
+    {
+      "t": "squares",
+      "fen": "k7/8/8/8/2P5/8/8/K7 w - - 0 1",
+      "say": "One more check. Tap the three key squares for this pawn on c4.",
+      "answer": [
+        "b6",
+        "c6",
+        "d6"
+      ]
+    },
+    {
+      "t": "quiz",
+      "fen": "7k/8/5K2/7P/8/8/8/8 w - - 0 1",
+      "q": "Why do rook pawns need this special case thinking that every other pawn does not?",
+      "choices": [
+        "Because there is no file beyond the rook file for the stronger king to outflank the defender",
+        "Because rook pawns move differently from other pawns",
+        "Because rook pawns cannot promote",
+        "Because the rules only apply on the queenside"
+      ],
+      "answer": 0,
+      "explain": "The missing file beyond the edge is the entire reason rook pawn endings allow this extra drawing resource."
+    },
+    {
+      "t": "find",
+      "fen": "8/5k2/8/4K3/4P3/8/8/8 w - - 0 1",
+      "say": "One more decisive moment. Black has just stepped aside. Find the move that claims the key square.",
+      "line": [
+        "Kd6",
+        "Ke8",
+        "Ke6",
+        "Kf8",
+        "Kd7",
+        "Kg7"
+      ],
+      "hint": "Two ranks ahead of the pawn, on the d, e or f file.",
+      "ok": "Well played, that locks up the win completely.",
+      "no": "That misses the key square. Look two ranks ahead of the pawn."
+    },
+    {
+      "t": "play",
+      "fen": "4k3/8/8/4K3/3P4/8/8/8 w - - 0 1",
+      "say": "Full test number one. Win this from scratch, and remember, king first.",
+      "goal": "win",
+      "maxMoves": 35,
+      "engine": {
+        "depth": 7
+      }
+    },
+    {
+      "t": "play",
+      "fen": "8/4k3/8/4K3/4P3/8/8/8 w - - 0 1",
+      "say": "Full test number two. This time you are on the defending side as White. Hold the draw by mirroring Black is king correctly.",
+      "goal": "draw",
+      "maxMoves": 35,
+      "engine": {
+        "depth": 7
+      }
+    },
+    {
+      "t": "say",
+      "fen": "4k3/8/4K3/4P3/8/8/8/8 w - - 0 1",
+      "say": "That completes the basics of king and pawn endings. Next we go further: distant opposition, triangulation, outflanking and the breakthrough combinations that let a pawn force its way through even when the kings are perfectly placed to stop it."
+    }
+  ],
+  "practice": {
+    "themes": [
+      "pawnEndgame",
+      "zugzwang",
+      "promotion"
+    ],
+    "ratingOffset": 0,
+    "count": 12
+  }
+}

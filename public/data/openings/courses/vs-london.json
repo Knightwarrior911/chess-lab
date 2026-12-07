@@ -1,0 +1,98 @@
+{
+  "id": "vs-london",
+  "name": "Playing Black Against the London System",
+  "side": "black",
+  "eco": "D02",
+  "family": "d4-d5",
+  "level": "beginner",
+  "popularity": 4,
+  "summary": "A clear, modern repertoire for meeting the popular London System, using the sharp ...Qb6 idea to immediately question White's set-up rather than mirroring it passively.",
+  "history": "The London System became hugely popular at every level once it was adopted by strong grandmasters as a reliable, low-theory way to play for a safe edge with White; Black needs a concrete plan to avoid simply being outplayed on autopilot.",
+  "ideas": {
+    "black": [
+      "Strike immediately with ...c5 and ...Qb6, hitting b2 and d4 before White can finish developing comfortably.",
+      "As an alternative, mirror the bishop development with an early ...Bf5, trading off the light-squared bishops before it gets boxed in.",
+      "Avoid overly symmetrical, passive set-ups that let White's simple, well-drilled plan unfold undisturbed."
+    ],
+    "white": [
+      "Develop the bishop to f4 (or g5 lines) before committing the central pawns, aiming for a simple, solid set-up with a small, safe edge."
+    ]
+  },
+  "structure": "Usually a fairly symmetrical queen-pawn structure where piece activity and who seizes the initiative first (often Black, with the sharp ...Qb6 idea) matters more than any long-term structural factor.",
+  "keySquares": [
+    "b2",
+    "d4",
+    "d5"
+  ],
+  "lines": [
+    {
+      "id": "qb6-main",
+      "name": "The Qb6 Line",
+      "moves": [
+        "d4",
+        "d5",
+        "Nf3",
+        "Nf6",
+        "Bf4",
+        "c5",
+        "e3",
+        "Qb6"
+      ],
+      "notes": {
+        "7": "Qb6 immediately questions White's set-up, attacking the undefended b2-pawn and forcing a response before White finishes developing."
+      },
+      "idea": "The simple ...Qb6 hits a genuinely undefended pawn on b2; this one move is the single most important practical try against the London System at every level below the very top."
+    },
+    {
+      "id": "bf5-mirror",
+      "name": "Mirroring with an early ...Bf5",
+      "moves": [
+        "d4",
+        "d5",
+        "Nf3",
+        "Nf6",
+        "Bf4",
+        "Bf5",
+        "e3",
+        "e6",
+        "Bd3",
+        "Bxd3",
+        "Qxd3",
+        "c5",
+        "c3",
+        "Nc6",
+        "Nbd2",
+        "Be7",
+        "O-O",
+        "O-O"
+      ],
+      "notes": {
+        "5": "Developing the bishop to f5 before playing ...e6 solves its classic problem immediately, mirroring White's own plan.",
+        "8": "Trading light-squared bishops leaves a perfectly balanced position where neither side has any structural advantage."
+      },
+      "idea": "Developing the light-squared bishop to f5 before playing ...e6 is the simplest way to avoid any of the typical bishop problems seen in other queen-pawn openings."
+    }
+  ],
+  "traps": [
+    {
+      "id": "qxb2-blunder",
+      "name": "Punishing a careless developing move",
+      "moves": [
+        "d4",
+        "d5",
+        "Nf3",
+        "Nf6",
+        "Bf4",
+        "c5",
+        "e3",
+        "Qb6",
+        "Nc3",
+        "Qxb2"
+      ],
+      "notes": {
+        "9": "Qxb2! simply wins a clean pawn: Nc3 develops a piece but does nothing at all to defend b2, which was already hanging the moment White allowed ...Qb6."
+      },
+      "explain": "If White ever develops a piece instead of addressing the attack on b2 (with Qb3, Qc1, or Nc3 only looks like development), just take the pawn; always check what is actually hanging before continuing to develop on autopilot."
+    }
+  ]
+}

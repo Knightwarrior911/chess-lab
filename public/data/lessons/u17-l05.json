@@ -1,0 +1,120 @@
+{
+  "id": "u17-l05",
+  "unit": "u17",
+  "title": "Rook Pawn Draws",
+  "level": "novice",
+  "minutes": 8,
+  "summary": "Learn the special drawing fortress that rook pawns allow the defender.",
+  "objectives": [
+    "Recognise the corner fortress against a rook pawn",
+    "Defend it accurately with the king",
+    "Know when a rook pawn ending is simply winning instead"
+  ],
+  "steps": [
+    {
+      "t": "say",
+      "fen": "7k/8/5K2/7P/8/8/8/8 w - - 0 1",
+      "say": "Rook pawns, on the a or h file, behave differently from every other pawn. Here the defending king has reached the doorstep of the queening corner, and no matter what White tries, this position is a dead draw."
+    },
+    {
+      "t": "demo",
+      "fen": "7k/8/5K2/7P/8/8/8/8 w - - 0 1",
+      "say": "Watch White try to make progress.",
+      "moves": [
+        "Kg6",
+        "Kg8",
+        "h6",
+        "Kh8"
+      ],
+      "notes": [
+        "White brings the king as close as possible.",
+        "Black simply waits in the corner.",
+        "White pushes the pawn.",
+        "Black is still perfectly safe. There is no way in."
+      ]
+    },
+    {
+      "t": "quiz",
+      "fen": "7k/8/5K2/7P/8/8/8/8 w - - 0 1",
+      "q": "Why can White not make progress here, when with almost any other pawn this exact king position would win easily?",
+      "choices": [
+        "A rook pawn cannot be outflanked, there is no file beyond it for the stronger king to swing around to",
+        "White is missing a second pawn",
+        "The position is actually check right now",
+        "Black is secretly already lost and just delaying"
+      ],
+      "answer": 0,
+      "explain": "Every other pawn lets the stronger king swing around to the far side and attack from behind. A rook pawn runs out of board, so the defender only has to watch the one approach."
+    },
+    {
+      "t": "find",
+      "fen": "7k/8/5K2/7P/8/8/8/8 b - - 0 1",
+      "say": "Now you hold the fortress yourself, playing Black. Find the move that keeps the draw completely safe.",
+      "line": [
+        "Kh7",
+        "Kg5",
+        "Kg7",
+        "h6+",
+        "Kh8"
+      ],
+      "hint": "Stay close to the corner and only step into a checking square when you are forced to.",
+      "ok": "Exactly the right idea. You stay just close enough to meet every attempt, and the draw never slips away.",
+      "no": "That drifts too far from the corner. Keep your king shadowing the pawn and the corner squares."
+    },
+    {
+      "t": "say",
+      "fen": "7k/8/5K2/7P/8/8/8/8 b - - 0 1",
+      "say": "The technique for the defender is simple to describe. Your king oscillates between the two corner squares, stepping into a checking square only when forced, then returning immediately. As long as you never wander from that pocket, the draw holds forever."
+    },
+    {
+      "t": "say",
+      "fen": "k7/8/6K1/7P/8/8/8/8 w - - 0 1",
+      "say": "Compare that with this position. The defending king is nowhere near the corner, still all the way back on a eight. Now the attacking king and pawn queen without any resistance at all."
+    },
+    {
+      "t": "quiz",
+      "fen": "k7/8/6K1/7P/8/8/8/8 w - - 0 1",
+      "q": "What is the single most important factor that decides whether a rook pawn ending is a draw or a win for the attacker?",
+      "choices": [
+        "Whether the defending king can reach the queening corner in time",
+        "How many ranks the pawn has already advanced",
+        "Which side of the board the attacking king started on",
+        "The total number of pawns left on the board"
+      ],
+      "answer": 0,
+      "explain": "Everything hinges on the defending king reaching the drawing zone near the corner before it is cut off. If it cannot, the extra pawn simply wins."
+    },
+    {
+      "t": "play",
+      "fen": "7k/8/5K2/7P/8/8/8/8 b - - 0 1",
+      "say": "Hold the fortress all the way to a draw.",
+      "goal": "draw",
+      "maxMoves": 40,
+      "engine": {
+        "depth": 8
+      }
+    },
+    {
+      "t": "play",
+      "fen": "k7/8/6K1/7P/8/8/8/8 w - - 0 1",
+      "say": "The defending king is far too late here. Escort this pawn to promotion.",
+      "goal": "promote",
+      "maxMoves": 15,
+      "engine": {
+        "depth": 6
+      }
+    },
+    {
+      "t": "say",
+      "fen": "7k/8/5K2/7P/8/8/8/8 w - - 0 1",
+      "say": "Rook pawns are the one great exception to everything else you have learned about king and pawn endings. Keep that corner fortress in mind, because it comes back in rook endgames too, under the name of the Vancura defence."
+    }
+  ],
+  "practice": {
+    "themes": [
+      "pawnEndgame"
+    ],
+    "ratingOffset": 0,
+    "count": 10
+  }
+}

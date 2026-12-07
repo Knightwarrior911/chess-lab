@@ -1,0 +1,228 @@
+{
+  "id": "kings-gambit",
+  "name": "King's Gambit",
+  "side": "white",
+  "eco": "C30-C39",
+  "family": "e4-e5",
+  "level": "intermediate",
+  "popularity": 3,
+  "summary": "White offers the f-pawn right away to rip open the center and the f-file, the boldest and most romantic of all the open games.",
+  "history": "Analyzed as early as the 1500s, the King's Gambit was the dominant opening of the Romantic 19th century, producing some of chess's most famous brilliancies, including Adolf Anderssen's \"Immortal Game.\" Bobby Fischer wrote a famous essay, \"A Bust to the King's Gambit,\" recommending 3...d6 for Black, yet the opening remains fully playable and is still occasionally wheeled out as a surprise weapon by elite grandmasters.",
+  "ideas": {
+    "white": [
+      "Open the f-file for the rook and rip open the center before Black can consolidate.",
+      "Trade the f-pawn for rapid development and attacking chances against an uncastled king.",
+      "In gambit-accepted lines, often play d4 to build a full pawn center in addition to the attack."
+    ],
+    "black": [
+      "Hold the extra pawn safely with a timely ...g5 and ...Bg7, or give it back at the right moment for easy development.",
+      "Consider declining the gambit altogether with ...Bc5 or ...d5 to sidestep the sharpest theory.",
+      "Get the king to safety quickly, since these positions open up fast."
+    ]
+  },
+  "structure": "Highly open positions where the f-file and the long diagonal toward g7 become major battlegrounds; material is often temporarily uneven while both sides race for the initiative.",
+  "keySquares": [
+    "f7",
+    "e5",
+    "g2",
+    "h4"
+  ],
+  "lines": [
+    {
+      "id": "kieseritzky-gambit",
+      "name": "Kieseritzky Gambit",
+      "moves": [
+        "e4",
+        "e5",
+        "f4",
+        "exf4",
+        "Nf3",
+        "g5",
+        "h4",
+        "g4",
+        "Ne5",
+        "Nf6",
+        "d4",
+        "d6",
+        "Nd3",
+        "Nxe4",
+        "Bxf4"
+      ],
+      "notes": {
+        "5": "Holding onto the extra pawn with g5 is the most principled, critical reply, following the classical recipe of accepting the gambit.",
+        "6": "Striking the g-pawn with h4 forces Black to either advance it or trade, opening lines near the Black king either way.",
+        "8": "The knight jumps to the advanced e5 square, eyeing f7 and g4 while making itself hard to dislodge.",
+        "12": "Rerouting the knight to d3 both defends f4 and prepares to meet ...Nxe4 comfortably."
+      },
+      "idea": "The most critical main line of the King's Gambit Accepted, analyzed for well over a century, where both sides fight for the initiative with knife-edge precision."
+    },
+    {
+      "id": "muzio-gambit",
+      "name": "Muzio Gambit",
+      "moves": [
+        "e4",
+        "e5",
+        "f4",
+        "exf4",
+        "Nf3",
+        "g5",
+        "Bc4",
+        "g4",
+        "O-O",
+        "gxf3",
+        "Qxf3",
+        "Qf6",
+        "e5",
+        "Qxe5",
+        "d3"
+      ],
+      "notes": {
+        "8": "White sacrifices an entire piece with castling, refusing to retreat the knight and instead opening the f-file for a ferocious attack.",
+        "9": "Grabbing the knight is almost forced, since declining leaves White simply a healthy pawn up with a huge attack anyway.",
+        "10": "Recapturing with the queen keeps every piece aimed at the exposed Black king and the open f-file.",
+        "12": "Gaining a tempo on the queen while opening more lines is a key attacking resource in this gambit."
+      },
+      "idea": "One of the most aggressive gambits ever analyzed: White sacrifices a full piece for an overwhelming attack down the open f-file."
+    },
+    {
+      "id": "falkbeer-countergambit",
+      "name": "Falkbeer Countergambit, Main Line",
+      "moves": [
+        "e4",
+        "e5",
+        "f4",
+        "d5",
+        "exd5",
+        "e4",
+        "d3",
+        "Nf6",
+        "dxe4",
+        "Nxe4",
+        "Nf3",
+        "Bc5",
+        "Qe2",
+        "Bf5",
+        "Nbd2"
+      ],
+      "notes": {
+        "3": "Instead of taking the f-pawn, Black counters in the center immediately, the Falkbeer Countergambit — a critical test of White's setup.",
+        "5": "Pushing the e-pawn forward gains space and keeps the initiative rather than passively defending it.",
+        "6": "Undermining the advanced pawn with d3 is the most reliable way to neutralize Black's central counterplay."
+      },
+      "idea": "White's most solid way to meet the Falkbeer Countergambit, returning the extra pawn to finish development safely."
+    },
+    {
+      "id": "cunningham-defense",
+      "name": "Cunningham Defense, Bertin Gambit",
+      "moves": [
+        "e4",
+        "e5",
+        "f4",
+        "exf4",
+        "Nf3",
+        "Be7",
+        "Bc4",
+        "Bh4+",
+        "g3",
+        "fxg3",
+        "O-O",
+        "gxh2+",
+        "Kh1"
+      ],
+      "notes": {
+        "5": "Checking with the bishop forces White to react immediately, a sharp try to disrupt the attacking setup.",
+        "8": "Offering yet another pawn with g3 keeps the attack flowing rather than retreating the king passively.",
+        "10": "Castling straight into a pawn storm looks scary, but White's lead in development and open lines are worth more than the pawns."
+      },
+      "idea": "A sharp line where White keeps sacrificing pawns to maintain the initiative against Black's king still stuck in the center."
+    },
+    {
+      "id": "classical-declined",
+      "name": "King's Gambit Declined, Classical Variation",
+      "moves": [
+        "e4",
+        "e5",
+        "f4",
+        "Bc5",
+        "Nf3",
+        "d6",
+        "c3",
+        "Bg4",
+        "fxe5",
+        "dxe5",
+        "Qa4+"
+      ],
+      "notes": {
+        "3": "Declining the gambit with Bc5 sidesteps all the sharp accepted theory while keeping the position solid.",
+        "6": "Preparing d4 with c3 is the standard plan, building a full center before worrying about the kingside.",
+        "7": "Pinning the knight looks natural, but it overlooks a tactical point tied to the open center.",
+        "10": "The check exploits the pin: the king cannot block with the bishop since it is pinned to the queen, so White wins a pawn."
+      },
+      "idea": "Shows why the natural-looking pin with ...Bg4 needs careful timing in the King's Gambit Declined."
+    },
+    {
+      "id": "fischer-defense",
+      "name": "Fischer Defense",
+      "moves": [
+        "e4",
+        "e5",
+        "f4",
+        "exf4",
+        "Nf3",
+        "d6",
+        "d4",
+        "Nf6",
+        "Bd3",
+        "g5",
+        "h3"
+      ],
+      "notes": {
+        "5": "Bobby Fischer's recommended defense: supporting e5 with d6 before committing the kingside pawns, aiming to hold the extra pawn safely.",
+        "10": "Preparing to meet a future ...g4 with a solid pawn structure rather than a weakening piece retreat."
+      },
+      "idea": "Fischer's famous suggested antidote, aiming to consolidate the extra pawn with a sound structure rather than rushing development."
+    }
+  ],
+  "traps": [
+    {
+      "id": "falkbeer-wrong-recapture",
+      "name": "Falkbeer: The Wrong Recapture",
+      "moves": [
+        "e4",
+        "e5",
+        "f4",
+        "d5",
+        "exd5",
+        "Qxd5",
+        "Nc3",
+        "Qa5",
+        "Nf3",
+        "Bg4",
+        "Be2"
+      ],
+      "notes": {
+        "5": "Recapturing with the queen immediately, instead of playing the countergambit move e4, is a common beginner mistake.",
+        "6": "Attacking the queen with tempo lets White develop with a huge lead in time.",
+        "8": "White simply develops naturally, already far ahead in piece activity for no material cost at all."
+      },
+      "explain": "Recapturing 3...Qxd5?? instead of the thematic 3...e4 hands White a free tempo with 4.Nc3, and after the queen is harassed again, White reaches a position with a huge development lead for nothing. The whole point of the Falkbeer Countergambit is the immediate 3...e4 — recapturing the pawn passively throws away Black's best try for equality."
+    }
+  ],
+  "plans": {
+    "white": [
+      "Use the open f-file and fast development to attack before Black consolidates.",
+      "In gambit lines, don't worry about winning back every pawn — the attack is the real compensation.",
+      "Castle kingside when it is safe, or keep the king in the center behind a wall of pieces if a quick attack is on."
+    ],
+    "black": [
+      "Decide early whether to accept and hold the pawn, or decline for a calmer game.",
+      "When accepting, support the extra pawn with ...g5 and ...Bg7 or return it for safety and quick development.",
+      "Never grab more than one extra pawn without very careful calculation."
+    ]
+  },
+  "mistakes": [
+    "Clinging to every extra pawn instead of returning material to finish development.",
+    "Recapturing a pawn with the queen when a countergambit pawn push is the critical, principled try.",
+    "Pinning a knight without checking whether the king behind it can actually be exploited by a timely check."
+  ]
+}

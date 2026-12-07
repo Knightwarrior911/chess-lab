@@ -1,0 +1,190 @@
+{
+  "id": "slav-defense",
+  "name": "Slav Defense",
+  "side": "black",
+  "eco": "D10-D19",
+  "family": "d4-d5",
+  "level": "intermediate",
+  "popularity": 5,
+  "summary": "Black supports d5 with ...c6 instead of ...e6, keeping the light-squared bishop free to develop to f5 or g4 before the position closes.",
+  "history": "A reliable, classical defense that became especially popular after Alekhine and later Kramnik used it as a rock-solid equalising weapon at the very top level.",
+  "ideas": {
+    "black": [
+      "Develop the light-squared bishop to f5 or g4 before playing ...e6, the key structural improvement over the QGD.",
+      "Decide between keeping central tension or grabbing the c4-pawn for a Slav Accepted-style structure.",
+      "In the Chebanenko (...a6), gain extra flexibility for ...b5 or ...dxc4 ideas."
+    ],
+    "white": [
+      "Fight for a small edge with a4 (preventing ...b5) or the sharp Geller Gambit with e4."
+    ]
+  },
+  "structure": "A solid pawn chain on c6-d5 that keeps the position flexible; Black's light-squared bishop is the key piece to develop actively early.",
+  "keySquares": [
+    "d5",
+    "c4",
+    "e4"
+  ],
+  "lines": [
+    {
+      "id": "main",
+      "name": "Main line, Czech Variation",
+      "moves": [
+        "d4",
+        "d5",
+        "c4",
+        "c6",
+        "Nf3",
+        "Nf6",
+        "Nc3",
+        "dxc4",
+        "a4",
+        "Bf5",
+        "e3",
+        "e6",
+        "Bxc4",
+        "Bb4",
+        "O-O",
+        "O-O",
+        "Qe2",
+        "Bg6"
+      ],
+      "notes": {
+        "6": "Grabbing the pawn is safe since Black has already developed the bishop outside the pawn chain.",
+        "8": "a4 stops ...b5, the price Black pays for holding onto the extra pawn for a few moves."
+      },
+      "idea": "Develop the bishop to f5 before playing ...e6; this single move-order point is the whole reason the Slav is considered better than the QGD."
+    },
+    {
+      "id": "chebanenko",
+      "name": "Chebanenko Variation",
+      "moves": [
+        "d4",
+        "d5",
+        "c4",
+        "c6",
+        "Nf3",
+        "Nf6",
+        "Nc3",
+        "a6",
+        "e3",
+        "Bf5",
+        "Bd3",
+        "Bxd3",
+        "Qxd3",
+        "e6"
+      ],
+      "notes": {
+        "6": "The flexible ...a6 prepares ...b5 or ...dxc4 depending on how White reacts, a very modern, computer-approved approach."
+      },
+      "idea": "Keeping options open with ...a6 before committing further is a hallmark of the modern, flexible Slav."
+    },
+    {
+      "id": "exchange",
+      "name": "Exchange Slav",
+      "moves": [
+        "d4",
+        "d5",
+        "c4",
+        "c6",
+        "cxd5",
+        "cxd5",
+        "Nc3",
+        "Nf6",
+        "Nf3",
+        "Nc6",
+        "Bf4",
+        "Bf5",
+        "e3",
+        "e6",
+        "Qb3",
+        "Bb4"
+      ],
+      "notes": {
+        "12": "Qb3 pressures b7 and d5 simultaneously, the main try for an edge in the symmetrical exchange structure."
+      },
+      "idea": "Even in the symmetrical structure, precise piece placement (especially the c8-bishop getting out early) keeps Black fully equal."
+    },
+    {
+      "id": "geller-gambit",
+      "name": "Meeting the Geller Gambit",
+      "moves": [
+        "d4",
+        "d5",
+        "c4",
+        "c6",
+        "Nf3",
+        "Nf6",
+        "Nc3",
+        "dxc4",
+        "e4",
+        "b5",
+        "e5",
+        "Nd5",
+        "a4",
+        "e6",
+        "axb5",
+        "Nxc3",
+        "bxc3",
+        "cxb5"
+      ],
+      "notes": {
+        "8": "White sacrifices a pawn for a huge pawn centre and attacking chances; Black must return material at the right moment rather than cling to everything."
+      },
+      "idea": "Return the extra pawn (or even two) at the critical moment to finish development safely; trying to hold everything leads to a dangerous attack for White."
+    },
+    {
+      "id": "three-knights",
+      "name": "Three Knights Variation",
+      "moves": [
+        "d4",
+        "d5",
+        "c4",
+        "c6",
+        "Nf3",
+        "Nf6",
+        "Nc3",
+        "e6",
+        "e3",
+        "Nbd7",
+        "Bd3",
+        "dxc4",
+        "Bxc4",
+        "b5",
+        "Bd3",
+        "a6"
+      ],
+      "notes": {
+        "6": "Playing ...e6 and ...Nbd7 before committing the bishop transposes toward Semi-Slav-style structures, keeping maximum flexibility."
+      },
+      "idea": "The Slav and Semi-Slav share deep move-order tricks; delaying ...Bf5 keeps the option of transposing into whichever structure suits Black best."
+    }
+  ],
+  "traps": [
+    {
+      "id": "bf5-ng5-trick",
+      "name": "A tactical point against hasty attacks",
+      "moves": [
+        "d4",
+        "d5",
+        "c4",
+        "c6",
+        "Nf3",
+        "Nf6",
+        "Nc3",
+        "dxc4",
+        "a4",
+        "Bf5",
+        "Ne5",
+        "Nbd7",
+        "Nxc4",
+        "Nb6",
+        "g3",
+        "Nxc4"
+      ],
+      "notes": {
+        "8": "If White tries Ne5 too early hoping to win a piece, Black simply trades it off, since the knight has no real follow-up."
+      },
+      "explain": "Central knight jumps to e5 need concrete support; otherwise a well-timed trade just leaves Black comfortably equal or even slightly better due to White's wasted tempo."
+    }
+  ]
+}

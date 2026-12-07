@@ -1,0 +1,208 @@
+{
+  "id": "colle-system",
+  "name": "Colle System",
+  "side": "white",
+  "eco": "D04-D05",
+  "family": "d4-other",
+  "level": "beginner",
+  "popularity": 3,
+  "summary": "A simple, same-plan-every-time set-up: pawns on d4/e3, bishop behind the pawn chain on d3, knight to f3 and d2, then a central e4 break.",
+  "history": "Named after Belgian master Edgar Colle, who scored brilliant attacking wins with it in the 1920s; still a favourite teaching opening for its simplicity.",
+  "ideas": {
+    "white": [
+      "Develop Nf3, e3, Bd3, O-O, Nbd2 in almost any order, independent of Black's set-up.",
+      "Prepare the thematic e3-e4 break once pieces support it.",
+      "Watch for the Colle-Zukertort idea of b3 and Bb2 instead of a quick e4."
+    ],
+    "black": [
+      "Fight for the e4 square and challenge the bishop on d3 with a timely ...e5 or ...c5."
+    ]
+  },
+  "structure": "A flexible pawn triangle (d4-e3-c3 or b3) with the bishop tucked behind it, aiming for a well-timed central break rather than immediate piece activity.",
+  "keySquares": [
+    "e4",
+    "e5",
+    "d4"
+  ],
+  "lines": [
+    {
+      "id": "main",
+      "name": "Classical Colle vs ...e6",
+      "moves": [
+        "d4",
+        "d5",
+        "Nf3",
+        "Nf6",
+        "e3",
+        "e6",
+        "Bd3",
+        "c5",
+        "c3",
+        "Nc6",
+        "Nbd2",
+        "Bd6",
+        "O-O",
+        "O-O",
+        "Re1",
+        "Qc7",
+        "e4"
+      ],
+      "notes": {
+        "6": "The bishop develops to d3 behind the pawn chain, aiming at h7 once the e-pawn advances.",
+        "10": "Nbd2 keeps the long diagonal clear for a future e4 push and prepares Qe2 or Re1.",
+        "16": "e4 is the thematic break: once everything is ready, White strikes in the centre, often with real attacking chances against the king."
+      },
+      "idea": "Develop all the pieces to their standard squares, then strike with e4 at the right moment for a dangerous initiative."
+    },
+    {
+      "id": "traditional",
+      "name": "Colle-Koltanowski (Traditional Colle)",
+      "moves": [
+        "d4",
+        "Nf6",
+        "Nf3",
+        "e6",
+        "e3",
+        "c5",
+        "Bd3",
+        "d5",
+        "c3",
+        "Nc6",
+        "Nbd2",
+        "Bd6",
+        "O-O",
+        "O-O",
+        "dxc5",
+        "Bxc5",
+        "e4"
+      ],
+      "notes": {
+        "8": "Taking on c5 at the right moment opens the position while White is ready with pieces developed and the e4 break prepared."
+      },
+      "idea": "Trading on c5 before playing e4 removes a defender of d4 and opens lines just as White's attack is ready to begin."
+    },
+    {
+      "id": "zukertort",
+      "name": "Colle-Zukertort",
+      "moves": [
+        "d4",
+        "d5",
+        "Nf3",
+        "Nf6",
+        "e3",
+        "e6",
+        "b3",
+        "c5",
+        "Bb2",
+        "Nc6",
+        "Bd3",
+        "Bd6",
+        "Nbd2",
+        "O-O",
+        "O-O",
+        "Qe7",
+        "Qe2"
+      ],
+      "notes": {
+        "6": "Instead of a quick e4, White fianchettoes the other bishop, aiming down the long diagonal at g7, a more flexible modern approach."
+      },
+      "idea": "The Zukertort set-up trades the direct e4 break for long-term pressure on the long diagonal and central squares."
+    },
+    {
+      "id": "vs-g6",
+      "name": "Against the King's Indian fianchetto",
+      "moves": [
+        "d4",
+        "Nf6",
+        "Nf3",
+        "g6",
+        "e3",
+        "Bg7",
+        "Bd3",
+        "O-O",
+        "O-O",
+        "d6",
+        "Nbd2",
+        "Nbd7",
+        "c3",
+        "e5",
+        "Re1",
+        "Re8",
+        "e4"
+      ],
+      "notes": {
+        "6": "The Colle set-up works nearly unchanged even if Black fianchettoes; White just completes development and breaks with e4."
+      },
+      "idea": "The beauty of the Colle is that White barely needs to adjust the plan regardless of Black's set-up."
+    },
+    {
+      "id": "isolated-qp",
+      "name": "Reaching an IQP middlegame",
+      "moves": [
+        "d4",
+        "d5",
+        "Nf3",
+        "Nf6",
+        "e3",
+        "c5",
+        "Bd3",
+        "Nc6",
+        "c3",
+        "e6",
+        "Nbd2",
+        "Bd6",
+        "O-O",
+        "O-O",
+        "dxc5",
+        "Bxc5",
+        "e4",
+        "dxe4",
+        "Nxe4",
+        "Nxe4",
+        "Bxe4"
+      ],
+      "notes": {
+        "16": "After the trades, White often ends up with an isolated d-pawn but very active pieces, a fair trade in a system built around piece activity."
+      },
+      "idea": "If Black trades everything in the centre, White should not fear an isolated pawn; the resulting piece activity usually compensates fully."
+    }
+  ],
+  "traps": [
+    {
+      "id": "greek-gift",
+      "name": "The Greek Gift sacrifice",
+      "moves": [
+        "d4",
+        "d5",
+        "Nf3",
+        "Nf6",
+        "e3",
+        "e6",
+        "Bd3",
+        "Bd6",
+        "O-O",
+        "O-O",
+        "Nbd2",
+        "c5",
+        "c3",
+        "Nc6",
+        "Qe2",
+        "Qc7",
+        "Bxh7+",
+        "Kxh7",
+        "Ng5+",
+        "Kg8",
+        "Qh5",
+        "Re8",
+        "Qxf7+",
+        "Kh8"
+      ],
+      "notes": {
+        "16": "The classic sacrifice: the bishop gives itself up to drag the king into the open.",
+        "18": "Ng5+ follows up immediately, using the knight that the bishop sacrifice made possible, and the king has only one square.",
+        "22": "White has already won the f7-pawn with check, and threats like Qh6 and Qg7 next make Black's position close to lost."
+      },
+      "explain": "Bxh7+ is the dream pattern of the whole Colle System: whenever Black castles short, keeps the knight on f6, and never plays ...h6 or ...g6, the bishop-knight-queen combination on the kingside can crash through for a decisive attack."
+    }
+  ]
+}

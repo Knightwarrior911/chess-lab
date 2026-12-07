@@ -1,0 +1,160 @@
+{
+  "id": "dutch-defense",
+  "name": "Dutch Defense",
+  "side": "black",
+  "eco": "A80-A99",
+  "family": "d4-other",
+  "level": "intermediate",
+  "popularity": 3,
+  "summary": "Black stakes a claim on e4 and the kingside immediately with ...f5, aiming for active, often asymmetrical play rather than the usual solid ...d5 or ...Nf6 systems.",
+  "history": "One of the oldest replies to 1.d4, played occasionally by Botvinnik and Korchnoi and a long-time favourite of club players looking for sharp, unbalanced positions with genuine winning chances as Black.",
+  "ideas": {
+    "black": [
+      "In the Leningrad, fianchetto the bishop and combine central control with a kingside attack, similar in spirit to a King's Indian.",
+      "In the Stonewall, build a solid pawn triangle on d5/e6/f5 and aim pieces at the kingside, especially via ...Qe8-h5.",
+      "In the Classical, keep development flexible and use the queen lift ...Qe8-g6/h5 to generate kingside pressure."
+    ],
+    "white": [
+      "Meet the weakening of e6/e8-h5 diagonal with the aggressive Staunton Gambit (2.e4) for fast development.",
+      "Fianchetto with g3/Bg2 to meet the Dutch structures calmly, aiming to exploit the slight weakening of the e6/e5 light squares."
+    ]
+  },
+  "structure": "Varies by system: Leningrad keeps a King's-Indian-like structure with ...d6/...g6, Stonewall builds a rigid pawn triangle on d5-e6-f5, and Classical keeps the centre flexible with ...e6 and ...d6.",
+  "keySquares": [
+    "e4",
+    "e5",
+    "d5",
+    "h5"
+  ],
+  "lines": [
+    {
+      "id": "leningrad",
+      "name": "Leningrad Variation",
+      "moves": [
+        "d4",
+        "f5",
+        "g3",
+        "Nf6",
+        "Bg2",
+        "g6",
+        "Nf3",
+        "Bg7",
+        "O-O",
+        "O-O",
+        "c4",
+        "d6",
+        "Nc3",
+        "Qe8",
+        "d5",
+        "e5"
+      ],
+      "notes": {
+        "9": "Qe8 prepares a future queen lift to h5 or g6, a thematic Dutch idea aimed directly at generating kingside pressure.",
+        "10": "Closing the centre with d5 is White's most ambitious try, inviting a King's-Indian-style race once again."
+      },
+      "idea": "Combine the central e5 break with piece activity along the long diagonal; the Leningrad plays much like a King's Indian with an extra kingside pawn already on f5."
+    },
+    {
+      "id": "stonewall",
+      "name": "Stonewall Variation",
+      "moves": [
+        "d4",
+        "f5",
+        "g3",
+        "Nf6",
+        "Bg2",
+        "e6",
+        "Nf3",
+        "d5",
+        "O-O",
+        "Bd6",
+        "c4",
+        "c6",
+        "Nc3",
+        "O-O",
+        "Qc2",
+        "Qe7"
+      ],
+      "notes": {
+        "7": "The rigid d5/e6/f5 pawn triangle is the hallmark of the Stonewall, giving Black a permanent outpost on e4 at the cost of the light-squared bishop's mobility.",
+        "15": "Queen to e7 clears the way for a future rook lift (...Rf6-h6) or the thematic ...Ne4 and ...g5 kingside build-up."
+      },
+      "idea": "The light-squared bishop is the structural problem in the Stonewall; develop it to d7 or b7 before the pawn chain locks it in completely."
+    },
+    {
+      "id": "classical",
+      "name": "Classical (Ilyin-Zhenevsky) Variation",
+      "moves": [
+        "d4",
+        "f5",
+        "g3",
+        "Nf6",
+        "Bg2",
+        "e6",
+        "Nf3",
+        "Be7",
+        "O-O",
+        "O-O",
+        "c4",
+        "d6",
+        "Nc3",
+        "Qe8",
+        "Re1",
+        "Qg6"
+      ],
+      "notes": {
+        "13": "The queen lift to g6 (or h5) via e8 is the classic Dutch attacking idea, aiming straight down the long diagonal and at h2/g2."
+      },
+      "idea": "The queen lift ...Qe8-g6 or ...Qe8-h5 is the single most thematic attacking idea across every line of the Classical Dutch."
+    },
+    {
+      "id": "vs-staunton-gambit",
+      "name": "Meeting the Staunton Gambit",
+      "moves": [
+        "d4",
+        "f5",
+        "e4",
+        "fxe4",
+        "Nc3",
+        "Nf6",
+        "Bg5",
+        "g6",
+        "f3",
+        "exf3",
+        "Nxf3",
+        "Bg7"
+      ],
+      "notes": {
+        "2": "The Staunton Gambit sacrifices a pawn immediately for a big lead in development, the most testing try against the Dutch.",
+        "8": "Returning the extra pawn at the right moment with ...exf3 finishes development safely rather than greedily trying to hold onto everything."
+      },
+      "idea": "Against the Staunton Gambit, develop quickly and give the pawn back at a convenient moment rather than clinging to material while falling behind in development."
+    }
+  ],
+  "traps": [
+    {
+      "id": "early-e4-outpost-trap",
+      "name": "Punishing a careless central advance",
+      "moves": [
+        "d4",
+        "f5",
+        "g3",
+        "Nf6",
+        "Bg2",
+        "g6",
+        "c4",
+        "Bg7",
+        "Nc3",
+        "O-O",
+        "Nh3",
+        "d6",
+        "O-O",
+        "Qe8",
+        "d5",
+        "Na6"
+      ],
+      "notes": {},
+      "explain": "Whenever White develops a piece passively (like Nh3 instead of Nf3), look for a chance to seize the e4 outpost immediately with the knight - it is usually the strongest square on the board for Black in Dutch structures."
+    }
+  ]
+}

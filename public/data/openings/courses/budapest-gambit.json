@@ -1,0 +1,112 @@
+{
+  "id": "budapest-gambit",
+  "name": "Budapest Gambit",
+  "side": "black",
+  "eco": "A51-A52",
+  "family": "d4-other",
+  "level": "intermediate",
+  "popularity": 2,
+  "summary": "Black sacrifices the e5-pawn immediately to lure White's centre forward, then wins it back with active piece play while punishing any careless defence with sharp tactics.",
+  "history": "First played in a serious game in Budapest in 1896 and revived by Grandmaster practice in the early 20th century, the Budapest Gambit remains a surprise weapon prized for its sharp tactical traps against unprepared opponents.",
+  "ideas": {
+    "black": [
+      "Win the pawn back quickly with ...Ngxe5 or ...Ndxe5 after preparing with ...Nc6 and ...Bb4+.",
+      "In the Fajarowicz (2...Ne4), grab the e4 outpost immediately instead of regaining the pawn right away, accepting a slightly riskier style for faster piece activity.",
+      "Watch for the Kieninger smothered mate trick whenever White grabs the bishop on b4 carelessly."
+    ],
+    "white": [
+      "Return the extra pawn at a convenient moment and aim for a small, safe structural edge rather than clinging to material."
+    ]
+  },
+  "structure": "Open and tactical in the early moves; once the pawn is regained the structure usually resembles a normal Indian-style middlegame with chances for both sides.",
+  "keySquares": [
+    "e5",
+    "e4",
+    "d3"
+  ],
+  "lines": [
+    {
+      "id": "main-line",
+      "name": "Main Line",
+      "moves": [
+        "d4",
+        "Nf6",
+        "c4",
+        "e5",
+        "dxe5",
+        "Ng4",
+        "Nf3",
+        "Nc6",
+        "Bf4",
+        "Bb4+",
+        "Nbd2",
+        "Qe7",
+        "a3",
+        "Ngxe5",
+        "Nxe5",
+        "Nxe5",
+        "e3",
+        "Bxd2+",
+        "Qxd2",
+        "O-O"
+      ],
+      "notes": {
+        "2": "Offering the e5-pawn immediately is the whole point of the gambit: Black plans to win it right back with active piece play rather than slow development.",
+        "8": "The bishop check gains an important tempo before White can finish untangling the queenside.",
+        "13": "Regaining the pawn with the knight completes the opening's basic plan; material is level and Black has a comfortable, actively placed position."
+      },
+      "idea": "Regain the pawn quickly with ...Ngxe5 after the standard ...Nc6/...Bb4+ preparation, then play a normal, slightly better-than-equal middlegame."
+    },
+    {
+      "id": "fajarowicz",
+      "name": "Fajarowicz Variation",
+      "moves": [
+        "d4",
+        "Nf6",
+        "c4",
+        "e5",
+        "dxe5",
+        "Ne4",
+        "Nf3",
+        "Bb4+",
+        "Bd2",
+        "Nxd2",
+        "Nbxd2",
+        "Nc6"
+      ],
+      "notes": {
+        "3": "Jumping straight to e4 instead of regaining the pawn immediately is the sharp Fajarowicz idea, prioritising activity and the strong outpost over material.",
+        "8": "Regaining the pawn with ...d6 and ...Bxd6 completes development while keeping the initiative Black built up with the early knight jump."
+      },
+      "idea": "The Fajarowicz trades the safety of the main line for faster piece activity; know the critical lines well since inaccurate play can leave Black simply down a pawn for nothing."
+    }
+  ],
+  "traps": [
+    {
+      "id": "kieninger-trap",
+      "name": "Kieninger Trap",
+      "moves": [
+        "d4",
+        "Nf6",
+        "c4",
+        "e5",
+        "dxe5",
+        "Ng4",
+        "Bf4",
+        "Nc6",
+        "Nf3",
+        "Bb4+",
+        "Nbd2",
+        "Qe7",
+        "a3",
+        "Ngxe5",
+        "axb4",
+        "Nd3#"
+      ],
+      "notes": {
+        "14": "axb4?? grabs the bishop for free, but it is checkmate: the knight lands on d3 delivering a smothered mate, since the king on e1 has no escape square (f1, e2 and d2 are all covered or occupied by White's own pieces) and no piece can capture or block the knight."
+      },
+      "explain": "Whenever White grabs the bishop on b4 with the a-pawn right after ...Ngxe5, check for the Kieninger smothered mate first: the knight check on d3 is unstoppable and wins on the spot."
+    }
+  ]
+}

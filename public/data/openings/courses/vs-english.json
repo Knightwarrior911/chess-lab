@@ -1,0 +1,136 @@
+{
+  "id": "vs-english",
+  "name": "Playing Black Against the English Opening",
+  "side": "black",
+  "eco": "A10-A39",
+  "family": "flank",
+  "level": "intermediate",
+  "popularity": 3,
+  "summary": "A repertoire for meeting 1.c4 with reliable, well-understood systems rather than being surprised by a flank opening that can transpose almost anywhere.",
+  "history": "Since the English Opening can transpose into Queen's Gambit, Indian, or fully independent flank structures, having a clear plan as Black is essential; the reversed-Sicilian and symmetrical set-ups below are the most reliable practical answers.",
+  "ideas": {
+    "black": [
+      "Answer 1.c4 with 1...e5, treating the position like a Sicilian Defense with colours reversed and an extra tempo for White.",
+      "Answer symmetrically with 1...c5, aiming for balanced, flexible structures with chances for both sides.",
+      "Meet 1...Nf6 move orders flexibly, ready to transpose into a Queen's Gambit Declined or Indian structure if White plays d4 later."
+    ],
+    "white": [
+      "Fianchetto with g3/Bg2 and aim for a small, safe, flexible edge without committing the centre early."
+    ]
+  },
+  "structure": "Highly flexible and transposition-heavy; the resulting structure depends heavily on whether the position resolves into a reversed Sicilian, a symmetrical structure, or a transposition to 1.d4 openings.",
+  "keySquares": [
+    "d5",
+    "d4",
+    "e4"
+  ],
+  "lines": [
+    {
+      "id": "reversed-sicilian",
+      "name": "Reversed Sicilian (1...e5)",
+      "moves": [
+        "c4",
+        "e5",
+        "Nc3",
+        "Nf6",
+        "Nf3",
+        "Nc6",
+        "g3",
+        "d5",
+        "cxd5",
+        "Nxd5",
+        "Bg2",
+        "Nb6",
+        "O-O",
+        "Be7",
+        "d3",
+        "O-O",
+        "a3",
+        "Be6"
+      ],
+      "notes": {
+        "6": "Striking in the centre at once with ...d5 is the most direct and reliable way to meet the English with reversed Sicilian ideas, grabbing the centre before White can.",
+        "15": "A quiet, symmetrical-feeling middlegame results where careful piece play matters more than memorised theory."
+      },
+      "idea": "Grab the centre immediately with an early ...d5; treating the position like a Sicilian with an extra White tempo is the simplest, most reliable approach to 1.c4."
+    },
+    {
+      "id": "symmetrical-hedgehog",
+      "name": "Symmetrical English, Hedgehog Setup",
+      "moves": [
+        "c4",
+        "c5",
+        "Nf3",
+        "Nf6",
+        "g3",
+        "b6",
+        "Bg2",
+        "Bb7",
+        "O-O",
+        "e6",
+        "Nc3",
+        "Be7",
+        "d4",
+        "cxd4",
+        "Qxd4",
+        "d6"
+      ],
+      "notes": {
+        "11": "A flexible Hedgehog structure gives Black a solid, compact position with long-term counterplay down the semi-open c-file and a future ...b5 or ...d5 break."
+      },
+      "idea": "Build a flexible Hedgehog set-up (...b6, ...Bb7, ...e6) and wait patiently for the right moment to strike with ...b5 or ...d5."
+    },
+    {
+      "id": "anglo-indian",
+      "name": "Anglo-Indian, Queen's-Gambit Transposition",
+      "moves": [
+        "c4",
+        "Nf6",
+        "Nc3",
+        "e6",
+        "Nf3",
+        "d5",
+        "d4",
+        "Be7",
+        "Bg5",
+        "O-O",
+        "e3",
+        "h6",
+        "Bh4",
+        "b6"
+      ],
+      "notes": {
+        "2": "Playing ...e6 and ...d5 keeps options open to transpose directly into a normal Queen's Gambit Declined once White commits to d4."
+      },
+      "idea": "When White delays c4/d4 commitments, keep the move order flexible enough to transpose into a familiar Queen's Gambit Declined or Nimzo/Queen's Indian structure."
+    }
+  ],
+  "traps": [
+    {
+      "id": "premature-d5-push",
+      "name": "Timing the central break correctly",
+      "moves": [
+        "c4",
+        "e5",
+        "Nc3",
+        "Nf6",
+        "g3",
+        "c6",
+        "Bg2",
+        "d5",
+        "cxd5",
+        "cxd5",
+        "d4",
+        "e4",
+        "Bg5",
+        "Be7",
+        "e3",
+        "O-O"
+      ],
+      "notes": {
+        "7": "Preparing ...d5 with ...c6 first, rather than rushing it immediately, avoids giving White easy central targets and keeps the structure solid."
+      },
+      "explain": "Supporting the central ...d5 break with ...c6 first (rather than rushing it) usually gives a sounder structure than an immediate, unsupported central strike."
+    }
+  ]
+}

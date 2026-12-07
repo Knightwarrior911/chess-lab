@@ -1,0 +1,278 @@
+{
+  "id": "ruy-lopez",
+  "name": "Ruy Lopez",
+  "side": "white",
+  "eco": "C60-C99",
+  "family": "e4-e5",
+  "level": "intermediate",
+  "popularity": 5,
+  "summary": "White pins down the knight that defends e5 with 3.Bb5, the most respected and heavily analyzed try for an opening advantage with 1.e4.",
+  "history": "Named after the 16th-century Spanish priest Ruy López de Segura, who analyzed it in a famous 1561 treatise, the opening became the main battleground of world championship chess from Steinitz and Lasker onward. Kramnik's use of the solid Berlin Defense to neutralize Kasparov's attacking play in their 2000 world championship match turned the Berlin endgame into one of the most important defensive systems in modern chess, while the main lines remain the heart of classical opening theory.",
+  "ideas": {
+    "white": [
+      "Pressure the knight on c6 and, by extension, the e5 pawn, without committing to an immediate trade.",
+      "Build the Spanish pawn center with c3 and d4 and keep the light-squared bishop pointed at the kingside from b3.",
+      "Maneuver a knight via d2-f1-g3 or e3 to add pressure before breaking in the center."
+    ],
+    "black": [
+      "Kick the bishop immediately with 3...a6 and only then decide how to develop.",
+      "Fight for the center with a well-timed ...d5, or build a fortress with the Berlin endgame.",
+      "Keep the knight on c6 defended and watch for tactics on d4/d5 tied to the pin."
+    ]
+  },
+  "structure": "Usually symmetric e4/e5 pawns with the fight centered on the c3-d4 break for White versus ...d5 or a solid ...d6 setup for Black; in the Exchange Variation White trades the bishop for the knight to leave Black with doubled c-pawns in exchange for the bishop pair.",
+  "keySquares": [
+    "e5",
+    "d5",
+    "c6",
+    "f7"
+  ],
+  "lines": [
+    {
+      "id": "morphy-defense-closed",
+      "name": "Morphy Defense, Closed Main Line",
+      "moves": [
+        "e4",
+        "e5",
+        "Nf3",
+        "Nc6",
+        "Bb5",
+        "a6",
+        "Ba4",
+        "Nf6",
+        "O-O",
+        "Be7",
+        "Re1",
+        "b5",
+        "Bb3",
+        "d6",
+        "c3",
+        "O-O",
+        "h3"
+      ],
+      "notes": {
+        "5": "Kicking the bishop immediately is the most popular reply; White has to decide whether to retreat to a4 or trade on c6.",
+        "6": "Retreating to a4 keeps the pin alive on the long diagonal through c6 toward e8 and preserves maximum options.",
+        "10": "The rook steps off the e-file's immediate danger and prepares the e4-e5 push later if Black ever opens the position carelessly.",
+        "14": "Playing c3 prepares d4, building the full Spanish pawn center while keeping the bishop retreat square on c2 available.",
+        "16": "This useful waiting move stops Black's knight from ever jumping to g4 and gives the king a little luft, the standard way to reach the main tabiya before choosing a deeper plan like the Breyer or Zaitsev setups."
+      },
+      "idea": "The classical tabiya of the Ruy Lopez, from which both sides choose among dozens of well-studied strategic plans."
+    },
+    {
+      "id": "berlin-endgame",
+      "name": "Berlin Defense, Berlin Endgame",
+      "moves": [
+        "e4",
+        "e5",
+        "Nf3",
+        "Nc6",
+        "Bb5",
+        "Nf6",
+        "O-O",
+        "Nxe4",
+        "d4",
+        "Nd6",
+        "Bxc6",
+        "dxc6",
+        "dxe5",
+        "Nf5",
+        "Qxd8+",
+        "Kxd8"
+      ],
+      "notes": {
+        "5": "Instead of kicking the bishop, Black develops the knight and invites White to prove the pin matters.",
+        "7": "Taking the e4 pawn is well known to be safe here because White cannot hold onto the extra material.",
+        "10": "Trading the bishop for the knight doubles Black's pawns, the main point behind heading into this endgame.",
+        "14": "The queens come off the board early, giving the position its name: the famous Berlin endgame that neutralized the world's best attacking players."
+      },
+      "idea": "A super-solid defensive structure for Black where White keeps only a tiny, long-term structural edge in a queenless middlegame."
+    },
+    {
+      "id": "exchange-variation",
+      "name": "Exchange Variation",
+      "moves": [
+        "e4",
+        "e5",
+        "Nf3",
+        "Nc6",
+        "Bb5",
+        "a6",
+        "Bxc6",
+        "dxc6",
+        "O-O",
+        "f6",
+        "d4",
+        "exd4",
+        "Nxd4",
+        "c5",
+        "Nb3",
+        "Qxd1",
+        "Rxd1"
+      ],
+      "notes": {
+        "6": "White trades the bishop for the knight right away, giving up the bishop pair in exchange for a long-term structural target: Black's doubled c-pawns.",
+        "9": "Supporting e5 with f6 is the solid, time-tested choice, though it slightly weakens the kingside light squares.",
+        "15": "With queens traded, White aims to reach an endgame where the healthy kingside pawn majority can eventually create a passed pawn, while Black relies on the bishop pair for compensation."
+      },
+      "idea": "A strategic, often queenless approach where White banks on a long-term structural edge rather than a direct attack."
+    },
+    {
+      "id": "anti-marshall",
+      "name": "Anti-Marshall, a4",
+      "moves": [
+        "e4",
+        "e5",
+        "Nf3",
+        "Nc6",
+        "Bb5",
+        "a6",
+        "Ba4",
+        "Nf6",
+        "O-O",
+        "Be7",
+        "Re1",
+        "b5",
+        "Bb3",
+        "O-O",
+        "a4"
+      ],
+      "notes": {
+        "14": "Playing a4 immediately after castling is the modern way to sidestep the dangerous Marshall Attack gambit, forcing Black to react to the queenside pawn before committing to ...d5."
+      },
+      "idea": "A practical try that avoids deeply analyzed Marshall Attack theory while still fighting for the main-line advantage."
+    },
+    {
+      "id": "worrall-attack",
+      "name": "Worrall Attack",
+      "moves": [
+        "e4",
+        "e5",
+        "Nf3",
+        "Nc6",
+        "Bb5",
+        "a6",
+        "Ba4",
+        "Nf6",
+        "Qe2",
+        "b5",
+        "Bb3",
+        "Be7",
+        "c3",
+        "O-O",
+        "O-O",
+        "d6"
+      ],
+      "notes": {
+        "8": "Playing Qe2 before castling keeps the option of queenside castling open and supports a future e4-e5 push without blocking the rook on e1."
+      },
+      "idea": "An alternative move order that reaches similar structures to the main line while keeping extra flexibility for the queen and rooks."
+    },
+    {
+      "id": "modern-steinitz",
+      "name": "Modern Steinitz Defense Treatment",
+      "moves": [
+        "e4",
+        "e5",
+        "Nf3",
+        "Nc6",
+        "Bb5",
+        "a6",
+        "Ba4",
+        "d6",
+        "c3",
+        "Bd7",
+        "d4",
+        "Nf6",
+        "Nbd2",
+        "Be7",
+        "O-O",
+        "O-O",
+        "Re1"
+      ],
+      "notes": {
+        "7": "Playing d6 immediately keeps things solid and flexible, supporting e5 before deciding where the king bishop belongs.",
+        "10": "White claims the full center with d4 while Black has not yet committed the knight away from blocking the bishop on d7."
+      },
+      "idea": "A quieter structure for White to meet the solid Modern Steinitz setup with a comfortable space advantage."
+    }
+  ],
+  "traps": [
+    {
+      "id": "noahs-ark-trap",
+      "name": "Noah's Ark Trap",
+      "moves": [
+        "e4",
+        "e5",
+        "Nf3",
+        "Nc6",
+        "Bb5",
+        "a6",
+        "Ba4",
+        "b5",
+        "Bb3",
+        "d6",
+        "d4",
+        "Nxd4",
+        "Nxd4",
+        "exd4",
+        "Qxd4",
+        "c5",
+        "Qd3",
+        "c4"
+      ],
+      "notes": {
+        "8": "The bishop looks safely placed on b3, pointing at f7, but it has quietly run out of retreat squares behind its own pawns.",
+        "14": "Winning the pawn back looks completely natural here.",
+        "17": "This pawn push is the point: the bishop on b3 has nowhere left to go."
+      },
+      "explain": "After 9.d4 Nxd4 10.Nxd4 exd4 11.Qxd4 c5 12.Qd3 c4!, the bishop on b3 is trapped: it cannot retreat to a4 or c2 because its own a-pawn and c-pawn block those squares, and 13...cxb3 wins the piece next move. This is one of the oldest and most famous traps in all of chess — always remember the Spanish bishop can be boxed in by its own pawns if White pushes d4 too early with b5 and d6 already played."
+    },
+    {
+      "id": "alapin-gambit-trick",
+      "name": "Exchange Variation, Alapin Gambit",
+      "moves": [
+        "e4",
+        "e5",
+        "Nf3",
+        "Nc6",
+        "Bb5",
+        "a6",
+        "Bxc6",
+        "dxc6",
+        "O-O",
+        "Bg4",
+        "h3",
+        "h5",
+        "hxg4",
+        "hxg4",
+        "Ng5",
+        "Qxg5"
+      ],
+      "notes": {
+        "11": "Instead of retreating the bishop, Black offers it for a dangerous attack down the open h-file.",
+        "14": "This retreat looks forced since the knight on f3 is attacked, but it runs straight into a tactic.",
+        "15": "The queen simply takes the undefended knight, and Black ends up with excellent compensation for the piece thanks to White's exposed king."
+      },
+      "explain": "If White grabs the piece with 13.hxg4 hxg4, the knight on f3 has to move, but 14.Ng5?? hangs it outright to 14...Qxg5 since nothing defends g5. White should instead play 14.Nfd2 or similar, tucking the knight away safely — a reminder to always check that a square is actually safe before retreating a piece there."
+    }
+  ],
+  "plans": {
+    "white": [
+      "Build the Spanish center with c3 and d4 while keeping the bishop on the a2-g8 or b1-h7 diagonal.",
+      "In closed positions, regroup knights to f1-g3 or d2-f1-e3 before breaking in the center.",
+      "In the Exchange and Berlin lines, play patiently for the long-term structural edge rather than forcing matters."
+    ],
+    "black": [
+      "Equalize space with a well-prepared ...d5 or settle for the super-solid Berlin endgame.",
+      "Keep the king safe and avoid releasing central tension before pieces are ready.",
+      "Watch for tactics along the a4-e8 and a2-g8 diagonals tied to the pin on c6."
+    ]
+  },
+  "mistakes": [
+    "Pushing d4 while the bishop on b3 is already boxed in by ...b5 and ...d6, walking into the Noah's Ark Trap.",
+    "Grabbing a greedy pawn in the Marshall Attack without knowing the resulting attack is dangerous.",
+    "Trading on c6 without a clear plan to exploit the resulting doubled pawns.",
+    "Retreating a piece to a square without checking if it is actually defended."
+  ]
+}
