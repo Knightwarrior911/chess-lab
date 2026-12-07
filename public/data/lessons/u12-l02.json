@@ -1,0 +1,121 @@
+{
+ "id": "u12-l02",
+ "unit": "u12",
+ "title": "Deflection",
+ "level": "intermediate",
+ "minutes": 7,
+ "summary": "Lure a defender away from its post.",
+ "objectives": [],
+ "steps": [
+  {
+   "t": "say",
+   "say": "Deflection forces a defending piece to leave its job, usually with a check or a capture it must answer. Once it moves, what it was guarding collapses.",
+   "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+  },
+  {
+   "t": "demo",
+   "fen": "5rk1/1pp3pp/3p4/3PpN2/r3P1P1/4P3/1PP5/5RK1 w - - 0 22",
+   "say": "Here is an example from a real game. White to move. Watch the idea.",
+   "moves": [
+    "Ne7+",
+    "Kh8",
+    "Rxf8#"
+   ],
+   "notes": [
+    null,
+    null,
+    "And that is the idea in action."
+   ],
+   "arrows": [
+    [
+     "f5",
+     "e7",
+     "g"
+    ]
+   ],
+   "orient": "white"
+  },
+  {
+   "t": "find",
+   "fen": "1k1r4/pN1p1p1Q/1p2p1r1/8/8/8/PPP2bPP/2KRqB1R b - - 2 23",
+   "say": "Black to move. Deflect the defender.",
+   "line": [
+    "Be3+",
+    "Kb1",
+    "Qxd1#"
+   ],
+   "hint": "Look at your bishop on f2.",
+   "ok": "Great work.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "6k1/R1p2ppp/3b4/4pN2/4n2P/6P1/P1r2PK1/8 w - - 1 29",
+   "say": "White to move. Deflect the defender.",
+   "line": [
+    "Ra8+",
+    "Bf8",
+    "Ne7+",
+    "Kh8",
+    "Rxf8#"
+   ],
+   "hint": "Look at your rook on a7.",
+   "ok": "Well done.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "4r1k1/5q2/Q7/1p5p/8/5B1P/PP3PP1/6K1 b - - 0 36",
+   "say": "Black to move. Deflect the defender.",
+   "line": [
+    "Re1+",
+    "Kh2",
+    "Qf4+",
+    "g3",
+    "Qxf3"
+   ],
+   "hint": "Look at your rook on e8.",
+   "ok": "Great work.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "4b3/8/2p1pk2/3p2R1/1P1P2K1/2P3BP/6r1/8 b - - 2 39",
+   "say": "Black to move. Deflect the defender.",
+   "line": [
+    "Rxg3+",
+    "Kxg3",
+    "Kxg5"
+   ],
+   "hint": "Look at your rook on g2.",
+   "ok": "Perfect.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "4k3/6Bb/3P1p1P/p1N2p2/8/2K5/r5p1/8 w - - 0 47",
+   "say": "White to move. Deflect the defender.",
+   "line": [
+    "d7+",
+    "Ke7",
+    "Bxf6+",
+    "Kxf6",
+    "d8=Q+"
+   ],
+   "hint": "Look at your pawn on d6.",
+   "ok": "Well done.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "say",
+   "say": "If a piece guards something important, give it a reason to move."
+  }
+ ],
+ "practice": {
+  "themes": [
+   "deflection"
+  ],
+  "ratingOffset": 0,
+  "count": 10
+ }
+}

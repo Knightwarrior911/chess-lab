@@ -1,0 +1,121 @@
+{
+ "id": "u12-l03",
+ "unit": "u12",
+ "title": "Attraction and Decoy",
+ "level": "intermediate",
+ "minutes": 7,
+ "summary": "Drag a piece onto a fatal square.",
+ "objectives": [],
+ "steps": [
+  {
+   "t": "say",
+   "say": "Attraction, also called a decoy, is the opposite of deflection: you sacrifice to pull an enemy piece, very often the king, onto a square where it can be forked, mated or skewered.",
+   "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+  },
+  {
+   "t": "demo",
+   "fen": "5r1k/p1r3pp/1p1pBp2/2pPbP1R/Q7/6PP/5q2/7K w - - 0 33",
+   "say": "Here is an example from a real game. White to move. Watch the idea.",
+   "moves": [
+    "Rxh7+",
+    "Kxh7",
+    "Qh4#"
+   ],
+   "notes": [
+    null,
+    null,
+    "And that is the idea in action."
+   ],
+   "arrows": [
+    [
+     "h5",
+     "h7",
+     "g"
+    ]
+   ],
+   "orient": "white"
+  },
+  {
+   "t": "find",
+   "fen": "4r3/1p4pp/1pp1k3/3pr3/8/2P5/1P3RPP/4R1K1 w - - 2 29",
+   "say": "White to move. Lure the enemy piece onto a bad square.",
+   "line": [
+    "Rxe5+",
+    "Kxe5",
+    "Re2+"
+   ],
+   "hint": "Look at your rook on e1.",
+   "ok": "Nicely found.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "8/6k1/p2p2p1/1p1Bp2p/5rq1/2P1Q3/PP4PP/5RK1 b - - 5 27",
+   "say": "Black to move. Lure the enemy piece onto a bad square.",
+   "line": [
+    "Rxf1+",
+    "Kxf1",
+    "Qd1+",
+    "Kf2",
+    "Qxd5"
+   ],
+   "hint": "Look at your rook on f4.",
+   "ok": "That's it.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "5rk1/1p4p1/2p1p3/4N1Np/1P1r4/P7/6P1/5RK1 w - - 0 31",
+   "say": "White to move. Lure the enemy piece onto a bad square.",
+   "line": [
+    "Rxf8+",
+    "Kxf8",
+    "Nxe6+"
+   ],
+   "hint": "Look at your rook on f1.",
+   "ok": "Exactly right.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "8/8/4p3/5pQ1/3nk3/6PP/5PK1/2r5 b - - 0 39",
+   "say": "Black to move. Lure the enemy piece onto a bad square.",
+   "line": [
+    "Rg1+",
+    "Kxg1",
+    "Nf3+",
+    "Kg2",
+    "Nxg5"
+   ],
+   "hint": "Look at your rook on c1.",
+   "ok": "Nicely found.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "r1b1kr2/3p3p/pq4p1/1p6/1n1NP3/PP2Q3/3N1P1P/R3K2R b KQq - 0 18",
+   "say": "Black to move. Lure the enemy piece onto a bad square.",
+   "line": [
+    "Qxd4",
+    "Qxd4",
+    "Nc2+",
+    "Ke2",
+    "Nxd4+"
+   ],
+   "hint": "Look at your queen on b6.",
+   "ok": "That's it.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "say",
+   "say": "Imagine the enemy king or queen on a different square. If a tactic would work there, find a sacrifice that drags it there."
+  }
+ ],
+ "practice": {
+  "themes": [
+   "attraction"
+  ],
+  "ratingOffset": 0,
+  "count": 10
+ }
+}

@@ -1,0 +1,119 @@
+{
+ "id": "u31-l01",
+ "unit": "u31",
+ "title": "Converting a Winning Position",
+ "level": "master",
+ "minutes": 7,
+ "summary": "Win cleanly.",
+ "objectives": [],
+ "steps": [
+  {
+   "t": "say",
+   "say": "In a winning position, look for the clearest route, not the prettiest. Eliminate counterplay, trade attackers, and calculate forcing lines to the end.",
+   "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+  },
+  {
+   "t": "demo",
+   "fen": "1k5r/1b3p2/3p1b1p/2qPpNpP/1p2Q1P1/1P1B1P2/1KP5/3R4 b - - 2 33",
+   "say": "Here is an example from a real game. Black to move. Watch the idea.",
+   "moves": [
+    "Bxd5",
+    "Bc4",
+    "Bxe4"
+   ],
+   "notes": [
+    null,
+    null,
+    "And that is the idea in action."
+   ],
+   "arrows": [
+    [
+     "b7",
+     "d5",
+     "g"
+    ]
+   ],
+   "orient": "black"
+  },
+  {
+   "t": "find",
+   "fen": "6k1/b1pb4/p2p3p/1p1P1pp1/1P1p1Bq1/P2P2P1/2PQ1P1P/5BK1 w - - 0 27",
+   "say": "White to move. Find the cleanest win.",
+   "line": [
+    "Be2",
+    "gxf4",
+    "Bxg4"
+   ],
+   "hint": "Look at your bishop on f1.",
+   "ok": "Nicely found.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "5r2/6k1/3p2p1/1p2p2p/1P6/1Q1Pq1N1/6K1/5R2 b - - 0 31",
+   "say": "Black to move. Find the cleanest win.",
+   "line": [
+    "h4",
+    "Nh5+",
+    "gxh5"
+   ],
+   "hint": "Look at your pawn on h5.",
+   "ok": "Exactly right.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "3rRnk1/pp4p1/2p3pq/3p3P/6b1/2P5/PPQ3P1/1K5R w - - 0 32",
+   "say": "White to move. Find the cleanest win.",
+   "line": [
+    "Rxd8",
+    "Qg5",
+    "Rxf8+"
+   ],
+   "hint": "Look at your rook on e8.",
+   "ok": "Well done.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "8/p1k1bp2/1p4pp/4Pp2/2p1K1P1/P1P1B3/1P4P1/8 w - - 0 31",
+   "say": "White to move. Find the cleanest win.",
+   "line": [
+    "gxf5",
+    "gxf5+",
+    "Kxf5",
+    "h5",
+    "e6",
+    "fxe6+",
+    "Kxe6"
+   ],
+   "hint": "Look at your pawn on g4.",
+   "ok": "Great work.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "r4kr1/p2b2pR/2p1p3/3pP1QB/3P1P2/2P3R1/P1q3P1/6K1 b - - 5 29",
+   "say": "Black to move. Find the cleanest win.",
+   "line": [
+    "Qb1+",
+    "Bd1",
+    "Qxh7"
+   ],
+   "hint": "Look at your queen on c2.",
+   "ok": "Exactly right.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "say",
+   "say": "Clear and safe beats brilliant and risky."
+  }
+ ],
+ "practice": {
+  "themes": [
+   "crushing"
+  ],
+  "ratingOffset": 0,
+  "count": 10
+ }
+}

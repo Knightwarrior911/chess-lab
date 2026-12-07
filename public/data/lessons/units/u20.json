@@ -1,0 +1,14 @@
+{
+ "id": "u20",
+ "title": "Rook Endgames II",
+ "level": "advanced",
+ "order": 20,
+ "description": "Practical rook endings: activity, rook against pawns, rook against minor piece and four against three on one wing.",
+ "lessons": [
+  "u20-l01",
+  "u20-l02",
+  "u20-l03",
+  "u20-l04",
+  "u20-l05"
+ ]
+}

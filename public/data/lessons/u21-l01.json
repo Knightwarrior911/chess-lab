@@ -1,0 +1,123 @@
+{
+ "id": "u21-l01",
+ "unit": "u21",
+ "title": "Bishop Endgames",
+ "level": "advanced",
+ "minutes": 7,
+ "summary": "Good bishops, bad bishops.",
+ "objectives": [],
+ "steps": [
+  {
+   "t": "say",
+   "say": "A bishop is good when your pawns stand on the opposite colour, leaving its diagonals open. Place your pawns on squares your bishop does not control, and attack enemy pawns fixed on your bishop's colour.",
+   "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+  },
+  {
+   "t": "demo",
+   "fen": "2k5/2P5/1P6/3K4/7b/p7/8/8 w - - 0 48",
+   "say": "Here is an example from a real game. White to move. Watch the idea.",
+   "moves": [
+    "Kc6",
+    "a2",
+    "b7#"
+   ],
+   "notes": [
+    null,
+    null,
+    "And that is the idea in action."
+   ],
+   "arrows": [
+    [
+     "d5",
+     "c6",
+     "g"
+    ]
+   ],
+   "orient": "white"
+  },
+  {
+   "t": "find",
+   "fen": "8/1b3pp1/2p1k2p/2P1p3/1PK5/6P1/4BPP1/8 b - - 4 32",
+   "say": "Black to move. Find the best move.",
+   "line": [
+    "Ba6+",
+    "b5",
+    "Bxb5+",
+    "Kb4",
+    "Bxe2"
+   ],
+   "hint": "Look at your bishop on b7.",
+   "ok": "Perfect.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "8/7B/4bk2/p1p2p2/5PpP/1PK3P1/2P5/8 b - - 4 43",
+   "say": "Black to move. Find the best move.",
+   "line": [
+    "Kg7",
+    "Bxf5",
+    "Bxf5"
+   ],
+   "hint": "Look at your king on f6.",
+   "ok": "Nicely found.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "8/8/6B1/ppk4p/2p2P2/P1K1p1P1/1PP4P/8 b - - 1 33",
+   "say": "Black to move. Find the best move.",
+   "line": [
+    "b4+",
+    "axb4+",
+    "axb4#"
+   ],
+   "hint": "Look at your pawn on b5.",
+   "ok": "Nicely found.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "8/4k3/3p1p2/1p5p/1P1KP1b1/4P3/6P1/3B4 w - - 0 44",
+   "say": "White to move. Find the best move.",
+   "line": [
+    "Bxg4",
+    "hxg4",
+    "Kd5",
+    "Kd7",
+    "g3"
+   ],
+   "hint": "Look at your bishop on d1.",
+   "ok": "Well done.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "8/8/3k4/1p2p1p1/1Pb4p/3BKP1P/6P1/8 b - - 6 44",
+   "say": "Black to move. Find the best move.",
+   "line": [
+    "Bxd3",
+    "Kxd3",
+    "Kd5",
+    "Kc3",
+    "e4",
+    "fxe4+",
+    "Kxe4"
+   ],
+   "hint": "Look at your bishop on c4.",
+   "ok": "Great work.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "say",
+   "say": "Pawns on the opposite colour to your bishop make it strong."
+  }
+ ],
+ "practice": {
+  "themes": [
+   "bishopEndgame"
+  ],
+  "ratingOffset": 0,
+  "count": 10
+ }
+}

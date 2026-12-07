@@ -1,7 +1,7 @@
 // Chess Lab service worker — offline-first shell + assets, network-first HTML,
 // never caches /api/ (progress sync must always hit the network or fail loudly).
 
-const VERSION = 'v1';
+const VERSION = 'v2';
 const CACHE = `chesslab-${VERSION}`;
 const PRECACHE_URLS = [
   '/',

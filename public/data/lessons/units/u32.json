@@ -1,0 +1,16 @@
+{
+ "id": "u32",
+ "title": "Learning from the Classics",
+ "level": "master",
+ "order": 32,
+ "description": "Narrated walkthroughs of the most famous games ever played.",
+ "lessons": [
+  "u32-l01",
+  "u32-l02",
+  "u32-l03",
+  "u32-l04",
+  "u32-l05",
+  "u32-l06",
+  "u32-l07"
+ ]
+}

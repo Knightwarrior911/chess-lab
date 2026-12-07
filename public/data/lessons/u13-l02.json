@@ -1,0 +1,119 @@
+{
+ "id": "u13-l02",
+ "unit": "u13",
+ "title": "Clearance",
+ "level": "advanced",
+ "minutes": 7,
+ "summary": "Get your own piece out of the way.",
+ "objectives": [],
+ "steps": [
+  {
+   "t": "say",
+   "say": "Sometimes your own piece stands on the square or line another piece needs. A clearance sacrifice moves it away with tempo, opening the line for the decisive blow.",
+   "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+  },
+  {
+   "t": "demo",
+   "fen": "2r2rk1/pb3pp1/1p1qp3/2b4R/6N1/2P4P/P1P2PP1/R2Q2K1 w - - 2 20",
+   "say": "Here is an example from a real game. White to move. Watch the idea.",
+   "moves": [
+    "Nf6+",
+    "gxf6",
+    "Qg4#"
+   ],
+   "notes": [
+    null,
+    null,
+    "And that is the idea in action."
+   ],
+   "arrows": [
+    [
+     "g4",
+     "f6",
+     "g"
+    ]
+   ],
+   "orient": "white"
+  },
+  {
+   "t": "find",
+   "fen": "8/p1p3pp/1bN2k2/3B2r1/4P2K/2P3R1/PP3r2/R7 b - - 8 32",
+   "say": "Black to move. Clear the way.",
+   "line": [
+    "Rh2+",
+    "Rh3",
+    "Bf2#"
+   ],
+   "hint": "Look at your rook on f2.",
+   "ok": "Great work.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "2r3k1/6pp/p3pq2/1p3p2/3P4/1PrB1P2/P4QR1/3R2K1 b - - 4 34",
+   "say": "Black to move. Clear the way.",
+   "line": [
+    "Rxd3",
+    "Rxd3",
+    "Rc1+",
+    "Qf1",
+    "Rxf1+"
+   ],
+   "hint": "Look at your rook on c3.",
+   "ok": "Well done.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "1r3rk1/Q1pq1p2/4pb2/3p3p/3P1PpP/2P3B1/PP4P1/4RRK1 b - - 0 24",
+   "say": "Black to move. Clear the way.",
+   "line": [
+    "Ra8",
+    "Qb7",
+    "Rfb8",
+    "Qxb8+",
+    "Rxb8"
+   ],
+   "hint": "Look at your rook on b8.",
+   "ok": "Great work.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "1r3r1k/p4p2/2p1p1Rp/8/3P4/2PQ3P/P5PK/1Bq5 w - - 1 27",
+   "say": "White to move. Clear the way.",
+   "line": [
+    "Rg8+",
+    "Rxg8",
+    "Qh7#"
+   ],
+   "hint": "Look at your rook on g6.",
+   "ok": "Great work.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "8/7R/1r2p1k1/1p4p1/2pP1p2/P1P1b1r1/1PK1R1B1/8 w - - 2 39",
+   "say": "White to move. Clear the way.",
+   "line": [
+    "Be4+",
+    "Kf6",
+    "Reh2"
+   ],
+   "hint": "Look at your bishop on g2.",
+   "ok": "Exactly right.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "say",
+   "say": "If a great square is occupied by your own piece, move it with a threat."
+  }
+ ],
+ "practice": {
+  "themes": [
+   "clearance"
+  ],
+  "ratingOffset": 0,
+  "count": 10
+ }
+}

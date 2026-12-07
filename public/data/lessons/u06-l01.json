@@ -1,0 +1,170 @@
+{
+ "id": "u06-l01",
+ "unit": "u06",
+ "title": "Fight for the Centre",
+ "level": "beginner",
+ "minutes": 6,
+ "summary": "Why the four central squares matter and how pawns claim them.",
+ "objectives": [
+  "Name the four central squares",
+  "Use pawns to claim space",
+  "Punish opponents who ignore the centre"
+ ],
+ "steps": [
+  {
+   "t": "say",
+   "say": "The four squares in the middle of the board, d four, e four, d five and e five, are the centre. Pieces placed there reach the most squares and can switch quickly between both sides of the board.",
+   "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+   "marks": [
+    [
+     "d4",
+     "y"
+    ],
+    [
+     "e4",
+     "y"
+    ],
+    [
+     "d5",
+     "y"
+    ],
+    [
+     "e5",
+     "y"
+    ]
+   ]
+  },
+  {
+   "t": "say",
+   "say": "The most popular first move, pawn to e four, grabs a central square and opens lines for the queen and the light-squared bishop.",
+   "fen": "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1",
+   "arrows": [
+    [
+     "d1",
+     "h5",
+     "g"
+    ],
+    [
+     "f1",
+     "a6",
+     "g"
+    ]
+   ]
+  },
+  {
+   "t": "say",
+   "say": "Black answers in kind with pawn to e five, and White adds the knight to f three, attacking the pawn and developing toward the centre at the same time. Every move works for the centre.",
+   "fen": "rnbqkbnr/pppp1ppp/8/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R b KQkq - 1 2",
+   "arrows": [
+    [
+     "f3",
+     "e5",
+     "r"
+    ]
+   ]
+  },
+  {
+   "t": "say",
+   "say": "When both centre pawns stand side by side, like White pawns on d four and e four, we call it an ideal centre. It takes space and pushes enemy pieces back.",
+   "fen": "rnbqkbnr/pppp1ppp/4p3/8/3PP3/8/PPP2PPP/RNBQKBNR b KQkq - 0 2",
+   "marks": [
+    [
+     "d4",
+     "y"
+    ],
+    [
+     "e4",
+     "y"
+    ]
+   ]
+  },
+  {
+   "t": "quiz",
+   "q": "Which of these is a central square?",
+   "choices": [
+    "a4",
+    "e5",
+    "h7",
+    "b2"
+   ],
+   "answer": 1,
+   "explain": "e five is one of the four central squares, together with d four, e four and d five."
+  },
+  {
+   "t": "demo",
+   "fen": "rn2kb1r/pb3ppp/8/1Pp3B1/4p3/5N2/Pq3PPP/R2QKB1R w KQkq - 0 11",
+   "say": "Here is an example from a real game. White to move. Watch the idea.",
+   "moves": [
+    "Qd8#"
+   ],
+   "notes": [
+    "And that is the idea in action."
+   ],
+   "arrows": [
+    [
+     "d1",
+     "d8",
+     "g"
+    ]
+   ],
+   "orient": "white"
+  },
+  {
+   "t": "find",
+   "fen": "r2qk1nr/3n1ppb/p2bp3/1p1pN1P1/5Q2/2N1P3/PP1P1P2/R1B1KB1R w KQkq - 2 13",
+   "say": "White to move. Opening mistakes can be punished. Find the move that wins material.",
+   "line": [
+    "Qxf7#"
+   ],
+   "hint": "Look at your queen on f4.",
+   "ok": "That's it.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "r1b2rk1/1ppp1ppp/p2b1B2/4q3/3NP3/1PN5/1PP2PPP/R2Q1RK1 b - - 0 13",
+   "say": "Black to move. Opening mistakes can be punished. Find the move that wins material.",
+   "line": [
+    "Qxh2#"
+   ],
+   "hint": "Look at your queen on e5.",
+   "ok": "Exactly right.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "r1q2rk1/1p1bpp1p/p1np2p1/2p2P1n/2BbP3/P1NP3P/1PPB2PN/R2Q1R1K b - - 2 13",
+   "say": "Black to move. Opening mistakes can be punished. Find the move that wins material.",
+   "line": [
+    "Ng3#"
+   ],
+   "hint": "Look at your knight on h5.",
+   "ok": "Nicely found.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "rnb1k2r/pp1p1ppp/1qp5/4p3/4P1n1/1B1PBN2/PPP1K1PP/RN1Q3R b kq - 5 8",
+   "say": "Black to move. Opening mistakes can be punished. Find the move that wins material.",
+   "line": [
+    "Qxe3+",
+    "Kf1",
+    "Qf2#"
+   ],
+   "hint": "Look at your queen on b6.",
+   "ok": "Great work.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "say",
+   "say": "Remember: start with a central pawn, develop toward the centre, and when your opponent neglects the centre or leaves something loose, take advantage."
+  }
+ ],
+ "practice": {
+  "themes": [
+   "opening"
+  ],
+  "ratingOffset": -100,
+  "count": 10
+ }
+}

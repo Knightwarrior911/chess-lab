@@ -1,0 +1,129 @@
+{
+ "id": "u18-l06",
+ "unit": "u18",
+ "title": "Pawn Endings: Harder Cases",
+ "level": "intermediate",
+ "minutes": 8,
+ "summary": "Mixed pawn endgame calculation.",
+ "objectives": [],
+ "steps": [
+  {
+   "t": "say",
+   "say": "Pawn endings are pure calculation: there are no pieces to hide mistakes. Combine opposition, breakthroughs and counting to find the winning path.",
+   "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+  },
+  {
+   "t": "demo",
+   "fen": "8/1p4p1/p5p1/PPPk1p2/7P/2K5/8/8 w - - 1 52",
+   "say": "Here is an example from a real game. White to move. Watch the idea.",
+   "moves": [
+    "c6",
+    "Kd6",
+    "cxb7",
+    "Kc7",
+    "bxa6"
+   ],
+   "notes": [
+    null,
+    null,
+    null,
+    null,
+    "And that is the idea in action."
+   ],
+   "arrows": [
+    [
+     "c5",
+     "c6",
+     "g"
+    ]
+   ],
+   "orient": "white"
+  },
+  {
+   "t": "find",
+   "fen": "8/p7/1p1k4/5p1p/5P2/8/PP3K1P/8 w - - 0 38",
+   "say": "White to move. Find the winning move.",
+   "line": [
+    "Kg3",
+    "Kd5",
+    "Kh4",
+    "Ke4",
+    "Kg5"
+   ],
+   "hint": "Look at your king on f2.",
+   "ok": "Nicely found.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "8/5p2/6p1/1p2k1P1/p2pP2p/PPpP1K1P/2P5/8 w - - 0 43",
+   "say": "White to move. Find the winning move.",
+   "line": [
+    "bxa4",
+    "bxa4",
+    "Kg4",
+    "Kd6",
+    "Kxh4"
+   ],
+   "hint": "Look at your pawn on b3.",
+   "ok": "That's it.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "8/8/8/2ppk3/2P4p/4K2P/2P5/8 b - - 0 47",
+   "say": "Black to move. Find the winning move.",
+   "line": [
+    "d4+",
+    "Kf2",
+    "Kf4"
+   ],
+   "hint": "Look at your pawn on d5.",
+   "ok": "Nicely found.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "8/p7/4k1p1/1p1p3p/3P2P1/1P3K2/P6P/8 w - - 0 32",
+   "say": "White to move. Find the winning move.",
+   "line": [
+    "gxh5",
+    "gxh5",
+    "Kf4",
+    "b4",
+    "Kg5"
+   ],
+   "hint": "Look at your pawn on g4.",
+   "ok": "Well done.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "8/5pp1/4p2p/2k1P3/4KP1P/6P1/8/8 b - - 0 66",
+   "say": "Black to move. Find the winning move.",
+   "line": [
+    "h5",
+    "Kd3",
+    "Kd5",
+    "Ke3",
+    "Kc4",
+    "Kd2",
+    "Kd4"
+   ],
+   "hint": "Look at your pawn on h6.",
+   "ok": "Perfect.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "say",
+   "say": "In pawn endings, calculate concretely. General rules help, but counting decides."
+  }
+ ],
+ "practice": {
+  "themes": [
+   "pawnEndgame"
+  ],
+  "ratingOffset": 0,
+  "count": 10
+ }
+}

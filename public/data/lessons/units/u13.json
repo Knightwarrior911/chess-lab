@@ -1,0 +1,16 @@
+{
+ "id": "u13",
+ "title": "Advanced Tactical Motifs",
+ "level": "advanced",
+ "order": 13,
+ "description": "Interference, clearance, X-rays, in-between moves, trapped pieces and quiet killer moves.",
+ "lessons": [
+  "u13-l01",
+  "u13-l02",
+  "u13-l03",
+  "u13-l04",
+  "u13-l05",
+  "u13-l06",
+  "u13-l07"
+ ]
+}

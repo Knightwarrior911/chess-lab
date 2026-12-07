@@ -1,0 +1,14 @@
+{
+ "id": "u21",
+ "title": "Minor Piece Endgames",
+ "level": "advanced",
+ "order": 21,
+ "description": "Bishop against knight, good and bad bishops, the wrong-coloured bishop, opposite- and same-coloured bishops, and knights against pawns.",
+ "lessons": [
+  "u21-l01",
+  "u21-l02",
+  "u21-l03",
+  "u21-l04",
+  "u21-l05"
+ ]
+}

@@ -1,0 +1,117 @@
+{
+ "id": "u24-l04",
+ "unit": "u24",
+ "title": "Converting an Extra Pawn",
+ "level": "expert",
+ "minutes": 7,
+ "summary": "Do not hurry.",
+ "objectives": [],
+ "steps": [
+  {
+   "t": "say",
+   "say": "When you are a pawn up, improve every piece before you push. Trade pieces, not pawns, and when the moment is right, trade into a pawn ending you have calculated to be winning.",
+   "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+  },
+  {
+   "t": "demo",
+   "fen": "6k1/pp4n1/2p2Q2/2P5/P2P1P2/2q5/2P3R1/4r1K1 w - - 2 31",
+   "say": "Here is an example from a real game. White to move. Watch the idea.",
+   "moves": [
+    "Kh2",
+    "Re7",
+    "Qxe7"
+   ],
+   "notes": [
+    null,
+    null,
+    "And that is the idea in action."
+   ],
+   "arrows": [
+    [
+     "g1",
+     "h2",
+     "g"
+    ]
+   ],
+   "orient": "white"
+  },
+  {
+   "t": "find",
+   "fen": "8/8/N1k5/p7/2p5/1P4P1/P6P/6K1 b - - 0 51",
+   "say": "Black to move. Find the most precise move.",
+   "line": [
+    "c3",
+    "b4",
+    "c2"
+   ],
+   "hint": "Look at your pawn on c4.",
+   "ok": "Well done.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "Q2qr3/1P6/KP6/5k2/8/8/8/8 w - - 1 73",
+   "say": "White to move. Find the most precise move.",
+   "line": [
+    "Qxd8",
+    "Rxd8",
+    "Ka7"
+   ],
+   "hint": "Look at your queen on a8.",
+   "ok": "Nicely found.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "6k1/5p1p/1r3p2/8/3P4/3N2P1/p4P1P/RrR3K1 b - - 4 31",
+   "say": "Black to move. Find the most precise move.",
+   "line": [
+    "Rxa1",
+    "Rxa1",
+    "Rb1+",
+    "Kg2",
+    "Rxa1"
+   ],
+   "hint": "Look at your rook on b1.",
+   "ok": "Perfect.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "8/8/2P1k3/8/8/p2P2Bp/K7/2b5 w - - 6 45",
+   "say": "White to move. Find the most precise move.",
+   "line": [
+    "d4",
+    "Bb2",
+    "d5+"
+   ],
+   "hint": "Look at your pawn on d3.",
+   "ok": "Great work.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "7k/1p1r2p1/p2P3p/2P5/P1P5/4B2P/1R4PK/4r3 w - - 3 38",
+   "say": "White to move. Find the most precise move.",
+   "line": [
+    "Rxb7",
+    "Rxb7",
+    "c6"
+   ],
+   "hint": "Look at your rook on b2.",
+   "ok": "Perfect.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "say",
+   "say": "Patience converts more extra pawns than speed."
+  }
+ ],
+ "practice": {
+  "themes": [
+   "endgame"
+  ],
+  "ratingOffset": 0,
+  "count": 10
+ }
+}

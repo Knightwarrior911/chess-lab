@@ -1,0 +1,123 @@
+{
+ "id": "u19-l04",
+ "unit": "u19",
+ "title": "Rooks Behind Passed Pawns",
+ "level": "intermediate",
+ "minutes": 7,
+ "summary": "Tarrasch's rule.",
+ "objectives": [],
+ "steps": [
+  {
+   "t": "say",
+   "say": "Siegbert Tarrasch said rooks belong behind passed pawns, whether yours or your opponent's. Behind your own pawn, the rook supports it more and more as it advances. Behind the enemy pawn, the rook gains activity as the pawn moves forward.",
+   "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+  },
+  {
+   "t": "demo",
+   "fen": "3r4/1P4p1/4k3/4p3/6P1/6K1/3p3P/3R4 w - - 1 44",
+   "say": "Here is an example from a real game. White to move. Watch the idea.",
+   "moves": [
+    "Rxd2",
+    "Rxd2",
+    "b8=Q"
+   ],
+   "notes": [
+    null,
+    null,
+    "And that is the idea in action."
+   ],
+   "arrows": [
+    [
+     "d1",
+     "d2",
+     "g"
+    ]
+   ],
+   "orient": "white"
+  },
+  {
+   "t": "find",
+   "fen": "7r/6RP/2p5/7K/2k5/1p6/5P2/8 b - - 1 50",
+   "say": "Black to move. Find the strongest move.",
+   "line": [
+    "b2",
+    "Rb7",
+    "Rxh7+",
+    "Rxh7",
+    "b1=Q"
+   ],
+   "hint": "Look at your pawn on b3.",
+   "ok": "Perfect.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "8/p4R2/8/1P6/P1K5/2P1rp2/4k3/8 b - - 0 52",
+   "say": "Black to move. Find the strongest move.",
+   "line": [
+    "f2",
+    "Rxf2+",
+    "Kxf2",
+    "b6",
+    "axb6"
+   ],
+   "hint": "Look at your pawn on f3.",
+   "ok": "Well done.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "8/8/4P3/8/1kp1RP2/1p4P1/3r2P1/2K5 b - - 4 50",
+   "say": "Black to move. Find the strongest move.",
+   "line": [
+    "b2+",
+    "Kxd2",
+    "b1=Q"
+   ],
+   "hint": "Look at your pawn on b3.",
+   "ok": "Exactly right.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "5k2/5pp1/8/P2R4/8/4p3/1PP2r2/2K5 b - - 0 33",
+   "say": "Black to move. Find the strongest move.",
+   "line": [
+    "Rf1+",
+    "Rd1",
+    "e2",
+    "Re1",
+    "Rxe1+"
+   ],
+   "hint": "Look at your rook on f2.",
+   "ok": "That's it.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "1R6/1P6/4p3/3p2P1/3P3p/4p1k1/1r6/5K2 w - - 0 45",
+   "say": "White to move. Find the strongest move.",
+   "line": [
+    "g6",
+    "h3",
+    "g7",
+    "Kf3",
+    "Rf8+"
+   ],
+   "hint": "Look at your pawn on g5.",
+   "ok": "Perfect.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "say",
+   "say": "Rooks behind passed pawns: the most useful rule in rook endgames."
+  }
+ ],
+ "practice": {
+  "themes": [
+   "rookEndgame"
+  ],
+  "ratingOffset": 0,
+  "count": 10
+ }
+}

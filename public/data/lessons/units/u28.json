@@ -1,0 +1,13 @@
+{
+ "id": "u28",
+ "title": "Bishops and Knights",
+ "level": "advanced",
+ "order": 28,
+ "description": "The bishop pair, good and bad bishops, knight outposts and choosing the right pieces to exchange.",
+ "lessons": [
+  "u28-l01",
+  "u28-l02",
+  "u28-l03",
+  "u28-l04"
+ ]
+}

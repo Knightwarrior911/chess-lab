@@ -1,0 +1,14 @@
+{
+ "id": "u11",
+ "title": "Discovered Attacks and Double Check",
+ "level": "intermediate",
+ "order": 11,
+ "description": "Unleash a hidden piece by moving the one in front of it: discovered attacks, discovered checks, double checks and the windmill.",
+ "lessons": [
+  "u11-l01",
+  "u11-l02",
+  "u11-l03",
+  "u11-l04",
+  "u11-l05"
+ ]
+}

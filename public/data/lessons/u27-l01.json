@@ -1,0 +1,139 @@
+{
+ "id": "u27-l01",
+ "unit": "u27",
+ "title": "The Isolated Queen Pawn",
+ "level": "advanced",
+ "minutes": 8,
+ "summary": "Dynamic strength or static weakness.",
+ "objectives": [],
+ "steps": [
+  {
+   "t": "say",
+   "say": "Black has an isolated pawn on d five: no pawn on the c or e files can ever defend it. In the middlegame it gives Black space and open lines for the pieces. In the endgame it becomes a target.",
+   "fen": "r1bq1rk1/pp2bppp/2n2n2/2pp4/3P4/2N2NP1/PP2PPBP/R1BQ1RK1 w - - 5 9",
+   "marks": [
+    [
+     "d5",
+     "y"
+    ]
+   ]
+  },
+  {
+   "t": "say",
+   "say": "The side with the isolated pawn wants active pieces and an attack, often supported by the pawn break d five to d four. The other side wants to blockade the square in front of the pawn, here d four, and trade pieces.",
+   "fen": "r1bq1rk1/pp2bppp/2n2n2/2pp4/3P4/2N2NP1/PP2PPBP/R1BQ1RK1 w - - 5 9",
+   "marks": [
+    [
+     "d4",
+     "y"
+    ]
+   ],
+   "arrows": [
+    [
+     "f3",
+     "d4",
+     "g"
+    ]
+   ]
+  },
+  {
+   "t": "quiz",
+   "q": "Which plan suits the side playing AGAINST the isolated pawn?",
+   "choices": [
+    "Open the position and attack the king",
+    "Blockade the square in front of the pawn and trade pieces",
+    "Advance the h-pawn immediately",
+    "Avoid all exchanges"
+   ],
+   "answer": 1,
+   "explain": "Blockade and simplification: fewer pieces means less dynamism for the isolated pawn and more pressure on it."
+  },
+  {
+   "t": "demo",
+   "fen": "r1b2rk1/4bppp/p3pn2/3p4/P4B2/2qB1Q2/5PPP/R4RK1 w - - 0 16",
+   "say": "Here is an example from a real game. White to move. Watch the idea.",
+   "moves": [
+    "Bxh7+",
+    "Kxh7",
+    "Qxc3"
+   ],
+   "notes": [
+    null,
+    null,
+    "And that is the idea in action."
+   ],
+   "arrows": [
+    [
+     "d3",
+     "h7",
+     "g"
+    ]
+   ],
+   "orient": "white"
+  },
+  {
+   "t": "find",
+   "fen": "6rr/ppqbkp1p/2p2p2/3P2n1/N2P4/3B4/PPQ2PPP/R4RK1 b - - 0 18",
+   "say": "Black to move. A position from a Queen's Gambit structure. Find the best move.",
+   "line": [
+    "Nf3+",
+    "Kh1",
+    "Qxh2#"
+   ],
+   "hint": "Look at your knight on g5.",
+   "ok": "Great work.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "rn3rk1/pp2qppp/2p5/3p4/3PN3/3QPN2/PP3PPP/R4RK1 b - - 0 12",
+   "say": "Black to move. A position from a Queen's Gambit structure. Find the best move.",
+   "line": [
+    "dxe4",
+    "Qa3",
+    "Qxa3"
+   ],
+   "hint": "Look at your pawn on d5.",
+   "ok": "Well done.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "1r3rk1/p1Q2p1p/5p2/8/2P3b1/P2Bq3/1P1R2PP/2K4R b - - 0 17",
+   "say": "Black to move. A position from a Queen's Gambit structure. Find the best move.",
+   "line": [
+    "Rxb2",
+    "Kxb2",
+    "Qxd2+"
+   ],
+   "hint": "Look at your rook on b8.",
+   "ok": "Perfect.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "2kr3r/p5pp/2p1pp2/1b1q4/1Q1P4/B4N2/P4PPP/2R3K1 w - - 0 19",
+   "say": "White to move. A position from a Queen's Gambit structure. Find the best move.",
+   "line": [
+    "Rc5",
+    "Qd7",
+    "Qxb5"
+   ],
+   "hint": "Look at your rook on c1.",
+   "ok": "Well done.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "say",
+   "say": "Isolated queen pawn: the owner plays for activity and attack; the opponent blockades and trades."
+  }
+ ],
+ "practice": {
+  "themes": [
+   "middlegame"
+  ],
+  "ratingOffset": 0,
+  "count": 10,
+  "opening": "queens-gambit-declined"
+ }
+}

@@ -1,0 +1,121 @@
+{
+ "id": "u22-l03",
+ "unit": "u22",
+ "title": "Perpetual Check",
+ "level": "advanced",
+ "minutes": 7,
+ "summary": "Save the game with endless checks.",
+ "objectives": [],
+ "steps": [
+  {
+   "t": "say",
+   "say": "When you are losing but the enemy king is exposed, a queen can often give check forever. That is a draw by repetition, and it saves many lost games.",
+   "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+  },
+  {
+   "t": "demo",
+   "fen": "8/5ppk/p7/4PqQp/7P/P7/6PK/8 b - - 3 34",
+   "say": "Here is an example from a real game. Black to move. Watch the idea.",
+   "moves": [
+    "Qxg5",
+    "hxg5",
+    "Kg6"
+   ],
+   "notes": [
+    null,
+    null,
+    "And that is the idea in action."
+   ],
+   "arrows": [
+    [
+     "f5",
+     "g5",
+     "g"
+    ]
+   ],
+   "orient": "black"
+  },
+  {
+   "t": "find",
+   "fen": "6k1/2p4p/p2q1Q2/1p6/4K3/8/PP5P/8 w - - 9 42",
+   "say": "White to move. Find the best move.",
+   "line": [
+    "Qxd6",
+    "cxd6",
+    "Kd5"
+   ],
+   "hint": "Look at your queen on f6.",
+   "ok": "Perfect.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "8/5kp1/pQ1P3p/2P5/5K2/5P1P/6P1/4q3 b - - 12 65",
+   "say": "Black to move. Find the best move.",
+   "line": [
+    "g5+",
+    "Kg4",
+    "Qh4+",
+    "Kf5",
+    "Qf4#"
+   ],
+   "hint": "Look at your pawn on g7.",
+   "ok": "Exactly right.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "8/5p1k/6p1/1pQ2q1p/1P5P/6P1/5P1K/8 w - - 5 59",
+   "say": "White to move. Find the best move.",
+   "line": [
+    "Qxf5",
+    "gxf5",
+    "Kg2",
+    "Kg6",
+    "Kf3"
+   ],
+   "hint": "Look at your queen on c5.",
+   "ok": "That's it.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "8/5p2/2p2p2/5qkp/3Q4/P3P1P1/5P2/4K3 w - - 9 44",
+   "say": "White to move. Find the best move.",
+   "line": [
+    "Qf4+",
+    "Kg6",
+    "Qxf5+"
+   ],
+   "hint": "Look at your queen on d4.",
+   "ok": "That's it.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "8/5ppk/7p/1QPp4/P1q5/7P/6PK/8 w - - 2 35",
+   "say": "White to move. Find the best move.",
+   "line": [
+    "Qxc4",
+    "dxc4",
+    "c6",
+    "c3",
+    "c7"
+   ],
+   "hint": "Look at your queen on b5.",
+   "ok": "Well done.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "say",
+   "say": "If you cannot win, see whether you can check forever."
+  }
+ ],
+ "practice": {
+  "themes": [
+   "queenEndgame"
+  ],
+  "ratingOffset": 0,
+  "count": 10
+ }
+}

@@ -1,0 +1,100 @@
+{
+ "id": "u14-l04",
+ "unit": "u14",
+ "title": "Arabian Mate",
+ "level": "intermediate",
+ "minutes": 6,
+ "summary": "The oldest recorded mating pattern.",
+ "objectives": [],
+ "steps": [
+  {
+   "t": "say",
+   "say": "The Arabian mate is over a thousand years old: a rook next to a cornered king, protected by a knight that also covers the escape square.",
+   "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+  },
+  {
+   "t": "demo",
+   "fen": "3r1bk1/1pRN4/p3p1p1/r7/4P2K/5P2/6P1/8 w - - 0 36",
+   "say": "Here is an example from a real game. White to move. Watch the idea.",
+   "moves": [
+    "Nf6+",
+    "Kh8",
+    "Rh7#"
+   ],
+   "notes": [
+    null,
+    null,
+    "And that is the idea in action."
+   ],
+   "arrows": [
+    [
+     "d7",
+     "f6",
+     "g"
+    ]
+   ],
+   "orient": "white"
+  },
+  {
+   "t": "find",
+   "fen": "3r2nr/5kp1/3b1p2/8/4Q3/4PnP1/PPP1N2P/RNB2R1K b - - 0 16",
+   "say": "Black to move. Find the Arabian mate.",
+   "line": [
+    "Rxh2#"
+   ],
+   "hint": "Look at your rook on h8.",
+   "ok": "Exactly right.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "8/5kpR/1p2p1r1/5p2/8/1P2Qn2/P4PBP/3q1N1K b - - 23 40",
+   "say": "Black to move. Find the Arabian mate.",
+   "line": [
+    "Qxf1+",
+    "Bxf1",
+    "Rg1#"
+   ],
+   "hint": "Look at your queen on d1.",
+   "ok": "Well done.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "6k1/1p3pp1/p3p2P/qr5P/3b1P2/P1nN1Q2/1PP3R1/K1B5 b - - 0 34",
+   "say": "Black to move. Find the Arabian mate.",
+   "line": [
+    "Qxa3+",
+    "bxa3",
+    "Rb1#"
+   ],
+   "hint": "Look at your queen on a5.",
+   "ok": "That's it.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "6k1/pppb2pp/3p4/3P1q2/2P5/P3QnPP/1P3rB1/R4R1K b - - 8 27",
+   "say": "Black to move. Find the Arabian mate.",
+   "line": [
+    "Qxh3+",
+    "Bxh3",
+    "Rh2#"
+   ],
+   "hint": "Look at your queen on f5.",
+   "ok": "Great work.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "say",
+   "say": "Rook beside the king, knight protecting it and covering the last square."
+  }
+ ],
+ "practice": {
+  "themes": [
+   "arabianMate"
+  ],
+  "ratingOffset": 0,
+  "count": 10
+ }
+}

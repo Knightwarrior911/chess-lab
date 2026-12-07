@@ -1,0 +1,88 @@
+{
+ "id": "u14-l03",
+ "unit": "u14",
+ "title": "Anastasia and Arabian Mates",
+ "level": "intermediate",
+ "minutes": 7,
+ "summary": "Knight and rook working together.",
+ "objectives": [],
+ "steps": [
+  {
+   "t": "say",
+   "say": "In the Arabian mate, a knight protects a rook that mates a king in the corner. In Anastasia's mate, a knight cuts off the king's escape while a rook or queen mates along the edge file.",
+   "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+  },
+  {
+   "t": "demo",
+   "fen": "5r2/pp2Nppk/2p5/4P3/4b1P1/1P6/1PP2R2/2K5 w - - 1 27",
+   "say": "Here is an example from a real game. White to move. Watch the idea.",
+   "moves": [
+    "Rh2#"
+   ],
+   "notes": [
+    "And that is the idea in action."
+   ],
+   "arrows": [
+    [
+     "f2",
+     "h2",
+     "g"
+    ]
+   ],
+   "orient": "white"
+  },
+  {
+   "t": "find",
+   "fen": "r1b2rk1/1p1p1pp1/p7/q2Np1p1/3n4/1Q6/PPP1B1PP/2K4R w - - 3 18",
+   "say": "White to move. Find the mate with knight and rook.",
+   "line": [
+    "Ne7+",
+    "Kh7",
+    "Qh3#"
+   ],
+   "hint": "Look at your knight on d5.",
+   "ok": "Nicely found.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "3q1r1k/4Nppp/p2P4/2pR4/2bbQP2/7P/6PK/8 w - - 0 29",
+   "say": "White to move. Find the mate with knight and rook.",
+   "line": [
+    "Qxh7+",
+    "Kxh7",
+    "Rh5#"
+   ],
+   "hint": "Look at your queen on e4.",
+   "ok": "Well done.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "1k1r4/ppp2p2/7r/4p3/8/1P1BP3/P1P1n1PP/R4R1K b - - 1 21",
+   "say": "Black to move. Find the mate with knight and rook.",
+   "line": [
+    "Rxh2+",
+    "Kxh2",
+    "Rh8+",
+    "Bh7",
+    "Rxh7#"
+   ],
+   "hint": "Look at your rook on h6.",
+   "ok": "Great work.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "say",
+   "say": "Knight plus rook or queen on the edge is a deadly team."
+  }
+ ],
+ "practice": {
+  "themes": [
+   "anastasiaMate",
+   "arabianMate"
+  ],
+  "ratingOffset": 0,
+  "count": 10
+ }
+}

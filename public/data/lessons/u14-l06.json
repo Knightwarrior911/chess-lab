@@ -1,0 +1,97 @@
+{
+ "id": "u14-l06",
+ "unit": "u14",
+ "title": "Hook and Dovetail Mates",
+ "level": "intermediate",
+ "minutes": 7,
+ "summary": "Rook, knight and pawn; queen on the diagonal.",
+ "objectives": [],
+ "steps": [
+  {
+   "t": "say",
+   "say": "In the hook mate, a rook protected by a knight, itself protected by a pawn, mates the king. In the dovetail mate, a queen right next to the king mates it while the king's own pieces block the escape squares behind it.",
+   "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+  },
+  {
+   "t": "demo",
+   "fen": "8/8/3npk1P/2P2q2/8/p7/6QK/8 w - - 2 74",
+   "say": "Here is an example from a real game. White to move. Watch the idea.",
+   "moves": [
+    "Qg7#"
+   ],
+   "notes": [
+    "And that is the idea in action."
+   ],
+   "arrows": [
+    [
+     "g2",
+     "g7",
+     "g"
+    ]
+   ],
+   "orient": "white"
+  },
+  {
+   "t": "find",
+   "fen": "8/1p3Q2/pP1kp3/q2p4/2n5/8/6PK/8 w - - 1 56",
+   "say": "White to move. Find the mate.",
+   "line": [
+    "Qc7#"
+   ],
+   "hint": "Look at your queen on f7.",
+   "ok": "Nicely found.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "3r3r/p1k4p/Pp3Np1/1Qpppb2/2Pq4/3P1B2/1PK3PP/2R1R3 b - - 1 25",
+   "say": "Black to move. Find the mate.",
+   "line": [
+    "Qxd3#"
+   ],
+   "hint": "Look at your queen on d4.",
+   "ok": "Exactly right.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "2k5/Qp5p/p1p1p1p1/3b2B1/1q6/3P4/PP4PP/5K2 w - - 3 30",
+   "say": "White to move. Find the mate.",
+   "line": [
+    "Qa8+",
+    "Kc7",
+    "Qd8#"
+   ],
+   "hint": "Look at your queen on a7.",
+   "ok": "Nicely found.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "r2q2rk/p4p1p/8/2pp3R/3b2Q1/8/PPP3PP/R1B4K w - - 5 21",
+   "say": "White to move. Find the mate.",
+   "line": [
+    "Rxh7+",
+    "Kxh7",
+    "Qh5+",
+    "Kg7",
+    "Qh6#"
+   ],
+   "hint": "Look at your rook on h5.",
+   "ok": "Well done.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "say",
+   "say": "Recognising the picture tells you where the mating move must go."
+  }
+ ],
+ "practice": {
+  "themes": [
+   "hookMate",
+   "dovetailMate"
+  ],
+  "ratingOffset": 0,
+  "count": 10
+ }
+}

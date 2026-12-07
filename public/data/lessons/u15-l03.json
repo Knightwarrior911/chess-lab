@@ -1,0 +1,101 @@
+{
+ "id": "u15-l03",
+ "unit": "u15",
+ "title": "Kill Box and Vukovic Mates",
+ "level": "advanced",
+ "minutes": 7,
+ "summary": "Rook and queen boxes; rook and knight on the edge.",
+ "objectives": [],
+ "steps": [
+  {
+   "t": "say",
+   "say": "In the kill box mate, a rook gives check next to the king while the queen covers the box of escape squares diagonally. In Vukovic's mate, a rook mates on the edge protected by a king or knight.",
+   "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+  },
+  {
+   "t": "demo",
+   "fen": "8/5pRp/p3pk2/8/1B1p4/P3Pq2/7P/2rQKR2 b - - 5 30",
+   "say": "Here is an example from a real game. Black to move. Watch the idea.",
+   "moves": [
+    "Rxd1#"
+   ],
+   "notes": [
+    "And that is the idea in action."
+   ],
+   "arrows": [
+    [
+     "c1",
+     "d1",
+     "g"
+    ]
+   ],
+   "orient": "black"
+  },
+  {
+   "t": "find",
+   "fen": "3q3k/2r3p1/4Qn1p/1B6/5P2/1P4P1/1KPN3P/r2R3R b - - 2 27",
+   "say": "Black to move. Find the mate.",
+   "line": [
+    "Qd4+",
+    "c3",
+    "Qxc3#"
+   ],
+   "hint": "Look at your queen on d8.",
+   "ok": "That's it.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "r1b1rkqQ/ppp5/2n5/4p3/4P3/3p4/PPP2PP1/RN2K2R w KQ - 2 18",
+   "say": "White to move. Find the mate.",
+   "line": [
+    "Qf6+",
+    "Qf7",
+    "Rh8#"
+   ],
+   "hint": "Look at your queen on h8.",
+   "ok": "Nicely found.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "5k1r/ppr2p2/4p3/q3P3/3RpPQ1/2P4p/PP5P/6K1 w - - 0 29",
+   "say": "White to move. Find the mate.",
+   "line": [
+    "Rd8+",
+    "Ke7",
+    "Qg5+",
+    "f6",
+    "Qxf6#"
+   ],
+   "hint": "Look at your rook on d4.",
+   "ok": "Perfect.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "r3r3/5Q2/p5pk/1pp3bp/3PPq2/2P4R/PP6/1K5R w - - 2 35",
+   "say": "White to move. Find the mate.",
+   "line": [
+    "Rxh5+",
+    "gxh5",
+    "Rxh5#"
+   ],
+   "hint": "Look at your rook on h3.",
+   "ok": "Nicely found.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "say",
+   "say": "Learn these pictures and you will spot mates in seconds."
+  }
+ ],
+ "practice": {
+  "themes": [
+   "killBoxMate",
+   "vukovicMate"
+  ],
+  "ratingOffset": 0,
+  "count": 10
+ }
+}

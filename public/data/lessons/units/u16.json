@@ -1,0 +1,15 @@
+{
+ "id": "u16",
+ "title": "Calculation and Defence",
+ "level": "expert",
+ "order": 16,
+ "description": "Candidate moves, forcing lines, visualisation and blunder-checking the opponent; plus defensive resources that save lost positions.",
+ "lessons": [
+  "u16-l01",
+  "u16-l02",
+  "u16-l03",
+  "u16-l04",
+  "u16-l05",
+  "u16-l06"
+ ]
+}

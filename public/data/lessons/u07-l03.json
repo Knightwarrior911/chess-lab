@@ -1,0 +1,121 @@
+{
+ "id": "u07-l03",
+ "unit": "u07",
+ "title": "Threats and How to Answer Them",
+ "level": "novice",
+ "minutes": 7,
+ "summary": "See what your opponent wants and stop it.",
+ "objectives": [],
+ "steps": [
+  {
+   "t": "say",
+   "say": "After every move your opponent makes, ask: what does this move threaten? It might attack a piece, prepare a check, or set up a mate.",
+   "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+  },
+  {
+   "t": "say",
+   "say": "There are several ways to meet a threat: move the attacked piece, defend it, block the attack, capture the attacker, or create a bigger threat of your own."
+  },
+  {
+   "t": "demo",
+   "fen": "8/8/1pP1n1p1/5k1p/2PK4/P5P1/5P1P/8 w - - 1 43",
+   "say": "Here is an example from a real game. White to move. Watch the idea.",
+   "moves": [
+    "Kd5",
+    "Nc7+",
+    "Kd6"
+   ],
+   "notes": [
+    null,
+    null,
+    "And that is the idea in action."
+   ],
+   "arrows": [
+    [
+     "d4",
+     "d5",
+     "g"
+    ]
+   ],
+   "orient": "white"
+  },
+  {
+   "t": "find",
+   "fen": "8/1p6/k1p5/q5Q1/5P2/8/5PK1/8 w - - 6 71",
+   "say": "White to move. Your opponent has a threat. Find the move that defends.",
+   "line": [
+    "Qxa5+",
+    "Kxa5",
+    "f5"
+   ],
+   "hint": "Look at your queen on g5.",
+   "ok": "Great work. Good defence saves games.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "7k/8/7Q/1p1p2K1/5P2/P5P1/7q/8 b - - 9 65",
+   "say": "Black to move. Your opponent has a threat. Find the move that defends.",
+   "line": [
+    "Qxh6+",
+    "Kxh6",
+    "d4"
+   ],
+   "hint": "Look at your queen on h2.",
+   "ok": "Well done. Good defence saves games.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "r3r3/1p1b3k/p2ppp1P/6pR/4q3/1BP5/PP2N3/1K4Q1 w - - 0 25",
+   "say": "White to move. Your opponent has a threat. Find the move that defends.",
+   "line": [
+    "Bc2",
+    "Qxc2+",
+    "Kxc2"
+   ],
+   "hint": "Look at your bishop on b3.",
+   "ok": "Perfect. Good defence saves games.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "8/8/8/P7/4k1P1/3Bp1KP/8/8 b - - 0 57",
+   "say": "Black to move. Your opponent has a threat. Find the move that defends.",
+   "line": [
+    "Kxd3",
+    "a6",
+    "e2",
+    "Kf2",
+    "Kd2"
+   ],
+   "hint": "Look at your king on e4.",
+   "ok": "Great work. Good defence saves games.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "5k2/3B4/1p3R2/5p1P/8/8/4prP1/1K6 b - - 1 40",
+   "say": "Black to move. Your opponent has a threat. Find the move that defends.",
+   "line": [
+    "Ke7",
+    "Re6+",
+    "Kxd7"
+   ],
+   "hint": "Look at your king on f8.",
+   "ok": "Perfect. Good defence saves games.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "say",
+   "say": "Always ask what your opponent threatens before you play your own idea."
+  }
+ ],
+ "practice": {
+  "themes": [
+   "defensiveMove"
+  ],
+  "ratingOffset": 0,
+  "count": 10
+ }
+}

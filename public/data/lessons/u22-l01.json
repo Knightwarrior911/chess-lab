@@ -1,0 +1,99 @@
+{
+ "id": "u22-l01",
+ "unit": "u22",
+ "title": "Queen Against a Pawn on the Seventh",
+ "level": "advanced",
+ "minutes": 8,
+ "summary": "Stair-step checks and the king approach.",
+ "objectives": [],
+ "steps": [
+  {
+   "t": "say",
+   "say": "A queen beats a centre or knight pawn on the seventh rank: check the king until it must stand in front of its pawn, then bring your own king one step closer. Repeat. With a bishop or rook pawn, stalemate tricks often save the defender.",
+   "fen": "8/8/8/8/8/8/3kp3/K6Q w - - 0 1",
+   "marks": [
+    [
+     "e1",
+     "y"
+    ]
+   ]
+  },
+  {
+   "t": "play",
+   "fen": "8/8/8/8/8/8/3kp3/K6Q w - - 0 1",
+   "say": "Win it: force the king in front of the pawn with checks, then bring your king closer each time.",
+   "goal": "win",
+   "maxMoves": 40,
+   "engine": {
+    "depth": 12
+   }
+  },
+  {
+   "t": "find",
+   "fen": "8/4qk2/6pp/p2P1p2/2P5/3Q2P1/5PKP/8 b - - 0 35",
+   "say": "Black to move. Find the best move.",
+   "line": [
+    "Qe4+",
+    "Qxe4",
+    "fxe4"
+   ],
+   "hint": "Look at your queen on e7.",
+   "ok": "Great work.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "8/6pk/1pQ2q1p/p2P4/8/P7/KP6/8 w - - 6 42",
+   "say": "White to move. Find the best move.",
+   "line": [
+    "Qxf6",
+    "gxf6",
+    "d6",
+    "Kg6",
+    "d7"
+   ],
+   "hint": "Look at your queen on c6.",
+   "ok": "Nicely found.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "8/8/6p1/2p1Q3/4p2k/2P5/6PK/1q6 w - - 0 36",
+   "say": "White to move. Find the best move.",
+   "line": [
+    "g3+",
+    "Kg4",
+    "Qf4+",
+    "Kh5",
+    "Qh4#"
+   ],
+   "hint": "Look at your pawn on g2.",
+   "ok": "Well done.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "6k1/5pp1/3Q2qp/3pP3/2pP4/2P3P1/6P1/6K1 b - - 2 42",
+   "say": "Black to move. Find the best move.",
+   "line": [
+    "Qxd6",
+    "exd6",
+    "Kf8"
+   ],
+   "hint": "Look at your queen on g6.",
+   "ok": "Well done.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "say",
+   "say": "Queen against pawn: checks to force the king in front, then the king approaches. Beware stalemate with bishop and rook pawns."
+  }
+ ],
+ "practice": {
+  "themes": [
+   "queenEndgame"
+  ],
+  "ratingOffset": 0,
+  "count": 10
+ }
+}

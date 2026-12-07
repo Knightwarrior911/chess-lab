@@ -1,0 +1,105 @@
+{
+ "id": "u15-l02",
+ "unit": "u15",
+ "title": "Pillsbury's Mate and the Corner",
+ "level": "advanced",
+ "minutes": 7,
+ "summary": "Rook and bishop against a fianchetto king.",
+ "objectives": [],
+ "steps": [
+  {
+   "t": "say",
+   "say": "Pillsbury's mate is a rook mating on the g-file or the back rank while a bishop covers the long diagonal. Corner mates trap a king in the corner with a rook or queen and a minor piece.",
+   "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+  },
+  {
+   "t": "demo",
+   "fen": "7r/3bkp1p/5p2/8/1Np1N3/K1b1P1P1/7P/1R5R b - - 0 28",
+   "say": "Here is an example from a real game. Black to move. Watch the idea.",
+   "moves": [
+    "Ra8+",
+    "Na6",
+    "Rxa6#"
+   ],
+   "notes": [
+    null,
+    null,
+    "And that is the idea in action."
+   ],
+   "arrows": [
+    [
+     "h8",
+     "a8",
+     "g"
+    ]
+   ],
+   "orient": "black"
+  },
+  {
+   "t": "find",
+   "fen": "r2k4/1b1p4/pp1B2p1/2p1RpN1/5P2/4K3/8/5q2 w - - 4 52",
+   "say": "White to move. Find the mate.",
+   "line": [
+    "Nf7+",
+    "Kc8",
+    "Re8#"
+   ],
+   "hint": "Look at your knight on g5.",
+   "ok": "Exactly right.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "r6k/pp3pp1/5q2/2P2B2/5P2/P1b5/bp2Q1PP/4R2K w - - 0 24",
+   "say": "White to move. Find the mate.",
+   "line": [
+    "Qe8+",
+    "Rxe8",
+    "Rxe8#"
+   ],
+   "hint": "Look at your queen on e2.",
+   "ok": "That's it.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "2R5/p1R5/3pp3/1p1k4/2nP4/2PK2B1/r6P/5r2 w - - 1 39",
+   "say": "White to move. Find the mate.",
+   "line": [
+    "Rc5+",
+    "dxc5",
+    "Rxc5#"
+   ],
+   "hint": "Look at your rook on c7.",
+   "ok": "Exactly right.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "r3k2r/ppQ1n1p1/1p1R4/6p1/8/P3qP2/BPP4P/5b1K w kq - 0 23",
+   "say": "White to move. Find the mate.",
+   "line": [
+    "Qd7+",
+    "Kf8",
+    "Qd8+",
+    "Rxd8",
+    "Rxd8#"
+   ],
+   "hint": "Look at your queen on c7.",
+   "ok": "Exactly right.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "say",
+   "say": "Open files next to a cornered king are lethal."
+  }
+ ],
+ "practice": {
+  "themes": [
+   "pillsburysMate",
+   "cornerMate"
+  ],
+  "ratingOffset": 0,
+  "count": 10
+ }
+}

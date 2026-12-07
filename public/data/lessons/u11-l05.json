@@ -1,0 +1,134 @@
+{
+ "id": "u11-l05",
+ "unit": "u11",
+ "title": "Mixed Discoveries",
+ "level": "intermediate",
+ "minutes": 8,
+ "summary": "Harder discovered attacks.",
+ "objectives": [],
+ "steps": [
+  {
+   "t": "say",
+   "say": "Now the discovered attacks are hidden deeper. Sometimes you must first force the enemy king or queen onto the line, then unleash the discovery.",
+   "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+  },
+  {
+   "t": "demo",
+   "fen": "rnbq1rk1/pp2nppp/4p3/8/2PpN3/2PQ1N2/P1B2PPP/R4RK1 w - - 0 14",
+   "say": "Here is an example from a real game. White to move. Watch the idea.",
+   "moves": [
+    "Nf6+",
+    "gxf6",
+    "Qxh7#"
+   ],
+   "notes": [
+    null,
+    null,
+    "And that is the idea in action."
+   ],
+   "arrows": [
+    [
+     "e4",
+     "f6",
+     "g"
+    ]
+   ],
+   "orient": "white"
+  },
+  {
+   "t": "find",
+   "fen": "1k6/p2R4/1pr2p1p/8/q6P/8/4QPP1/6K1 w - - 9 34",
+   "say": "White to move. Find the winning discovery.",
+   "line": [
+    "Qe8+",
+    "Rc8",
+    "Rb7+",
+    "Kxb7",
+    "Qxa4"
+   ],
+   "hint": "Look at your queen on e2.",
+   "ok": "Great work.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "r1bqr3/ppp1nppk/8/3Pp1b1/7P/2P1B3/PP3PP1/R2QK2R w KQ - 0 14",
+   "say": "White to move. Find the winning discovery.",
+   "line": [
+    "hxg5+",
+    "Kg8",
+    "Qh5"
+   ],
+   "hint": "Look at your pawn on h4.",
+   "ok": "That's it.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "5qk1/2Nr3p/1p3ppb/pP2p3/2PnP3/1P4BP/Q4PP1/3R2K1 b - - 0 31",
+   "say": "Black to move. Find the winning discovery.",
+   "line": [
+    "Nf3+",
+    "gxf3",
+    "Rxd1+"
+   ],
+   "hint": "Look at your knight on d4.",
+   "ok": "Exactly right.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "r6r/pb1k1qp1/1pnpR3/7p/2Q4P/2P5/P1P2PP1/4R1K1 w - - 0 21",
+   "say": "White to move. Find the winning discovery.",
+   "line": [
+    "Rxd6+",
+    "Kxd6",
+    "Qxf7"
+   ],
+   "hint": "Look at your rook on e6.",
+   "ok": "Great work.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "6k1/8/q1p2KPR/2P1Bp2/4b3/8/8/3q4 w - - 2 61",
+   "say": "White to move. Find the winning discovery.",
+   "line": [
+    "Rh8+",
+    "Kxh8",
+    "Kf7#"
+   ],
+   "hint": "Look at your rook on h6.",
+   "ok": "Perfect.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "1r3rk1/2p1qppp/p3bn2/8/2p1P1P1/P1NP1P2/1PPQ3P/K2R1B1R b - - 1 18",
+   "say": "Black to move. Find the winning discovery.",
+   "line": [
+    "Rxb2",
+    "Kxb2",
+    "Rb8+",
+    "Ka2",
+    "cxd3+",
+    "Nd5",
+    "Nxd5"
+   ],
+   "hint": "Look at your rook on b8.",
+   "ok": "Exactly right.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "say",
+   "say": "Lines matter. Whenever an enemy king or queen sits on the same line as one of your long-range pieces, look for a discovery."
+  }
+ ],
+ "practice": {
+  "themes": [
+   "discoveredAttack"
+  ],
+  "ratingOffset": 0,
+  "count": 10
+ }
+}

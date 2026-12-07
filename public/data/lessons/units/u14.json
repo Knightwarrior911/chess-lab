@@ -1,0 +1,16 @@
+{
+ "id": "u14",
+ "title": "Mating Patterns I",
+ "level": "intermediate",
+ "order": 14,
+ "description": "The classic checkmate pictures every player must recognise: back rank, smothered, Anastasia, Arabian, Boden, double bishop, hook, dovetail and more.",
+ "lessons": [
+  "u14-l01",
+  "u14-l02",
+  "u14-l03",
+  "u14-l04",
+  "u14-l05",
+  "u14-l06",
+  "u14-l07"
+ ]
+}

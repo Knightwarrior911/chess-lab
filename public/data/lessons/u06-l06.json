@@ -1,0 +1,144 @@
+{
+ "id": "u06-l06",
+ "unit": "u06",
+ "title": "A Model Opening: the Opera Game",
+ "level": "beginner",
+ "minutes": 8,
+ "summary": "Morphy's famous game shows every opening principle in action.",
+ "objectives": [
+  "See rapid development win",
+  "See the punishment of a king in the centre"
+ ],
+ "steps": [
+  {
+   "t": "say",
+   "say": "In eighteen fifty-eight, Paul Morphy played this game at the Paris opera. It is the perfect lesson in development: Morphy brings out every piece while his opponents waste time.",
+   "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+  },
+  {
+   "t": "demo",
+   "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+   "say": "Watch how quickly White develops and opens lines.",
+   "moves": [
+    "e4",
+    "e5",
+    "Nf3",
+    "d6",
+    "d4",
+    "Bg4",
+    "dxe5",
+    "Bxf3",
+    "Qxf3",
+    "dxe5",
+    "Bc4",
+    "Nf6",
+    "Qb3",
+    "Qe7",
+    "Nc3",
+    "c6",
+    "Bg5",
+    "b5",
+    "Nxb5",
+    "cxb5",
+    "Bxb5+",
+    "Nbd7",
+    "O-O-O",
+    "Rd8",
+    "Rxd7",
+    "Rxd7",
+    "Rd1",
+    "Qe6",
+    "Bxd7+",
+    "Nxd7",
+    "Qb8+",
+    "Nxb8",
+    "Rd8#"
+   ],
+   "notes": [
+    null,
+    null,
+    "White opens the centre at once.",
+    "Black pins the knight.",
+    null,
+    "Black gives up the bishop, handing White the bishop pair.",
+    "The queen recaptures and stays active.",
+    null,
+    "The bishop aims at f seven.",
+    "Black develops, but the queen on f three hits f seven twice.",
+    "The queen attacks two weak points: b seven and f seven.",
+    "Black defends f seven, but the queen now blocks the bishop.",
+    "Another piece develops.",
+    null,
+    "The last minor piece joins, pinning the knight.",
+    "Black attacks the bishop.",
+    "A sacrifice to open lines while the black king is stuck.",
+    null,
+    null,
+    "Black can only block.",
+    "Castling brings the rook straight onto the open file.",
+    null,
+    "Another sacrifice.",
+    null,
+    "The last white rook joins the attack.",
+    null,
+    null,
+    null,
+    "The queen sacrifice!",
+    null,
+    "Checkmate with the last two pieces. Every white piece took part.",
+    null,
+    null
+   ]
+  },
+  {
+   "t": "find",
+   "fen": "rnb1k2r/pp2nppp/1q2p3/2bpP3/8/2P2N2/PP1N1PPP/R1BQKB1R b KQkq - 2 7",
+   "say": "Black to move. Use the lead in development. Find the strongest move.",
+   "line": [
+    "Bxf2+",
+    "Ke2",
+    "Qe3#"
+   ],
+   "hint": "Look at your bishop on c5.",
+   "ok": "Perfect.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "rnbqk2r/1p3ppp/p4b2/2PQ4/8/2N2N2/PP2PPPP/R3KB1R b KQkq - 0 9",
+   "say": "Black to move. Use the lead in development. Find the strongest move.",
+   "line": [
+    "Bxc3+",
+    "bxc3",
+    "Qxd5"
+   ],
+   "hint": "Look at your bishop on f6.",
+   "ok": "Exactly right.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "rn2kb1r/4pppp/p4n2/1p1q4/2pP2b1/4PQ2/1P2BPPP/RNB1K1NR w KQkq - 4 10",
+   "say": "White to move. Use the lead in development. Find the strongest move.",
+   "line": [
+    "Qxd5",
+    "Nxd5",
+    "Bxg4"
+   ],
+   "hint": "Look at your queen on f3.",
+   "ok": "Well done.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "say",
+   "say": "Morphy won because he developed every piece, castled, and opened lines while his opponent was still undeveloped. Copy that recipe in your own games."
+  }
+ ],
+ "practice": {
+  "themes": [
+   "opening"
+  ],
+  "ratingOffset": 0,
+  "count": 10
+ }
+}

@@ -1,0 +1,119 @@
+{
+ "id": "u27-l05",
+ "unit": "u27",
+ "title": "King's Indian Pawn Chains",
+ "level": "advanced",
+ "minutes": 8,
+ "summary": "Attack the base of the chain.",
+ "objectives": [],
+ "steps": [
+  {
+   "t": "say",
+   "say": "After pawn to d five, the centre is locked. Both sides attack where their pawn chain points: White on the queenside with c five, Black on the kingside with f five and a pawn storm. It is a race.",
+   "fen": "r1bq1rk1/ppp1npbp/3p1np1/3Pp3/2P1P3/2N2N2/PP2BPPP/R1BQ1RK1 w - - 1 9",
+   "arrows": [
+    [
+     "c4",
+     "c5",
+     "g"
+    ],
+    [
+     "f7",
+     "f5",
+     "b"
+    ]
+   ]
+  },
+  {
+   "t": "demo",
+   "fen": "r1b3k1/pp2q2p/n2p1r1b/2pP1pP1/2P1p3/P1N2N1P/1PQ2P2/R3KB1R b KQ - 0 17",
+   "say": "Here is an example from a real game. Black to move. Watch the idea.",
+   "moves": [
+    "exf3+",
+    "Kd1",
+    "Bxg5"
+   ],
+   "notes": [
+    null,
+    null,
+    "And that is the idea in action."
+   ],
+   "arrows": [
+    [
+     "e4",
+     "f3",
+     "g"
+    ]
+   ],
+   "orient": "black"
+  },
+  {
+   "t": "find",
+   "fen": "r1br2k1/pp1nppbp/2n3p1/q1p5/Q1P5/P1N1BNP1/1P2PPBP/2R2RK1 b - - 2 12",
+   "say": "Black to move. A King's Indian position. Find the best move.",
+   "line": [
+    "Bxc3",
+    "Qxa5",
+    "Bxa5"
+   ],
+   "hint": "Look at your bishop on g7.",
+   "ok": "Well done.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "r3r1k1/pp3p1p/2npbbp1/2pN4/2P1P3/5N2/PP1qBPPP/R4RK1 w - - 0 14",
+   "say": "White to move. A King's Indian position. Find the best move.",
+   "line": [
+    "Nxf6+",
+    "Kh8",
+    "Nxd2"
+   ],
+   "hint": "Look at your knight on d5.",
+   "ok": "Nicely found.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "r2qr1k1/pp1n1pbp/2pp1np1/3N2B1/2P5/3B4/PPQ2PPP/R3R1K1 w - - 0 17",
+   "say": "White to move. A King's Indian position. Find the best move.",
+   "line": [
+    "Rxe8+",
+    "Qxe8",
+    "Nc7",
+    "Qe5",
+    "Bxf6",
+    "Qxf6",
+    "Nxa8"
+   ],
+   "hint": "Look at your rook on e1.",
+   "ok": "Well done.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "2rqr1k1/1p1b1pbp/p2p2pB/2pPn3/4P3/2N4P/PP2BPP1/R1Q2RK1 w - - 3 17",
+   "say": "White to move. A King's Indian position. Find the best move.",
+   "line": [
+    "Bxg7",
+    "Kxg7",
+    "f4"
+   ],
+   "hint": "Look at your bishop on h6.",
+   "ok": "Perfect.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "say",
+   "say": "With a locked centre, attack on the side where your pawn chain points, and strike at the base of the enemy chain."
+  }
+ ],
+ "practice": {
+  "themes": [
+   "middlegame"
+  ],
+  "ratingOffset": 0,
+  "count": 10,
+  "opening": "kings-indian-defense"
+ }
+}

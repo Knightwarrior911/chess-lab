@@ -1,0 +1,13 @@
+{
+ "id": "u30",
+ "title": "Planning and Imbalances",
+ "level": "expert",
+ "order": 30,
+ "description": "Evaluating a position, weak squares, space, prophylaxis and making a plan from the imbalances.",
+ "lessons": [
+  "u30-l01",
+  "u30-l02",
+  "u30-l03",
+  "u30-l04"
+ ]
+}

@@ -1,0 +1,123 @@
+{
+ "id": "u20-l03",
+ "unit": "u20",
+ "title": "Rook Endgame Technique",
+ "level": "advanced",
+ "minutes": 8,
+ "summary": "Converting an extra pawn.",
+ "objectives": [],
+ "steps": [
+  {
+   "t": "say",
+   "say": "With an extra pawn in a rook ending, keep your rook active, create a passed pawn, and bring your king forward. Avoid trading into positions where the defender's king reaches the queening square.",
+   "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+  },
+  {
+   "t": "demo",
+   "fen": "8/1PK5/2R1pk2/1r3p2/7p/8/8/8 w - - 0 57",
+   "say": "Here is an example from a real game. White to move. Watch the idea.",
+   "moves": [
+    "Rb6",
+    "Rxb6",
+    "Kxb6"
+   ],
+   "notes": [
+    null,
+    null,
+    "And that is the idea in action."
+   ],
+   "arrows": [
+    [
+     "c6",
+     "b6",
+     "g"
+    ]
+   ],
+   "orient": "white"
+  },
+  {
+   "t": "find",
+   "fen": "8/kp6/3R4/pPK5/r7/8/8/8 w - - 0 65",
+   "say": "White to move. Find the winning continuation.",
+   "line": [
+    "b6+",
+    "Ka6",
+    "Rd8",
+    "Rc4+",
+    "Kxc4"
+   ],
+   "hint": "Look at your pawn on b5.",
+   "ok": "Nicely found.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "8/p3R3/P7/1P4P1/8/3k4/1r2p3/4K3 b - - 0 52",
+   "say": "Black to move. Find the winning continuation.",
+   "line": [
+    "Rb1+",
+    "Kf2",
+    "Rf1+"
+   ],
+   "hint": "Look at your rook on b2.",
+   "ok": "Perfect.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "8/8/7p/4k3/3p4/2rR2P1/4KP2/8 w - - 8 58",
+   "say": "White to move. Find the winning continuation.",
+   "line": [
+    "Rxc3",
+    "dxc3",
+    "Kd3",
+    "c2",
+    "Kxc2"
+   ],
+   "hint": "Look at your rook on d3.",
+   "ok": "That's it.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "6k1/3R4/4P1p1/5p1p/1p3P2/6P1/4K2P/1r6 w - - 0 38",
+   "say": "White to move. Find the winning continuation.",
+   "line": [
+    "Rd8+",
+    "Kg7",
+    "e7"
+   ],
+   "hint": "Look at your rook on d7.",
+   "ok": "Great work.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "2R5/p2r1k1p/1p1P2p1/5p2/P1R2P2/4r1P1/7P/6K1 w - - 3 36",
+   "say": "White to move. Find the winning continuation.",
+   "line": [
+    "R4c7",
+    "Ke6",
+    "Re8+",
+    "Kxd6",
+    "Rxd7+",
+    "Kxd7",
+    "Rxe3"
+   ],
+   "hint": "Look at your rook on c4.",
+   "ok": "Nicely found.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "say",
+   "say": "All rook endings are drawn, Tartakower joked, because technique is hard. Follow the plan: activity, king, passed pawn."
+  }
+ ],
+ "practice": {
+  "themes": [
+   "rookEndgame"
+  ],
+  "ratingOffset": 0,
+  "count": 10
+ }
+}

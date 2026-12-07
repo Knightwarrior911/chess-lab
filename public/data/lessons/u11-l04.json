@@ -1,0 +1,125 @@
+{
+ "id": "u11-l04",
+ "unit": "u11",
+ "title": "The Windmill",
+ "level": "intermediate",
+ "minutes": 8,
+ "summary": "Repeated discovered checks that sweep the board.",
+ "objectives": [],
+ "steps": [
+  {
+   "t": "say",
+   "say": "A windmill is a series of discovered checks: a rook or bishop gives check, steps away with a capture while revealing another check, and comes back to repeat. Each turn it wins material.",
+   "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+  },
+  {
+   "t": "say",
+   "say": "The most famous windmill was played by Carlos Torre against Emanuel Lasker in nineteen twenty-five, winning almost all of Black's pieces."
+  },
+  {
+   "t": "demo",
+   "fen": "2k5/pp1r4/6p1/2p1n3/5R1Q/1PN1P1p1/P1PP3q/R4K2 b - - 6 26",
+   "say": "Here is an example from a real game. Black to move. Watch the idea.",
+   "moves": [
+    "g2+",
+    "Ke2",
+    "g1=Q+"
+   ],
+   "notes": [
+    null,
+    null,
+    "And that is the idea in action."
+   ],
+   "arrows": [
+    [
+     "g3",
+     "g2",
+     "g"
+    ]
+   ],
+   "orient": "black"
+  },
+  {
+   "t": "find",
+   "fen": "1R4k1/6pp/8/p2b1P2/4r1P1/P6P/8/6BK b - - 2 40",
+   "say": "Black to move. Find the discovered check sequence.",
+   "line": [
+    "Re8+",
+    "Kh2",
+    "Rxb8"
+   ],
+   "hint": "Look at your rook on e4.",
+   "ok": "Great work.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "5r1k/pR4pp/2p5/2P5/3q1P2/4r1P1/1Q5P/1R3BK1 b - - 2 36",
+   "say": "Black to move. Find the discovered check sequence.",
+   "line": [
+    "Rxg3+",
+    "Kh1",
+    "Rg1#"
+   ],
+   "hint": "Look at your rook on e3.",
+   "ok": "Nicely found.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "2R5/p4ppk/1b2r3/5rQp/3p4/P4PBq/1P3PRP/5K2 w - - 10 31",
+   "say": "White to move. Find the discovered check sequence.",
+   "line": [
+    "Qxg7+",
+    "Kxg7",
+    "Be5+",
+    "Kh7",
+    "Rh8#"
+   ],
+   "hint": "Look at your queen on g5.",
+   "ok": "That's it.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "r1b3r1/pppk1p1p/3p1B2/8/2B5/2P3P1/Pb3K1P/1N2R3 w - - 3 18",
+   "say": "White to move. Find the discovered check sequence.",
+   "line": [
+    "Bb5+",
+    "c6",
+    "Re7+",
+    "Kd8",
+    "Rxb7+"
+   ],
+   "hint": "Look at your bishop on c4.",
+   "ok": "Perfect.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "4r1k1/pq3ppp/2R5/3p4/1P2r3/P1Q1P1PP/5PK1/2R5 b - - 0 28",
+   "say": "Black to move. Find the discovered check sequence.",
+   "line": [
+    "Rc4",
+    "Rxc4",
+    "d4+",
+    "Kg1",
+    "dxc3"
+   ],
+   "hint": "Look at your rook on e4.",
+   "ok": "That's it.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "say",
+   "say": "If a discovered check comes back again and again, keep collecting material on every turn."
+  }
+ ],
+ "practice": {
+  "themes": [
+   "discoveredCheck"
+  ],
+  "ratingOffset": 0,
+  "count": 10
+ }
+}

@@ -1,0 +1,131 @@
+{
+ "id": "u29-l03",
+ "unit": "u29",
+ "title": "The Exposed King",
+ "level": "expert",
+ "minutes": 7,
+ "summary": "When the king has lost its shelter.",
+ "objectives": [],
+ "steps": [
+  {
+   "t": "say",
+   "say": "A king that has lost its pawn cover can be hunted by queen and rooks. Bring every piece, keep giving checks or making threats, and do not let the defender regroup.",
+   "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+  },
+  {
+   "t": "demo",
+   "fen": "4q3/1nk2Np1/Q4pP1/2p1pP2/1pPpP3/1PnK1B2/2P5/8 w - - 27 54",
+   "say": "Here is an example from a real game. White to move. Watch the idea.",
+   "moves": [
+    "Qxb7+",
+    "Kxb7",
+    "Nd6+",
+    "Kb6",
+    "Nxe8"
+   ],
+   "notes": [
+    null,
+    null,
+    null,
+    null,
+    "And that is the idea in action."
+   ],
+   "arrows": [
+    [
+     "a6",
+     "b7",
+     "g"
+    ]
+   ],
+   "orient": "white"
+  },
+  {
+   "t": "find",
+   "fen": "r5k1/p3p1b1/4Rrp1/1p1p4/3P1q2/8/PPP2PQP/R5K1 w - - 5 23",
+   "say": "White to move. Hunt the king.",
+   "line": [
+    "Rxf6",
+    "Bxf6",
+    "Qxd5+",
+    "Kg7",
+    "Qxa8"
+   ],
+   "hint": "Look at your rook on e6.",
+   "ok": "Nicely found.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "8/2p1kr1R/pp3b2/4p3/8/2P1P3/1nBBKP2/8 w - - 2 36",
+   "say": "White to move. Hunt the king.",
+   "line": [
+    "Rxf7+",
+    "Kxf7",
+    "Bb3+",
+    "Kf8",
+    "Bc1",
+    "Na4",
+    "Bxa4"
+   ],
+   "hint": "Look at your rook on h7.",
+   "ok": "Well done.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "3r4/1P4kp/6p1/p7/4q1Pb/PQ2PR1P/3p4/5RK1 b - - 0 33",
+   "say": "Black to move. Hunt the king.",
+   "line": [
+    "Qxf3",
+    "Rxf3",
+    "d1=Q+",
+    "Qxd1",
+    "Rxd1+"
+   ],
+   "hint": "Look at your queen on e4.",
+   "ok": "Great work.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "1k1r3r/1P2q3/pQ3p2/8/2b4p/P3P1PP/1B4P1/R3K2R b KQ - 0 25",
+   "say": "Black to move. Hunt the king.",
+   "line": [
+    "Rd6",
+    "Qc5",
+    "Rd1+",
+    "Rxd1",
+    "Qxc5"
+   ],
+   "hint": "Look at your rook on d8.",
+   "ok": "Great work.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "8/8/p1k3p1/2p2bPp/P1PpNp1P/1P1Pb3/4R1K1/8 b - - 5 39",
+   "say": "Black to move. Hunt the king.",
+   "line": [
+    "f3+",
+    "Kxf3",
+    "Bg4+",
+    "Kg2",
+    "Bxe2"
+   ],
+   "hint": "Look at your pawn on f4.",
+   "ok": "Well done.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "say",
+   "say": "Against an exposed king, every tempo counts. Checks, threats, more pieces."
+  }
+ ],
+ "practice": {
+  "themes": [
+   "exposedKing"
+  ],
+  "ratingOffset": 0,
+  "count": 10
+ }
+}

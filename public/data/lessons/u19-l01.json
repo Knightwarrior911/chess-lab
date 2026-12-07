@@ -1,0 +1,113 @@
+{
+ "id": "u19-l01",
+ "unit": "u19",
+ "title": "The Lucena Position: Building a Bridge",
+ "level": "intermediate",
+ "minutes": 9,
+ "summary": "The winning method with rook and pawn against rook.",
+ "objectives": [],
+ "steps": [
+  {
+   "t": "say",
+   "say": "This is the Lucena position. White's king stands in front of its pawn on the seventh rank, and the black king is cut off by one file. White wins by building a bridge.",
+   "fen": "1K1k4/1P6/8/8/8/8/r7/2R5 w - - 0 1",
+   "marks": [
+    [
+     "b8",
+     "y"
+    ],
+    [
+     "b7",
+     "y"
+    ]
+   ]
+  },
+  {
+   "t": "say",
+   "say": "First, check the black king away: rook to d one check. Then bring the rook to the fourth rank. When the king comes out and the checks begin, the rook blocks them on the fourth rank: that is the bridge.",
+   "fen": "1K1k4/1P6/8/8/8/8/r7/2R5 w - - 0 1",
+   "arrows": [
+    [
+     "c1",
+     "d1",
+     "g"
+    ]
+   ]
+  },
+  {
+   "t": "play",
+   "fen": "1K1k4/1P6/8/8/8/8/r7/2R5 w - - 0 1",
+   "say": "Now win it yourself against the engine. Check the king away, put the rook on the fourth rank, and build the bridge, then promote.",
+   "goal": "promote",
+   "maxMoves": 40,
+   "engine": {
+    "depth": 12
+   }
+  },
+  {
+   "t": "find",
+   "fen": "7R/8/8/8/r2k4/4p3/8/4K3 w - - 2 58",
+   "say": "White to move. Find the best move in this rook ending.",
+   "line": [
+    "Rh4+",
+    "Kc3",
+    "Rxa4"
+   ],
+   "hint": "Look at your rook on h8.",
+   "ok": "Well done.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "3R4/8/8/6kP/1p6/1p4r1/1K6/8 w - - 1 63",
+   "say": "White to move. Find the best move in this rook ending.",
+   "line": [
+    "Rg8+",
+    "Kxh5",
+    "Rxg3"
+   ],
+   "hint": "Look at your rook on d8.",
+   "ok": "Great work.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "6k1/4Rp1p/3P2p1/8/4P3/6KP/8/3r4 w - - 1 42",
+   "say": "White to move. Find the best move in this rook ending.",
+   "line": [
+    "d7",
+    "Kg7",
+    "e5",
+    "g5",
+    "e6"
+   ],
+   "hint": "Look at your pawn on d6.",
+   "ok": "Well done.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "8/8/3k4/2R5/3P2p1/P3P1P1/1r5r/4KR2 b - - 0 43",
+   "say": "Black to move. Find the best move in this rook ending.",
+   "line": [
+    "Rb1+",
+    "Rc1",
+    "Rxc1#"
+   ],
+   "hint": "Look at your rook on b2.",
+   "ok": "That's it.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "say",
+   "say": "Lucena: cut the king off, rook to the fourth rank, walk the king out, and block the checks with the rook."
+  }
+ ],
+ "practice": {
+  "themes": [
+   "rookEndgame"
+  ],
+  "ratingOffset": 0,
+  "count": 10
+ }
+}

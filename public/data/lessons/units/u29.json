@@ -1,0 +1,13 @@
+{
+ "id": "u29",
+ "title": "Attacking the King",
+ "level": "expert",
+ "order": 29,
+ "description": "Opposite-side castling and pawn storms, opening lines, sacrifices against the castled king, and the king stuck in the centre.",
+ "lessons": [
+  "u29-l01",
+  "u29-l02",
+  "u29-l03",
+  "u29-l04"
+ ]
+}

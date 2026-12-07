@@ -1,0 +1,131 @@
+{
+ "id": "u24-l02",
+ "unit": "u24",
+ "title": "Zugzwang",
+ "level": "expert",
+ "minutes": 7,
+ "summary": "Every move makes things worse.",
+ "objectives": [],
+ "steps": [
+  {
+   "t": "say",
+   "say": "Zugzwang is a position where having to move is a disadvantage. In endgames it decides many games: take away all useful moves from your opponent and they must weaken their position.",
+   "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+  },
+  {
+   "t": "demo",
+   "fen": "8/2p5/k1p3p1/P2p3p/1P1PpP1P/1K2P3/8/8 w - - 11 47",
+   "say": "Here is an example from a real game. White to move. Watch the idea.",
+   "moves": [
+    "Ka4",
+    "Kb7",
+    "b5",
+    "c5",
+    "dxc5"
+   ],
+   "notes": [
+    null,
+    null,
+    null,
+    null,
+    "And that is the idea in action."
+   ],
+   "arrows": [
+    [
+     "b3",
+     "a4",
+     "g"
+    ]
+   ],
+   "orient": "white"
+  },
+  {
+   "t": "find",
+   "fen": "8/p7/1p2k1pp/1P6/P4P1P/4K3/8/8 b - - 1 35",
+   "say": "Black to move. Put your opponent in zugzwang.",
+   "line": [
+    "Kf5",
+    "Kf3",
+    "h5",
+    "Ke3",
+    "Kg4"
+   ],
+   "hint": "Look at your king on e6.",
+   "ok": "Great work.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "8/8/4k3/6p1/3P1p2/3K1P2/8/8 w - - 2 68",
+   "say": "White to move. Put your opponent in zugzwang.",
+   "line": [
+    "Ke4",
+    "Kf6",
+    "d5",
+    "Ke7",
+    "Kf5",
+    "Kd6",
+    "Kxg5"
+   ],
+   "hint": "Look at your king on d3.",
+   "ok": "Well done.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "8/8/3k4/5p1p/3b1P1P/4NK2/8/8 b - - 22 59",
+   "say": "Black to move. Put your opponent in zugzwang.",
+   "line": [
+    "Bxe3",
+    "Kxe3",
+    "Kc5",
+    "Kd3",
+    "Kd5"
+   ],
+   "hint": "Look at your bishop on d4.",
+   "ok": "That's it.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "8/6k1/2pn4/1p1p1Bp1/1P1P2Pp/2P2K1P/8/8 b - - 4 50",
+   "say": "Black to move. Put your opponent in zugzwang.",
+   "line": [
+    "Nxf5",
+    "gxf5",
+    "Kf7",
+    "Kg4",
+    "Kf6",
+    "Kh5",
+    "Kxf5"
+   ],
+   "hint": "Look at your knight on d6.",
+   "ok": "Exactly right.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "8/6k1/p5P1/1p3n1K/1P6/P1Bp4/8/8 b - - 7 51",
+   "say": "Black to move. Put your opponent in zugzwang.",
+   "line": [
+    "Kg8",
+    "Kg4",
+    "Nd4"
+   ],
+   "hint": "Look at your king on g7.",
+   "ok": "Great work.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "say",
+   "say": "Ask: what would my opponent like to do if they could pass? Then take that away."
+  }
+ ],
+ "practice": {
+  "themes": [
+   "zugzwang"
+  ],
+  "ratingOffset": 0,
+  "count": 10
+ }
+}

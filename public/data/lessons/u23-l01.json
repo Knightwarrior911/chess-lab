@@ -1,0 +1,83 @@
+{
+ "id": "u23-l01",
+ "unit": "u23",
+ "title": "Bishop and Knight Mate",
+ "level": "expert",
+ "minutes": 12,
+ "summary": "The hardest basic mate.",
+ "objectives": [],
+ "steps": [
+  {
+   "t": "say",
+   "say": "King, bishop and knight can force mate, but only in a corner the bishop controls. With a light-squared bishop, the mate happens on a eight or h one.",
+   "fen": "7k/8/8/8/8/8/8/4KBN1 w - - 0 1",
+   "marks": [
+    [
+     "a8",
+     "y"
+    ],
+    [
+     "h1",
+     "y"
+    ]
+   ]
+  },
+  {
+   "t": "say",
+   "say": "First drive the king to the edge with all three pieces. If it runs to the wrong corner, use the W manoeuvre: the knight hops in a W shape while the bishop and king keep the enemy king on the edge, sliding it toward the right corner."
+  },
+  {
+   "t": "play",
+   "fen": "7k/8/8/8/8/8/8/4KBN1 w - - 0 1",
+   "say": "Your turn. Mate the king in a light corner within fifty moves.",
+   "goal": "mate",
+   "maxMoves": 50,
+   "engine": {
+    "depth": 10
+   }
+  },
+  {
+   "t": "find",
+   "fen": "6k1/ppp1r1pp/8/8/2r5/2P5/P5PP/3R1RK1 w - - 0 27",
+   "say": "White to move. Checkmate.",
+   "line": [
+    "Rd8+",
+    "Re8",
+    "Rxe8#"
+   ],
+   "hint": "Look at your rook on d1.",
+   "ok": "Great work.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "r4rk1/pp3ppp/8/2bqp2Q/3N4/P2Bn2P/1PPN1P2/R1B2RK1 b - - 0 15",
+   "say": "Black to move. Checkmate.",
+   "line": [
+    "Qg2#"
+   ],
+   "hint": "Look at your queen on d5.",
+   "ok": "Exactly right.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "6k1/5pbp/q5p1/6N1/1p1nQ3/6P1/P2K1P1P/7r w - - 0 27",
+   "say": "White to move. Checkmate.",
+   "line": [
+    "Qe8+",
+    "Bf8",
+    "Qxf7+",
+    "Kh8",
+    "Qxf8#"
+   ],
+   "hint": "Look at your queen on e4.",
+   "ok": "Nicely found.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "say",
+   "say": "Bishop and knight mate: edge first, then the W manoeuvre toward the corner of the bishop's colour."
+  }
+ ]
+}

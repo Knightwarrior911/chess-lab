@@ -1,0 +1,119 @@
+{
+ "id": "u08-l03",
+ "unit": "u08",
+ "title": "Converting a Material Advantage",
+ "level": "novice",
+ "minutes": 7,
+ "summary": "Being ahead is only half the job.",
+ "objectives": [],
+ "steps": [
+  {
+   "t": "say",
+   "say": "When you are ahead in material, trade pieces. Every trade makes your extra material count for more, and leaves your opponent fewer chances to attack.",
+   "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+  },
+  {
+   "t": "say",
+   "say": "Keep your pieces safe, avoid unnecessary risks, and use your extra piece to win more material or create a passed pawn."
+  },
+  {
+   "t": "demo",
+   "fen": "8/6p1/3k1p1p/4qQ1P/4PKP1/8/8/8 w - - 1 64",
+   "say": "Here is an example from a real game. White to move. Watch the idea.",
+   "moves": [
+    "Qxe5+",
+    "fxe5+",
+    "Kf5"
+   ],
+   "notes": [
+    null,
+    null,
+    "And that is the idea in action."
+   ],
+   "arrows": [
+    [
+     "f5",
+     "e5",
+     "g"
+    ]
+   ],
+   "orient": "white"
+  },
+  {
+   "t": "find",
+   "fen": "2r2k2/p4p1Q/1pPqp2p/3p4/6P1/P3P3/5P2/2R3K1 w - - 2 31",
+   "say": "White to move. You are winning. Find the most convincing move.",
+   "line": [
+    "Qh8+",
+    "Ke7",
+    "Qxc8"
+   ],
+   "hint": "Look at your queen on h7.",
+   "ok": "Perfect.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "8/5pk1/2q1p1p1/p1BpPnPp/Pp3P2/1P2P3/2Q2K2/8 w - - 4 43",
+   "say": "White to move. You are winning. Find the most convincing move.",
+   "line": [
+    "Bf8+",
+    "Kxf8",
+    "Qxc6"
+   ],
+   "hint": "Look at your bishop on c5.",
+   "ok": "Great work.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "1r3rk1/ppp2p2/6p1/3p1B1p/7Q/2q2P2/P1P2P1P/1R4RK b - - 0 20",
+   "say": "Black to move. You are winning. Find the most convincing move.",
+   "line": [
+    "Qxf3+",
+    "Rg2",
+    "Qxf5"
+   ],
+   "hint": "Look at your queen on c3.",
+   "ok": "That's it.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "8/pr4k1/2RP4/3KP3/r5P1/1p2PR2/6nP/8 w - - 3 43",
+   "say": "White to move. You are winning. Find the most convincing move.",
+   "line": [
+    "Rc7+",
+    "Rxc7",
+    "dxc7"
+   ],
+   "hint": "Look at your rook on c6.",
+   "ok": "Exactly right.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "8/8/5r2/1p1pBk2/p1pP4/P1P2K2/1P6/8 w - - 0 47",
+   "say": "White to move. You are winning. Find the most convincing move.",
+   "line": [
+    "Bxf6",
+    "Kxf6",
+    "Kf4"
+   ],
+   "hint": "Look at your bishop on e5.",
+   "ok": "That's it.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "say",
+   "say": "Ahead in material: trade pieces, not pawns, stay safe, and make progress one step at a time."
+  }
+ ],
+ "practice": {
+  "themes": [
+   "crushing"
+  ],
+  "ratingOffset": 0,
+  "count": 10
+ }
+}

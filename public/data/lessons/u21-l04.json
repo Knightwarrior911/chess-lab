@@ -1,0 +1,117 @@
+{
+ "id": "u21-l04",
+ "unit": "u21",
+ "title": "Knight Endgames",
+ "level": "advanced",
+ "minutes": 7,
+ "summary": "Knight endings are like pawn endings.",
+ "objectives": [],
+ "steps": [
+  {
+   "t": "say",
+   "say": "Knight endings behave like pawn endings: an extra pawn is usually enough, and outside passed pawns are very strong because knights struggle against pawns far away.",
+   "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+  },
+  {
+   "t": "demo",
+   "fen": "8/1n6/8/PP1k4/5p2/8/5K2/8 w - - 0 61",
+   "say": "Here is an example from a real game. White to move. Watch the idea.",
+   "moves": [
+    "a6",
+    "Nd6",
+    "a7"
+   ],
+   "notes": [
+    null,
+    null,
+    "And that is the idea in action."
+   ],
+   "arrows": [
+    [
+     "a5",
+     "a6",
+     "g"
+    ]
+   ],
+   "orient": "white"
+  },
+  {
+   "t": "find",
+   "fen": "8/p6p/1pn1kpp1/2p1p3/2P1KP2/1P1NP1P1/P6P/8 b - - 0 26",
+   "say": "Black to move. Find the best move.",
+   "line": [
+    "f5+",
+    "Kf3",
+    "e4+",
+    "Kf2",
+    "exd3"
+   ],
+   "hint": "Look at your pawn on f6.",
+   "ok": "Exactly right.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "8/8/3Np1p1/4n1P1/2pP4/4K3/1k6/8 w - - 0 55",
+   "say": "White to move. Find the best move.",
+   "line": [
+    "dxe5",
+    "c3",
+    "Nc4+"
+   ],
+   "hint": "Look at your pawn on d4.",
+   "ok": "Well done.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "8/2n5/8/3pNp2/3P4/pP2P3/P1K5/4k3 b - - 10 51",
+   "say": "Black to move. Find the best move.",
+   "line": [
+    "Ke2",
+    "Nd3",
+    "Kxe3"
+   ],
+   "hint": "Look at your king on e1.",
+   "ok": "Exactly right.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "8/8/p3KP1n/1p4N1/1Pk5/8/8/8 w - - 13 55",
+   "say": "White to move. Find the best move.",
+   "line": [
+    "Nf7",
+    "Nxf7",
+    "Kxf7"
+   ],
+   "hint": "Look at your knight on g5.",
+   "ok": "Great work.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "8/3k3N/6p1/4Kp2/5P2/7P/6n1/8 w - - 1 61",
+   "say": "White to move. Find the best move.",
+   "line": [
+    "Nf8+",
+    "Kc6",
+    "Nxg6"
+   ],
+   "hint": "Look at your knight on h7.",
+   "ok": "That's it.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "say",
+   "say": "Knights are short-range pieces. Passed pawns on the far side of the board trouble them."
+  }
+ ],
+ "practice": {
+  "themes": [
+   "knightEndgame"
+  ],
+  "ratingOffset": 0,
+  "count": 10
+ }
+}

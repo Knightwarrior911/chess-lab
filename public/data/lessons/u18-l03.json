@@ -1,0 +1,142 @@
+{
+ "id": "u18-l03",
+ "unit": "u18",
+ "title": "Breakthroughs",
+ "level": "intermediate",
+ "minutes": 8,
+ "summary": "Sacrifice pawns to create an unstoppable passer.",
+ "objectives": [],
+ "steps": [
+  {
+   "t": "say",
+   "say": "Three pawns against three on the fifth rank. White plays pawn to b six! If Black takes with the a-pawn, c six follows; if the c-pawn takes, a six follows. One white pawn always gets through.",
+   "fen": "8/ppp5/8/PPP5/8/8/8/k5K1 w - - 0 1",
+   "arrows": [
+    [
+     "b5",
+     "b6",
+     "g"
+    ]
+   ]
+  },
+  {
+   "t": "demo",
+   "fen": "8/8/1K2p3/5p2/P2Pk3/8/8/8 w - - 2 44",
+   "say": "Here is an example from a real game. White to move. Watch the idea.",
+   "moves": [
+    "a5",
+    "Kxd4",
+    "a6",
+    "f4",
+    "a7",
+    "f3",
+    "a8=Q"
+   ],
+   "notes": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    "And that is the idea in action."
+   ],
+   "arrows": [
+    [
+     "a4",
+     "a5",
+     "g"
+    ]
+   ],
+   "orient": "white"
+  },
+  {
+   "t": "find",
+   "fen": "8/5k2/3KP3/8/2p2p2/5P2/8/8 b - - 0 52",
+   "say": "Black to move. Find the breakthrough.",
+   "line": [
+    "Ke8",
+    "Ke5",
+    "c3",
+    "Kxf4",
+    "c2"
+   ],
+   "hint": "Look at your king on f7.",
+   "ok": "Great work.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "8/8/6K1/p1p2P1p/Pp5P/1Pk5/8/8 w - - 1 37",
+   "say": "White to move. Find the breakthrough.",
+   "line": [
+    "f6",
+    "c4",
+    "f7",
+    "Kxb3",
+    "f8=Q"
+   ],
+   "hint": "Look at your pawn on f5.",
+   "ok": "Nicely found.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "8/1p6/1P2pk2/6p1/2P1K3/8/8/8 w - - 0 46",
+   "say": "White to move. Find the breakthrough.",
+   "line": [
+    "c5",
+    "Ke7",
+    "c6",
+    "bxc6",
+    "b7"
+   ],
+   "hint": "Look at your pawn on c4.",
+   "ok": "Well done.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "8/6p1/4p3/2K1p3/1P5p/7P/4kPP1/8 b - - 2 36",
+   "say": "Black to move. Find the breakthrough.",
+   "line": [
+    "Kxf2",
+    "b5",
+    "e4",
+    "b6",
+    "e3",
+    "b7",
+    "e2"
+   ],
+   "hint": "Look at your king on e2.",
+   "ok": "That's it.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "8/8/p7/Pp6/2P5/3k2p1/8/6K1 w - - 1 70",
+   "say": "White to move. Find the breakthrough.",
+   "line": [
+    "cxb5",
+    "axb5",
+    "a6",
+    "b4",
+    "a7"
+   ],
+   "hint": "Look at your pawn on c4.",
+   "ok": "Perfect.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "say",
+   "say": "Advanced pawns facing each other hide breakthrough sacrifices. Count who promotes first."
+  }
+ ],
+ "practice": {
+  "themes": [
+   "advancedPawn"
+  ],
+  "ratingOffset": 0,
+  "count": 10
+ }
+}

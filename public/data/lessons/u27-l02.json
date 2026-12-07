@@ -1,0 +1,133 @@
+{
+ "id": "u27-l02",
+ "unit": "u27",
+ "title": "Carlsbad and the Minority Attack",
+ "level": "advanced",
+ "minutes": 8,
+ "summary": "Two pawns attack three.",
+ "objectives": [],
+ "steps": [
+  {
+   "t": "say",
+   "say": "This is the Carlsbad structure from the Exchange Queen's Gambit. White has two queenside pawns against three. White plays the minority attack: pawns to b four and b five to create a weak pawn on c six.",
+   "fen": "r1bqr1k1/pp1nbppp/2p2n2/3p2B1/3P4/2NBP3/PPQ1NPPP/R3K2R w KQ - 7 10",
+   "marks": [
+    [
+     "c6",
+     "y"
+    ]
+   ],
+   "arrows": [
+    [
+     "b2",
+     "b4",
+     "g"
+    ],
+    [
+     "b4",
+     "b5",
+     "g"
+    ]
+   ]
+  },
+  {
+   "t": "say",
+   "say": "Black usually answers on the kingside, using the e-file and the outpost on e four for a knight, sometimes with a direct attack against the white king."
+  },
+  {
+   "t": "demo",
+   "fen": "r1b2r1k/pp3ppB/2p2b1p/4N3/3q4/6P1/PPQ2PP1/R3R1K1 w - - 0 19",
+   "say": "Here is an example from a real game. White to move. Watch the idea.",
+   "moves": [
+    "Nxf7+",
+    "Rxf7",
+    "Re8+",
+    "Rf8",
+    "Rxf8#"
+   ],
+   "notes": [
+    null,
+    null,
+    null,
+    null,
+    "And that is the idea in action."
+   ],
+   "arrows": [
+    [
+     "e5",
+     "f7",
+     "g"
+    ]
+   ],
+   "orient": "white"
+  },
+  {
+   "t": "find",
+   "fen": "rnb2rk1/p1p2ppp/1p2pn2/2N1N3/3PP3/qB3P2/P2Q2PP/R3K2R w KQ - 0 15",
+   "say": "White to move. Find the best move.",
+   "line": [
+    "Nc4",
+    "Qxc5",
+    "dxc5"
+   ],
+   "hint": "Look at your knight on e5.",
+   "ok": "Well done.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "r2q1rk1/2p2ppp/p2b4/1p2p2b/1nB1P3/PQN1BP2/1P2N1PP/R3K2R b KQ - 0 15",
+   "say": "Black to move. Find the best move.",
+   "line": [
+    "bxc4",
+    "Qxc4",
+    "Nc2+"
+   ],
+   "hint": "Look at your pawn on b5.",
+   "ok": "Perfect.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "3rkb1r/pp2pppp/1q6/8/3N4/3bP3/PP3PPP/2RQK2R w Kk - 0 14",
+   "say": "White to move. Find the best move.",
+   "line": [
+    "Qa4+",
+    "Rd7",
+    "Rc8+",
+    "Qd8",
+    "Rxd8+"
+   ],
+   "hint": "Look at your queen on d1.",
+   "ok": "That's it.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "r3k1r1/1p1n3p/p1pq1p2/P2p3b/N2P2n1/3QPNP1/1P2BP2/R4RK1 b q - 2 18",
+   "say": "Black to move. Find the best move.",
+   "line": [
+    "Nxf2",
+    "Rxf2",
+    "Qxg3+",
+    "Kf1",
+    "Bxf3"
+   ],
+   "hint": "Look at your knight on g4.",
+   "ok": "Perfect.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "say",
+   "say": "Carlsbad: White attacks with the minority on the queenside; Black seeks play in the centre and kingside."
+  }
+ ],
+ "practice": {
+  "themes": [
+   "middlegame"
+  ],
+  "ratingOffset": 0,
+  "count": 10,
+  "opening": "queens-gambit-declined"
+ }
+}

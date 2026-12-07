@@ -1,0 +1,133 @@
+{
+ "id": "u16-l01",
+ "unit": "u16",
+ "title": "Candidate Moves",
+ "level": "expert",
+ "minutes": 7,
+ "summary": "List options before calculating.",
+ "objectives": [],
+ "steps": [
+  {
+   "t": "say",
+   "say": "Before calculating, list your candidate moves: the two or three serious options in the position. Then calculate each in turn. This stops you from falling in love with your first idea.",
+   "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+  },
+  {
+   "t": "say",
+   "say": "Start with the most forcing candidates. They are the easiest to calculate and the most likely to win."
+  },
+  {
+   "t": "demo",
+   "fen": "1k5b/pp3N2/1np5/5p2/1B1rpq2/8/PPQ5/1K1R4 w - - 0 27",
+   "say": "Here is an example from a real game. White to move. Watch the idea.",
+   "moves": [
+    "Rxd4",
+    "Bxd4",
+    "Bd6+",
+    "Qxd6",
+    "Nxd6"
+   ],
+   "notes": [
+    null,
+    null,
+    null,
+    null,
+    "And that is the idea in action."
+   ],
+   "arrows": [
+    [
+     "d1",
+     "d4",
+     "g"
+    ]
+   ],
+   "orient": "white"
+  },
+  {
+   "t": "find",
+   "fen": "6k1/8/4p1p1/1P5p/1B2PP2/3pbK1P/2p5/4R3 b - - 3 36",
+   "say": "Black to move. List your candidates, calculate, then play the best move.",
+   "line": [
+    "d2",
+    "Bxd2",
+    "Bxd2",
+    "b6",
+    "Bxe1"
+   ],
+   "hint": "Look at your pawn on d3.",
+   "ok": "Well done.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "2r3k1/p4ppp/qp3b2/3Q4/5PN1/P5P1/1Pr4P/3RR1K1 w - - 3 28",
+   "say": "White to move. List your candidates, calculate, then play the best move.",
+   "line": [
+    "Qd8+",
+    "Rxd8",
+    "Rxd8+",
+    "Bxd8",
+    "Re8#"
+   ],
+   "hint": "Look at your queen on d5.",
+   "ok": "Nicely found.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "6k1/4Kp2/7r/4PR2/8/8/8/8 b - - 1 82",
+   "say": "Black to move. List your candidates, calculate, then play the best move.",
+   "line": [
+    "Re6+",
+    "Kd8",
+    "Kg7",
+    "Rf1",
+    "Rxe5"
+   ],
+   "hint": "Look at your rook on h6.",
+   "ok": "Great work.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "6k1/5pp1/4p2p/4P1q1/2QP4/1rn3P1/2R2K1P/R7 b - - 0 29",
+   "say": "Black to move. List your candidates, calculate, then play the best move.",
+   "line": [
+    "Qf5+",
+    "Kg1",
+    "Qxc2",
+    "Ra8+",
+    "Kh7"
+   ],
+   "hint": "Look at your queen on g5.",
+   "ok": "Exactly right.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "r2q1rk1/5ppp/p3p3/3p4/3b1P2/4n3/PPB3PP/R1BQ1R1K w - - 2 19",
+   "say": "White to move. List your candidates, calculate, then play the best move.",
+   "line": [
+    "Bxe3",
+    "Bxe3",
+    "Qd3",
+    "g6",
+    "Qxe3"
+   ],
+   "hint": "Look at your bishop on c1.",
+   "ok": "That's it.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "say",
+   "say": "Candidates first, calculation second, and the most forcing candidate first of all."
+  }
+ ],
+ "practice": {
+  "themes": [
+   "long"
+  ],
+  "ratingOffset": 0,
+  "count": 10
+ }
+}

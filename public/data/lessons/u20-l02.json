@@ -1,0 +1,128 @@
+{
+ "id": "u20-l02",
+ "unit": "u20",
+ "title": "Rook Against Pawns",
+ "level": "advanced",
+ "minutes": 7,
+ "summary": "When pawns beat the rook.",
+ "objectives": [],
+ "steps": [
+  {
+   "t": "say",
+   "say": "A rook usually beats a pawn, but advanced pawns supported by their king can draw or even win. The defender must bring the king in front of the pawns; the attacker must cut the king off.",
+   "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+  },
+  {
+   "t": "demo",
+   "fen": "8/5k2/7p/1R3Kp1/4P3/5P1P/1pr5/8 b - - 3 51",
+   "say": "Here is an example from a real game. Black to move. Watch the idea.",
+   "moves": [
+    "Rc5+",
+    "Rxc5",
+    "b1=Q"
+   ],
+   "notes": [
+    null,
+    null,
+    "And that is the idea in action."
+   ],
+   "arrows": [
+    [
+     "c2",
+     "c5",
+     "g"
+    ]
+   ],
+   "orient": "black"
+  },
+  {
+   "t": "find",
+   "fen": "k7/P7/8/2p2K1p/2R4P/3p4/P7/8 b - - 1 63",
+   "say": "Black to move. Find the best move.",
+   "line": [
+    "d2",
+    "Rxc5",
+    "d1=Q",
+    "Rc8+",
+    "Kxa7"
+   ],
+   "hint": "Look at your pawn on d3.",
+   "ok": "That's it.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "8/2r5/pp1Prk2/3Rp1pp/PK2P1p1/8/5PPP/8 w - - 0 39",
+   "say": "White to move. Find the best move.",
+   "line": [
+    "dxc7",
+    "Rc6",
+    "Rd6+",
+    "Rxd6",
+    "c8=Q"
+   ],
+   "hint": "Look at your pawn on d6.",
+   "ok": "Perfect.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "8/5Pk1/1r2P1P1/5K2/8/8/8/8 w - - 1 65",
+   "say": "White to move. Find the best move.",
+   "line": [
+    "e7",
+    "Rf6+",
+    "Ke5",
+    "Rxf7",
+    "e8=Q"
+   ],
+   "hint": "Look at your pawn on e6.",
+   "ok": "Great work.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "5k2/5p2/7P/1p1p1p2/1P3P2/4P1RK/2p1r3/8 w - - 0 41",
+   "say": "White to move. Find the best move.",
+   "line": [
+    "h7",
+    "c1=Q",
+    "h8=Q+",
+    "Ke7",
+    "Qe5+"
+   ],
+   "hint": "Look at your pawn on h6.",
+   "ok": "That's it.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "6R1/2P1R3/3p1p1p/3k4/8/p3P2P/6PK/1rr5 b - - 1 42",
+   "say": "Black to move. Find the best move.",
+   "line": [
+    "a2",
+    "Ra8",
+    "a1=Q",
+    "e4+",
+    "Kd4",
+    "Rxa1",
+    "Rxa1"
+   ],
+   "hint": "Look at your pawn on a3.",
+   "ok": "Great work.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "say",
+   "say": "Count: how many moves to queen, and how many for the king to help."
+  }
+ ],
+ "practice": {
+  "themes": [
+   "rookEndgame",
+   "advancedPawn"
+  ],
+  "ratingOffset": 0,
+  "count": 10
+ }
+}

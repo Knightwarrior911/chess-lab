@@ -1,0 +1,131 @@
+{
+ "id": "u20-l04",
+ "unit": "u20",
+ "title": "Rook Endgames: Calculation",
+ "level": "advanced",
+ "minutes": 8,
+ "summary": "Hard rook endings.",
+ "objectives": [],
+ "steps": [
+  {
+   "t": "say",
+   "say": "These rook endings require precise calculation. Look for checks, rook lifts behind pawns, and skewers along the ranks.",
+   "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+  },
+  {
+   "t": "demo",
+   "fen": "8/p7/R2K4/2r5/2k5/P7/8/8 w - - 7 53",
+   "say": "Here is an example from a real game. White to move. Watch the idea.",
+   "moves": [
+    "Ra4+",
+    "Kb3",
+    "Rb4+",
+    "Kc3",
+    "Kxc5"
+   ],
+   "notes": [
+    null,
+    null,
+    null,
+    null,
+    "And that is the idea in action."
+   ],
+   "arrows": [
+    [
+     "a6",
+     "a4",
+     "g"
+    ]
+   ],
+   "orient": "white"
+  },
+  {
+   "t": "find",
+   "fen": "8/6pp/8/3kP3/1p1P2P1/1rpK3P/4R3/8 w - - 0 40",
+   "say": "White to move. Find the only winning or saving move.",
+   "line": [
+    "e6",
+    "c2+",
+    "Kxc2",
+    "Rc3+",
+    "Kd2"
+   ],
+   "hint": "Look at your pawn on e5.",
+   "ok": "Perfect.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "8/8/5k2/5p1P/7K/4prP1/8/4R3 b - - 2 46",
+   "say": "Black to move. Find the only winning or saving move.",
+   "line": [
+    "Rf2",
+    "g4",
+    "f4",
+    "g5+",
+    "Kf5"
+   ],
+   "hint": "Look at your rook on f3.",
+   "ok": "Great work.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "5K2/1P3R2/2pk4/8/8/8/8/1r6 b - - 2 59",
+   "say": "Black to move. Find the only winning or saving move.",
+   "line": [
+    "c5",
+    "Kg7",
+    "Kc6",
+    "b8=Q",
+    "Rxb8"
+   ],
+   "hint": "Look at your pawn on c6.",
+   "ok": "That's it.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "8/R4pk1/2Kr2p1/4p2p/8/8/8/8 w - - 0 53",
+   "say": "White to move. Find the only winning or saving move.",
+   "line": [
+    "Kxd6",
+    "Kf6",
+    "Kd5",
+    "h4",
+    "Ke4"
+   ],
+   "hint": "Look at your king on c6.",
+   "ok": "Exactly right.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "8/8/5p2/4r1kp/3K4/5P1p/8/5R2 w - - 2 46",
+   "say": "White to move. Find the only winning or saving move.",
+   "line": [
+    "f4+",
+    "Kh4",
+    "fxe5",
+    "fxe5+",
+    "Ke3",
+    "Kg3",
+    "Rg1+"
+   ],
+   "hint": "Look at your pawn on f3.",
+   "ok": "Great work.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "say",
+   "say": "Skewers along ranks and files are common tricks in rook endings."
+  }
+ ],
+ "practice": {
+  "themes": [
+   "rookEndgame"
+  ],
+  "ratingOffset": 0,
+  "count": 10
+ }
+}

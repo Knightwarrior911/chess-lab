@@ -1,0 +1,15 @@
+{
+ "id": "u06",
+ "title": "Opening Principles",
+ "level": "beginner",
+ "order": 6,
+ "description": "How to start a game well: fight for the centre, develop quickly, castle early, and avoid the classic beginner traps.",
+ "lessons": [
+  "u06-l01",
+  "u06-l02",
+  "u06-l03",
+  "u06-l04",
+  "u06-l05",
+  "u06-l06"
+ ]
+}

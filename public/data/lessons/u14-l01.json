@@ -1,0 +1,128 @@
+{
+ "id": "u14-l01",
+ "unit": "u14",
+ "title": "Back-Rank Mate",
+ "level": "intermediate",
+ "minutes": 6,
+ "summary": "A rook or queen mates a king trapped behind its pawns.",
+ "objectives": [],
+ "steps": [
+  {
+   "t": "say",
+   "say": "The king is boxed in by its own pawns. A rook or queen on the back rank gives mate.",
+   "fen": "6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1",
+   "arrows": [
+    [
+     "a1",
+     "a8",
+     "r"
+    ]
+   ]
+  },
+  {
+   "t": "demo",
+   "fen": "r5k1/5ppp/Qp6/4p3/4b3/2P1q2P/PP2N1PK/3R4 w - - 5 30",
+   "say": "Here is an example from a real game. White to move. Watch the idea.",
+   "moves": [
+    "Qxa8+",
+    "Bxa8",
+    "Rd8#"
+   ],
+   "notes": [
+    null,
+    null,
+    "And that is the idea in action."
+   ],
+   "arrows": [
+    [
+     "a6",
+     "a8",
+     "g"
+    ]
+   ],
+   "orient": "white"
+  },
+  {
+   "t": "find",
+   "fen": "4rk2/p4p2/2R4p/3p2p1/3Pn3/P7/1B3PPP/4RK2 b - - 0 28",
+   "say": "Black to move. Find the back-rank mate.",
+   "line": [
+    "Nd2+",
+    "Kg1",
+    "Rxe1#"
+   ],
+   "hint": "Look at your knight on e4.",
+   "ok": "Exactly right.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "r1b2k1r/p2p1ppp/2p5/5p2/8/2P5/PBP2KPP/R3R3 w - - 2 16",
+   "say": "White to move. Find the back-rank mate.",
+   "line": [
+    "Ba3+",
+    "c5",
+    "Bxc5+",
+    "d6",
+    "Bxd6+",
+    "Kg8",
+    "Re8#"
+   ],
+   "hint": "Look at your bishop on b2.",
+   "ok": "Perfect.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "2r3k1/p2np1bp/bp4p1/2q1P1N1/7Q/1P6/PB4PP/RB5K b - - 4 25",
+   "say": "Black to move. Find the back-rank mate.",
+   "line": [
+    "Qc1+",
+    "Bxc1",
+    "Rxc1+",
+    "Qe1",
+    "Rxe1#"
+   ],
+   "hint": "Look at your queen on c5.",
+   "ok": "Well done.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "2Rr3k/6pp/p3Q3/1p4q1/4P3/PP4P1/7P/3n2K1 w - - 2 34",
+   "say": "White to move. Find the back-rank mate.",
+   "line": [
+    "Qe8+",
+    "Rxe8",
+    "Rxe8#"
+   ],
+   "hint": "Look at your queen on e6.",
+   "ok": "Perfect.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "5r1k/4Q1pp/p2p4/2pP1r2/P1P3qn/2N5/1P3RP1/5RK1 w - - 0 27",
+   "say": "White to move. Find the back-rank mate.",
+   "line": [
+    "Qxf8+",
+    "Rxf8",
+    "Rxf8#"
+   ],
+   "hint": "Look at your queen on e7.",
+   "ok": "Great work.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "say",
+   "say": "Kings without an escape square are vulnerable along the back rank."
+  }
+ ],
+ "practice": {
+  "themes": [
+   "backRankMate"
+  ],
+  "ratingOffset": 0,
+  "count": 10
+ }
+}

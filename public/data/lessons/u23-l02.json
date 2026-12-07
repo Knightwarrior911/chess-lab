@@ -1,0 +1,77 @@
+{
+ "id": "u23-l02",
+ "unit": "u23",
+ "title": "What Cannot Be Forced",
+ "level": "expert",
+ "minutes": 6,
+ "summary": "Insufficient material and drawn endings.",
+ "objectives": [],
+ "steps": [
+  {
+   "t": "say",
+   "say": "Two knights against a lone king cannot force checkmate. A mate exists only if the defender blunders into it.",
+   "fen": "7k/8/8/8/8/8/8/1N2K1N1 w - - 0 1"
+  },
+  {
+   "t": "say",
+   "say": "A rook against a bishop or a knight is usually a draw if the defending king stays near the right corner. With the bishop, the defending king hides in the corner the bishop does not control.",
+   "fen": "7k/8/6b1/8/8/8/8/R3K3 w - - 0 1"
+  },
+  {
+   "t": "quiz",
+   "q": "Which material can force checkmate against a lone king?",
+   "choices": [
+    "Two knights",
+    "King and bishop",
+    "Bishop and knight",
+    "King and knight"
+   ],
+   "answer": 2,
+   "explain": "Bishop and knight together can force mate. Two knights cannot force it, and a single minor piece cannot mate at all.",
+   "fen": "8/8/8/8/8/8/8/4K2k w - - 0 1"
+  },
+  {
+   "t": "find",
+   "fen": "rn4k1/p4rp1/1pp3P1/2n5/2Q1p1q1/2P5/P5P1/R5K1 w - - 0 26",
+   "say": "White to move. Checkmate in two.",
+   "line": [
+    "Qxf7+",
+    "Kh8",
+    "Qf8#"
+   ],
+   "hint": "Look at your queen on c4.",
+   "ok": "Well done.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "r7/ppp2k2/2b5/2b1PP2/6P1/2P5/PP4P1/R1B2R1K b - - 0 28",
+   "say": "Black to move. Checkmate in two.",
+   "line": [
+    "Rh8+",
+    "Bh6",
+    "Rxh6#"
+   ],
+   "hint": "Look at your rook on a8.",
+   "ok": "Perfect.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "1k6/1p2R3/2p1B1r1/p1N4p/5r2/8/PPP5/3R3K b - - 3 32",
+   "say": "Black to move. Checkmate in two.",
+   "line": [
+    "Rh4+",
+    "Bh3",
+    "Rxh3#"
+   ],
+   "hint": "Look at your rook on f4.",
+   "ok": "Nicely found.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "say",
+   "say": "Know what wins and what draws. It tells you when to trade and when to keep pieces."
+  }
+ ]
+}

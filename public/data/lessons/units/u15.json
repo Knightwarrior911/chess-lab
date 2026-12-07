@@ -1,0 +1,16 @@
+{
+ "id": "u15",
+ "title": "Mating Patterns II and King Attacks",
+ "level": "advanced",
+ "order": 15,
+ "description": "Opera, Morphy, Pillsbury, kill box, corner and Vukovic mates, plus the sacrifices that break open a castled king.",
+ "lessons": [
+  "u15-l01",
+  "u15-l02",
+  "u15-l03",
+  "u15-l04",
+  "u15-l05",
+  "u15-l06",
+  "u15-l07"
+ ]
+}

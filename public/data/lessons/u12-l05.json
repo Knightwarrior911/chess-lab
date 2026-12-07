@@ -1,0 +1,144 @@
+{
+ "id": "u12-l05",
+ "unit": "u12",
+ "title": "Defender Tactics Mixed",
+ "level": "intermediate",
+ "minutes": 8,
+ "summary": "Harder deflections and decoys.",
+ "objectives": [],
+ "steps": [
+  {
+   "t": "say",
+   "say": "These positions combine the ideas: remove one defender, then deflect another, then win.",
+   "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+  },
+  {
+   "t": "demo",
+   "fen": "5rk1/1b2bp1p/2q1p3/1p2P3/2pP1NP1/2P3P1/2Q4P/R1B2RK1 b - - 0 22",
+   "say": "Here is an example from a real game. Black to move. Watch the idea.",
+   "moves": [
+    "Qh1+",
+    "Kf2",
+    "Qxh2+",
+    "Ke1",
+    "Qxc2"
+   ],
+   "notes": [
+    null,
+    null,
+    null,
+    null,
+    "And that is the idea in action."
+   ],
+   "arrows": [
+    [
+     "c6",
+     "h1",
+     "g"
+    ]
+   ],
+   "orient": "black"
+  },
+  {
+   "t": "find",
+   "fen": "5bnr/1pp1k1p1/p3PnQ1/6B1/4N1P1/7P/2q2P2/3rRK2 w - - 0 24",
+   "say": "White to move. Find the winning combination.",
+   "line": [
+    "Qf7+",
+    "Kd8",
+    "Qxf8#"
+   ],
+   "hint": "Look at your queen on g6.",
+   "ok": "Perfect.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "r3r3/p3R1pp/5pk1/8/4P3/4BN2/2qN1KPP/8 w - - 3 23",
+   "say": "White to move. Find the winning combination.",
+   "line": [
+    "Nh4+",
+    "Kh5",
+    "Rxg7",
+    "Re7",
+    "Rxe7"
+   ],
+   "hint": "Look at your knight on f3.",
+   "ok": "That's it.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "b3r3/p3Nk2/5p1p/3p4/2p2P2/5BK1/1r4PP/4R3 w - - 2 30",
+   "say": "White to move. Find the winning combination.",
+   "line": [
+    "Bh5+",
+    "Kf8",
+    "Ng6+",
+    "Kg7",
+    "Rxe8"
+   ],
+   "hint": "Look at your bishop on f3.",
+   "ok": "Well done.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "1b4k1/5pp1/1P4rp/2Pp1q2/3Pbn2/1Q3N1P/P4PP1/4RBRK b - - 2 28",
+   "say": "Black to move. Find the winning combination.",
+   "line": [
+    "Nxh3",
+    "gxh3",
+    "Bxf3+",
+    "Qxf3",
+    "Qxf3+"
+   ],
+   "hint": "Look at your knight on f4.",
+   "ok": "Great work.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "8/4p3/rp3kr1/3p1p1Q/1RpPpP2/q1P1P1P1/3K3R/8 w - - 1 37",
+   "say": "White to move. Find the winning combination.",
+   "line": [
+    "Qh8+",
+    "Ke6",
+    "Qe5+",
+    "Kd7",
+    "Qxd5+"
+   ],
+   "hint": "Look at your queen on h5.",
+   "ok": "Perfect.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "2rq1r1k/pQ6/6pp/8/3PN3/5R2/PP3PP1/nBbK4 w - - 10 34",
+   "say": "White to move. Find the winning combination.",
+   "line": [
+    "Rxf8+",
+    "Qxf8",
+    "Nf6",
+    "Qxf6",
+    "Qxc8+"
+   ],
+   "hint": "Look at your rook on f3.",
+   "ok": "Well done.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "say",
+   "say": "Combinations are just simple tactics chained together. Break them into steps."
+  }
+ ],
+ "practice": {
+  "themes": [
+   "deflection",
+   "attraction",
+   "capturingDefender"
+  ],
+  "ratingOffset": 0,
+  "count": 10
+ }
+}

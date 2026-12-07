@@ -1,0 +1,121 @@
+{
+ "id": "u30-l03",
+ "unit": "u30",
+ "title": "Prophylaxis",
+ "level": "expert",
+ "minutes": 7,
+ "summary": "Stop the opponent's plan first.",
+ "objectives": [],
+ "steps": [
+  {
+   "t": "say",
+   "say": "Prophylaxis means asking what your opponent wants and preventing it before it happens. Petrosian and Karpov were masters of it: their opponents often ran out of good ideas.",
+   "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+  },
+  {
+   "t": "demo",
+   "fen": "5r2/1k3p1p/4q3/R7/3p4/P4Q2/1P3PPP/6K1 b - - 2 31",
+   "say": "Here is an example from a real game. Black to move. Watch the idea.",
+   "moves": [
+    "Kb6",
+    "g3",
+    "Kxa5"
+   ],
+   "notes": [
+    null,
+    null,
+    "And that is the idea in action."
+   ],
+   "arrows": [
+    [
+     "b7",
+     "b6",
+     "g"
+    ]
+   ],
+   "orient": "black"
+  },
+  {
+   "t": "find",
+   "fen": "8/8/p5p1/6k1/1P6/5K2/P7/8 w - - 1 47",
+   "say": "White to move. What does your opponent want? Stop it.",
+   "line": [
+    "a4",
+    "Kf5",
+    "b5",
+    "axb5",
+    "a5"
+   ],
+   "hint": "Look at your pawn on a2.",
+   "ok": "Great work.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "r4k2/ppp3pp/2nb1q2/8/3Pp3/1QP5/PP1N2PP/R6K w - - 0 18",
+   "say": "White to move. What does your opponent want? Stop it.",
+   "line": [
+    "Rf1",
+    "e3",
+    "Rxf6+",
+    "gxf6",
+    "Nf3"
+   ],
+   "hint": "Look at your rook on a1.",
+   "ok": "Exactly right.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "6k1/pb3p1p/1p3P2/2p1p1P1/3p4/4q2Q/6P1/5RK1 w - - 8 41",
+   "say": "White to move. What does your opponent want? Stop it.",
+   "line": [
+    "Qxe3",
+    "dxe3",
+    "Rd1"
+   ],
+   "hint": "Look at your queen on h3.",
+   "ok": "Nicely found.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "8/8/5p2/P7/4KPP1/r6p/1R4k1/8 b - - 1 44",
+   "say": "Black to move. What does your opponent want? Stop it.",
+   "line": [
+    "Kg3",
+    "Kf5",
+    "Rxa5+"
+   ],
+   "hint": "Look at your king on g2.",
+   "ok": "Exactly right.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "8/8/3k4/1p3Kp1/2p3P1/PP6/8/8 w - - 0 38",
+   "say": "White to move. What does your opponent want? Stop it.",
+   "line": [
+    "bxc4",
+    "bxc4",
+    "Ke4",
+    "Kc5",
+    "Ke3"
+   ],
+   "hint": "Look at your pawn on b3.",
+   "ok": "Nicely found.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "say",
+   "say": "Ask \"what is my opponent's threat or plan?\" every move, even when nothing is attacked."
+  }
+ ],
+ "practice": {
+  "themes": [
+   "defensiveMove"
+  ],
+  "ratingOffset": 0,
+  "count": 10
+ }
+}

@@ -1,0 +1,122 @@
+{
+ "id": "u07-l01",
+ "unit": "u07",
+ "title": "Free Pieces",
+ "level": "novice",
+ "minutes": 6,
+ "summary": "Spot undefended enemy pieces and take them.",
+ "objectives": [],
+ "steps": [
+  {
+   "t": "say",
+   "say": "Most games between developing players are decided by free pieces: something is attacked and not defended. Before every move, scan the board for enemy pieces that nobody protects.",
+   "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+  },
+  {
+   "t": "say",
+   "say": "Then ask the same question about your own pieces. A piece that is attacked and undefended is called hanging."
+  },
+  {
+   "t": "demo",
+   "fen": "3bQr1k/p5pp/8/4Pp2/2P2P2/8/4qPPP/R5K1 w - - 2 30",
+   "say": "Here is an example from a real game. White to move. Watch the idea.",
+   "moves": [
+    "Qxf8#"
+   ],
+   "notes": [
+    "And that is the idea in action."
+   ],
+   "arrows": [
+    [
+     "e8",
+     "f8",
+     "g"
+    ]
+   ],
+   "orient": "white"
+  },
+  {
+   "t": "find",
+   "fen": "4r2k/6pp/p7/1p1p4/8/PB1KR2P/1PP1n3/3N1q2 w - - 7 41",
+   "say": "White to move. Something is hanging. Find it and take it.",
+   "line": [
+    "Rxe8+",
+    "Qf8",
+    "Rxf8#"
+   ],
+   "hint": "Look at your rook on e3.",
+   "ok": "Perfect. Free material is the easiest way to win.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "r5k1/2p2p2/4r1p1/p7/Pp1QP2q/3P3R/1PP3PP/4R1K1 b - - 4 24",
+   "say": "Black to move. Something is hanging. Find it and take it.",
+   "line": [
+    "Qxe1#"
+   ],
+   "hint": "Look at your queen on h4.",
+   "ok": "Nicely found. Free material is the easiest way to win.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "3r4/3P2pk/7p/1q3p2/4BP2/P3Q1P1/5P1P/5R1K b - - 0 35",
+   "say": "Black to move. Something is hanging. Find it and take it.",
+   "line": [
+    "Qxf1#"
+   ],
+   "hint": "Look at your queen on b5.",
+   "ok": "Perfect. Free material is the easiest way to win.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "8/7p/5pk1/1pp3p1/6P1/7Q/1P3P1P/r2rN1K1 b - - 0 35",
+   "say": "Black to move. Something is hanging. Find it and take it.",
+   "line": [
+    "Rxe1+",
+    "Kg2",
+    "Rg1+"
+   ],
+   "hint": "Look at your rook on d1.",
+   "ok": "Nicely found. Free material is the easiest way to win.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "5r1k/p2R3p/6p1/6rq/1Q6/2P3p1/P1P2P2/5RK1 w - - 0 29",
+   "say": "White to move. Something is hanging. Find it and take it.",
+   "line": [
+    "Qxf8#"
+   ],
+   "hint": "Look at your queen on b4.",
+   "ok": "Well done. Free material is the easiest way to win.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "r5k1/2p4p/p1QqR1p1/3p4/8/2P5/Pr3P1P/1K3R2 w - - 0 29",
+   "say": "White to move. Something is hanging. Find it and take it.",
+   "line": [
+    "Kxb2",
+    "Qxc6",
+    "Rxc6"
+   ],
+   "hint": "Look at your king on b1.",
+   "ok": "Exactly right. Free material is the easiest way to win.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "say",
+   "say": "Scan for loose pieces every move, for both sides. Taking free material and not giving it away will win you most of your games."
+  }
+ ],
+ "practice": {
+  "themes": [
+   "hangingPiece"
+  ],
+  "ratingOffset": 0,
+  "count": 10
+ }
+}

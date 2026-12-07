@@ -1,0 +1,128 @@
+{
+ "id": "u08-l05",
+ "unit": "u08",
+ "title": "Typical Beginner Mistakes",
+ "level": "novice",
+ "minutes": 7,
+ "summary": "Learn from the most common errors.",
+ "objectives": [],
+ "steps": [
+  {
+   "t": "say",
+   "say": "The most common mistakes: leaving pieces undefended, moving the queen too early, ignoring the opponent's threats, and forgetting about back-rank mates.",
+   "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+  },
+  {
+   "t": "say",
+   "say": "In these positions your opponent has just made one of those mistakes. Punish it."
+  },
+  {
+   "t": "demo",
+   "fen": "r1b1r1k1/p5pp/2p1p3/qp1pP2Q/P1P1p3/4P3/1P3PPP/R2K1B1R w - - 0 16",
+   "say": "Here is an example from a real game. White to move. Watch the idea.",
+   "moves": [
+    "Qxe8#"
+   ],
+   "notes": [
+    "And that is the idea in action."
+   ],
+   "arrows": [
+    [
+     "h5",
+     "e8",
+     "g"
+    ]
+   ],
+   "orient": "white"
+  },
+  {
+   "t": "find",
+   "fen": "3rR1nk/p4Q1p/1p3p2/2p2p2/P7/2Pq1BP1/1P5P/5R1K b - - 0 28",
+   "say": "Black to move. Your opponent slipped. Punish the mistake.",
+   "line": [
+    "Qxf1#"
+   ],
+   "hint": "Look at your queen on d3.",
+   "ok": "That's it.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "6r1/5k2/1q1p1RpQ/3Pr3/8/7P/P5P1/R6K b - - 0 28",
+   "say": "Black to move. Your opponent slipped. Punish the mistake.",
+   "line": [
+    "Kxf6",
+    "Rf1+",
+    "Rf5"
+   ],
+   "hint": "Look at your king on f7.",
+   "ok": "Perfect.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "r1b1k2r/5pp1/p1n1pn1p/qp1pN3/1bpP1B2/1PN1PB2/P1PQ1PPP/R3K2R w KQkq - 3 13",
+   "say": "White to move. Your opponent slipped. Punish the mistake.",
+   "line": [
+    "Nxc6",
+    "Bxc3",
+    "Nxa5",
+    "Bxd2+",
+    "Kxd2"
+   ],
+   "hint": "Look at your knight on e5.",
+   "ok": "That's it.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "r1b1k2r/pp1p2pp/1qn5/8/6n1/2NBBN2/PPP3PP/R2Q2KR b kq - 4 11",
+   "say": "Black to move. Your opponent slipped. Punish the mistake.",
+   "line": [
+    "Qxe3+",
+    "Kf1",
+    "Qf2#"
+   ],
+   "hint": "Look at your queen on b6.",
+   "ok": "Nicely found.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "3r2k1/4Rp1p/2p5/5p2/p7/P4P2/1RP1r1PP/6K1 w - - 1 23",
+   "say": "White to move. Your opponent slipped. Punish the mistake.",
+   "line": [
+    "Rxe2",
+    "Rd1+",
+    "Kf2"
+   ],
+   "hint": "Look at your rook on e7.",
+   "ok": "Great work.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "3rr3/ppp2p2/2n2bp1/7p/4NNPk/1P2Pp1P/P1P2P2/1R1R2K1 w - - 2 23",
+   "say": "White to move. Your opponent slipped. Punish the mistake.",
+   "line": [
+    "Nxf6",
+    "Rxd1+",
+    "Rxd1"
+   ],
+   "hint": "Look at your knight on e4.",
+   "ok": "Nicely found.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "say",
+   "say": "Every one of these mistakes is easy to avoid with the thinking routine. Use it in your games against the bots."
+  }
+ ],
+ "practice": {
+  "themes": [
+   "hangingPiece"
+  ],
+  "ratingOffset": 0,
+  "count": 10
+ }
+}

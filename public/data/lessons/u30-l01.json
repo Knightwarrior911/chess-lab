@@ -1,0 +1,116 @@
+{
+ "id": "u30-l01",
+ "unit": "u30",
+ "title": "Evaluating a Position",
+ "level": "expert",
+ "minutes": 7,
+ "summary": "Material, king safety, activity, structure.",
+ "objectives": [],
+ "steps": [
+  {
+   "t": "say",
+   "say": "To make a plan, first evaluate. Compare material, king safety, piece activity, pawn structure and space. The differences between the two sides are called imbalances, and your plan should exploit yours.",
+   "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+  },
+  {
+   "t": "say",
+   "say": "If you cannot find a plan, improve your worst piece. That is always a good plan."
+  },
+  {
+   "t": "demo",
+   "fen": "r6r/pQ2nkpp/4b3/2p1q3/4N3/8/PP1B1PPP/R4RK1 b - - 0 15",
+   "say": "Here is an example from a real game. Black to move. Watch the idea.",
+   "moves": [
+    "Bd5",
+    "Ng5+",
+    "Qxg5",
+    "Bxg5",
+    "Bxb7"
+   ],
+   "notes": [
+    null,
+    null,
+    null,
+    null,
+    "And that is the idea in action."
+   ],
+   "arrows": [
+    [
+     "e6",
+     "d5",
+     "g"
+    ]
+   ],
+   "orient": "black"
+  },
+  {
+   "t": "find",
+   "fen": "7r/1p1q2k1/p4p1p/4n1p1/3N2P1/8/PP5Q/K1R5 w - - 1 36",
+   "say": "White to move. Find the move that fits the position.",
+   "line": [
+    "Rc7",
+    "Qxc7",
+    "Ne6+",
+    "Kg6",
+    "Nxc7"
+   ],
+   "hint": "Look at your rook on c1.",
+   "ok": "Great work.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "r2q1rk1/1b1n1ppp/pp2p3/2p1N3/P1P2P1b/1P1P2B1/3N2P1/1R1Q1RK1 w - - 0 18",
+   "say": "White to move. Find the move that fits the position.",
+   "line": [
+    "Bxh4",
+    "Qxh4",
+    "Nxd7"
+   ],
+   "hint": "Look at your bishop on g3.",
+   "ok": "Well done.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "4Nbk1/pp1qr1p1/2p4p/4P2b/3P4/6Q1/PP3RPP/5RK1 b - - 0 30",
+   "say": "Black to move. Find the move that fits the position.",
+   "line": [
+    "Rxe8",
+    "Qb3+",
+    "Qd5",
+    "Qxd5+",
+    "cxd5"
+   ],
+   "hint": "Look at your rook on e7.",
+   "ok": "Great work.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "4r1k1/1Q2P1p1/p4R2/3p3p/1P1r4/P5RP/6PK/1q6 b - - 2 38",
+   "say": "Black to move. Find the move that fits the position.",
+   "line": [
+    "Rd1",
+    "Rf1",
+    "Rxf1",
+    "Qxd5+",
+    "Rf7"
+   ],
+   "hint": "Look at your rook on d4.",
+   "ok": "Perfect.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "say",
+   "say": "Evaluate, list the imbalances, then pick a plan that uses them."
+  }
+ ],
+ "practice": {
+  "themes": [
+   "advantage"
+  ],
+  "ratingOffset": 0,
+  "count": 10
+ }
+}

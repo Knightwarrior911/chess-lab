@@ -1,0 +1,118 @@
+{
+ "id": "u15-l06",
+ "unit": "u15",
+ "title": "Mate in Two",
+ "level": "advanced",
+ "minutes": 7,
+ "summary": "Two-move mating combinations.",
+ "objectives": [],
+ "steps": [
+  {
+   "t": "say",
+   "say": "Every mating pattern you have learned appears here. Find the forcing first move that leads to mate on the next move whatever the defence.",
+   "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+  },
+  {
+   "t": "find",
+   "fen": "8/8/1R3R2/6k1/6P1/4r2P/r7/7K b - - 6 40",
+   "say": "Black to move. Checkmate in two moves.",
+   "line": [
+    "Re1+",
+    "Rf1",
+    "Rxf1#"
+   ],
+   "hint": "Look at your rook on e3.",
+   "ok": "Nicely found. Checkmate!",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "r1bkr3/1p1pqppp/p1p5/3Q4/8/4PB2/P1P2PPP/1R2K2R w K - 0 16",
+   "say": "White to move. Checkmate in two moves.",
+   "line": [
+    "Qa5+",
+    "b6",
+    "Qxb6#"
+   ],
+   "hint": "Look at your queen on d5.",
+   "ok": "Well done. Checkmate!",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "r1b2rk1/ppp2p1p/6p1/1N1P2q1/1PPbBp2/6P1/1P2Q1P1/R1B2R1K b - - 0 18",
+   "say": "Black to move. Checkmate in two moves.",
+   "line": [
+    "Qh6+",
+    "Qh5",
+    "Qxh5#"
+   ],
+   "hint": "Look at your queen on g5.",
+   "ok": "Great work. Checkmate!",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "6k1/pn4pp/8/qB1p4/3Pn1Q1/5N1P/5PPK/2r5 w - - 0 27",
+   "say": "White to move. Checkmate in two moves.",
+   "line": [
+    "Qe6+",
+    "Kh8",
+    "Qe8#"
+   ],
+   "hint": "Look at your queen on g4.",
+   "ok": "That's it. Checkmate!",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "4r2r/p1p2kp1/2p2p2/2Qb4/8/2B3Nq/PPP2R1P/5RK1 b - - 11 30",
+   "say": "Black to move. Checkmate in two moves.",
+   "line": [
+    "Qxg3+",
+    "hxg3",
+    "Rh1#"
+   ],
+   "hint": "Look at your queen on h3.",
+   "ok": "Nicely found. Checkmate!",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "r1q2rk1/pbp2ppp/1p6/5N2/3BnP2/P1Q3PP/1PP5/2KR3R w - - 0 21",
+   "say": "White to move. Checkmate in two moves.",
+   "line": [
+    "Ne7+",
+    "Kh8",
+    "Bxg7#"
+   ],
+   "hint": "Look at your knight on f5.",
+   "ok": "That's it. Checkmate!",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "3r4/p5R1/8/2p2p1k/4rB2/1KP2bR1/PP3P2/8 b - - 4 40",
+   "say": "Black to move. Checkmate in two moves.",
+   "line": [
+    "Bd1+",
+    "Ka3",
+    "Ra4#"
+   ],
+   "hint": "Look at your bishop on f3.",
+   "ok": "Perfect. Checkmate!",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "say",
+   "say": "Forcing first moves, checks and captures, are usually the key to short mates."
+  }
+ ],
+ "practice": {
+  "themes": [
+   "mateIn2"
+  ],
+  "ratingOffset": 0,
+  "count": 10
+ }
+}

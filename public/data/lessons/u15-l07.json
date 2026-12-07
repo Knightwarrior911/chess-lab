@@ -1,0 +1,117 @@
+{
+ "id": "u15-l07",
+ "unit": "u15",
+ "title": "Mate in Three",
+ "level": "advanced",
+ "minutes": 8,
+ "summary": "Longer forced mates.",
+ "objectives": [],
+ "steps": [
+  {
+   "t": "say",
+   "say": "Three-move mates require calculation. Find a forcing line, and check every defence your opponent has.",
+   "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+  },
+  {
+   "t": "find",
+   "fen": "r5k1/p1q3pp/3bbr2/1p1pNp2/3PnP2/2P1B3/PP1NQ1PP/R5RK b - - 2 23",
+   "say": "Black to move. Checkmate in three moves.",
+   "line": [
+    "Ng3+",
+    "hxg3",
+    "Rh6+",
+    "Qh5",
+    "Rxh5#"
+   ],
+   "hint": "Look at your knight on e4.",
+   "ok": "Great work. Checkmate!",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "4r1k1/1bp3pp/1p6/p1nPq2Q/2P5/P5P1/6BP/5RK1 w - - 0 27",
+   "say": "White to move. Checkmate in three moves.",
+   "line": [
+    "Qf7+",
+    "Kh8",
+    "Qf8+",
+    "Rxf8",
+    "Rxf8#"
+   ],
+   "hint": "Look at your queen on h5.",
+   "ok": "Great work. Checkmate!",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "5rk1/pp5R/4p1q1/3pQ2R/7P/6P1/PPP2r2/6K1 b - - 0 30",
+   "say": "Black to move. Checkmate in three moves.",
+   "line": [
+    "Rf1+",
+    "Kh2",
+    "R8f2+",
+    "Kh3",
+    "Rh1#"
+   ],
+   "hint": "Look at your rook on f2.",
+   "ok": "Well done. Checkmate!",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "r2br1k1/p4p2/1p4n1/2Pq1NQ1/1P1p3R/P4PP1/4n1KP/5R2 w - - 1 34",
+   "say": "White to move. Checkmate in three moves.",
+   "line": [
+    "Rh8+",
+    "Kxh8",
+    "Qh6+",
+    "Kg8",
+    "Qg7#"
+   ],
+   "hint": "Look at your rook on h4.",
+   "ok": "Perfect. Checkmate!",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "5R2/8/2r5/5p2/2r1p1p1/p1P1Pk1p/PnRK3P/8 w - - 0 45",
+   "say": "White to move. Checkmate in three moves.",
+   "line": [
+    "Rxf5+",
+    "Kg2",
+    "Ke1+",
+    "Kh1",
+    "Rf1#"
+   ],
+   "hint": "Look at your rook on f8.",
+   "ok": "Exactly right. Checkmate!",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "6k1/5R2/p6P/1pbq2r1/3p4/2P5/P4QP1/6K1 w - - 3 41",
+   "say": "White to move. Checkmate in three moves.",
+   "line": [
+    "h7+",
+    "Kh8",
+    "Qf6+",
+    "Rg7",
+    "Qxg7#"
+   ],
+   "hint": "Look at your pawn on h6.",
+   "ok": "That's it. Checkmate!",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "say",
+   "say": "Calculate forcing lines to the very end."
+  }
+ ],
+ "practice": {
+  "themes": [
+   "mateIn3"
+  ],
+  "ratingOffset": 0,
+  "count": 10
+ }
+}

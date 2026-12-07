@@ -1,0 +1,136 @@
+{
+ "id": "u14-l02",
+ "unit": "u14",
+ "title": "Smothered Mate",
+ "level": "intermediate",
+ "minutes": 7,
+ "summary": "A knight mates a king surrounded by its own pieces.",
+ "objectives": [],
+ "steps": [
+  {
+   "t": "say",
+   "say": "In a smothered mate the king is surrounded by its own pieces, and a knight delivers checkmate. Often the queen is sacrificed first to force a rook onto the last free square.",
+   "fen": "6rk/6pp/7N/8/8/8/8/6K1 w - - 0 1",
+   "marks": [
+    [
+     "h8",
+     "y"
+    ],
+    [
+     "g8",
+     "y"
+    ],
+    [
+     "g7",
+     "y"
+    ],
+    [
+     "h7",
+     "y"
+    ]
+   ],
+   "arrows": [
+    [
+     "h6",
+     "f7",
+     "g"
+    ]
+   ]
+  },
+  {
+   "t": "demo",
+   "fen": "r1b1r2k/pp3Qpp/8/2p3b1/2B2P2/2N4n/PPP3PP/6RK b - - 0 22",
+   "say": "Here is an example from a real game. Black to move. Watch the idea.",
+   "moves": [
+    "Nf2#"
+   ],
+   "notes": [
+    "And that is the idea in action."
+   ],
+   "arrows": [
+    [
+     "h3",
+     "f2",
+     "g"
+    ]
+   ],
+   "orient": "black"
+  },
+  {
+   "t": "find",
+   "fen": "r1b1r1k1/pp3ppp/8/8/1nP1n3/P7/P2NQPPP/3RKB1R b K - 0 14",
+   "say": "Black to move. Find the smothered mate.",
+   "line": [
+    "Nc2#"
+   ],
+   "hint": "Look at your knight on b4.",
+   "ok": "That's it.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "r3r2k/1b2bQpp/pq6/6N1/3n4/P7/BPP2PPP/R4RK1 w - - 1 21",
+   "say": "White to move. Find the smothered mate.",
+   "line": [
+    "Qg8+",
+    "Rxg8",
+    "Nf7#"
+   ],
+   "hint": "Look at your queen on f7.",
+   "ok": "Exactly right.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "r4r1k/pp2p1bp/1n4pN/q3B3/3P4/1QPbP3/P4PPP/4K2R w K - 0 18",
+   "say": "White to move. Find the smothered mate.",
+   "line": [
+    "Qg8+",
+    "Rxg8",
+    "Nf7#"
+   ],
+   "hint": "Look at your queen on b3.",
+   "ok": "Nicely found.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "4r1k1/pp2rpbp/1Q1p2p1/3P4/8/2Nn1P2/PP4PP/R1BR3K b - - 0 22",
+   "say": "Black to move. Find the smothered mate.",
+   "line": [
+    "Re1+",
+    "Rxe1",
+    "Rxe1+",
+    "Qg1",
+    "Nf2#"
+   ],
+   "hint": "Look at your rook on e7.",
+   "ok": "Well done.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "r4rk1/p1RQ2pp/2p5/n5B1/p1q1n3/2P2N2/PP4PP/RN5K b - - 2 21",
+   "say": "Black to move. Find the smothered mate.",
+   "line": [
+    "Qf1+",
+    "Ng1",
+    "Nf2#"
+   ],
+   "hint": "Look at your queen on c4.",
+   "ok": "Exactly right.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "say",
+   "say": "A cornered king blocked by its own pieces invites a knight mate."
+  }
+ ],
+ "practice": {
+  "themes": [
+   "smotheredMate"
+  ],
+  "ratingOffset": 0,
+  "count": 10
+ }
+}

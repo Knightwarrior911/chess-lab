@@ -1,0 +1,115 @@
+{
+ "id": "u11-l02",
+ "unit": "u11",
+ "title": "Discovered Check",
+ "level": "intermediate",
+ "minutes": 7,
+ "summary": "The deadliest discovery: uncover a check.",
+ "objectives": [],
+ "steps": [
+  {
+   "t": "say",
+   "say": "When the hidden piece gives check, your opponent must deal with the check, so the piece you moved can do almost anything: grab a queen, capture a rook, or land on a protected square.",
+   "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+  },
+  {
+   "t": "demo",
+   "fen": "5Q2/7k/pp1p2pp/2pq4/8/5pP1/PPP4P/5R1K b - - 1 36",
+   "say": "Here is an example from a real game. Black to move. Watch the idea.",
+   "moves": [
+    "f2+",
+    "Qf3",
+    "Qxf3#"
+   ],
+   "notes": [
+    null,
+    null,
+    "And that is the idea in action."
+   ],
+   "arrows": [
+    [
+     "f3",
+     "f2",
+     "g"
+    ]
+   ],
+   "orient": "black"
+  },
+  {
+   "t": "find",
+   "fen": "4rk2/5p2/5B2/2b2P2/6R1/1q2p2P/4Q3/3R2K1 b - - 0 36",
+   "say": "Black to move. Use a discovered check to win material.",
+   "line": [
+    "Qxd1+",
+    "Qxd1",
+    "e2+"
+   ],
+   "hint": "Look at your queen on b3.",
+   "ok": "Perfect.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "r4rk1/1pq3pp/p7/3P1p2/P2ppb2/6P1/BP3P1P/R4QK1 w - - 0 21",
+   "say": "White to move. Use a discovered check to win material.",
+   "line": [
+    "d6+",
+    "Kh8",
+    "dxc7"
+   ],
+   "hint": "Look at your pawn on d5.",
+   "ok": "That's it.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "2k5/ppp3pN/8/3r4/7P/2P3P1/PP3n2/2K1R3 b - - 0 25",
+   "say": "Black to move. Use a discovered check to win material.",
+   "line": [
+    "Nd3+",
+    "Kd1",
+    "Nxe1+"
+   ],
+   "hint": "Look at your knight on f2.",
+   "ok": "That's it.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "r7/pb1np1kp/1p1r2p1/2p2p2/3P4/2B1P2P/PP3PP1/R2R2K1 w - - 2 19",
+   "say": "White to move. Use a discovered check to win material.",
+   "line": [
+    "dxc5+",
+    "Kf7",
+    "cxd6"
+   ],
+   "hint": "Look at your pawn on d4.",
+   "ok": "Well done.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "2k2b1r/ppp3pp/2n5/2q2r2/3P1B2/2P2RNP/PPQ3P1/R5K1 b - - 0 20",
+   "say": "Black to move. Use a discovered check to win material.",
+   "line": [
+    "Nxd4",
+    "Qe4",
+    "Nxf3+"
+   ],
+   "hint": "Look at your knight on c6.",
+   "ok": "Great work.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "say",
+   "say": "With a discovered check available, the moving piece is free to capture anything on the board."
+  }
+ ],
+ "practice": {
+  "themes": [
+   "discoveredCheck"
+  ],
+  "ratingOffset": 0,
+  "count": 10
+ }
+}

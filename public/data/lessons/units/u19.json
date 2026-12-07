@@ -1,0 +1,14 @@
+{
+ "id": "u19",
+ "title": "Rook Endgames I",
+ "level": "intermediate",
+ "order": 19,
+ "description": "The two most important rook endgame positions, Lucena and Philidor, plus cutting off the king, rooks behind passed pawns and the Vancura.",
+ "lessons": [
+  "u19-l01",
+  "u19-l02",
+  "u19-l03",
+  "u19-l04",
+  "u19-l05"
+ ]
+}

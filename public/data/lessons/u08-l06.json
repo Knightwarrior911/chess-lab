@@ -1,0 +1,124 @@
+{
+ "id": "u08-l06",
+ "unit": "u08",
+ "title": "The Back Rank",
+ "level": "novice",
+ "minutes": 6,
+ "summary": "A king with no escape square is in danger.",
+ "objectives": [],
+ "steps": [
+  {
+   "t": "say",
+   "say": "When a castled king sits behind three unmoved pawns, a rook or queen landing on the back rank can deliver checkmate. Making an escape square, for example with pawn to h three, prevents it.",
+   "fen": "6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1",
+   "arrows": [
+    [
+     "d1",
+     "d8",
+     "r"
+    ]
+   ]
+  },
+  {
+   "t": "demo",
+   "fen": "rn3r1k/1p4pp/1p6/3n4/3Pp3/2P3P1/P3P2P/R1B2RK1 w - - 0 17",
+   "say": "Here is an example from a real game. White to move. Watch the idea.",
+   "moves": [
+    "Rxf8#"
+   ],
+   "notes": [
+    "And that is the idea in action."
+   ],
+   "arrows": [
+    [
+     "f1",
+     "f8",
+     "g"
+    ]
+   ],
+   "orient": "white"
+  },
+  {
+   "t": "find",
+   "fen": "6k1/5ppp/R2r4/p3r3/8/1P4P1/5P1P/6K1 w - - 0 25",
+   "say": "White to move. Exploit the weak back rank.",
+   "line": [
+    "Ra8+",
+    "Rd8",
+    "Rxd8+",
+    "Re8",
+    "Rxe8#"
+   ],
+   "hint": "Look at your rook on a6.",
+   "ok": "Exactly right.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "2r1r1k1/p4ppp/1p3q2/8/4Q3/7P/P1PR1PP1/4R1K1 w - - 4 23",
+   "say": "White to move. Exploit the weak back rank.",
+   "line": [
+    "Qxe8+",
+    "Rxe8",
+    "Rxe8#"
+   ],
+   "hint": "Look at your queen on e4.",
+   "ok": "That's it.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "3rb2r/1p4k1/2p1Q3/p6B/P5p1/2P5/1P3PPP/6K1 b - - 0 32",
+   "say": "Black to move. Exploit the weak back rank.",
+   "line": [
+    "Rd1+",
+    "Qe1",
+    "Rxe1#"
+   ],
+   "hint": "Look at your rook on d8.",
+   "ok": "Exactly right.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "r5k1/1p3rpp/2p5/4p2Q/4P3/p2P3P/1qP3P1/5RK1 w - - 0 24",
+   "say": "White to move. Exploit the weak back rank.",
+   "line": [
+    "Qxf7+",
+    "Kh8",
+    "Qf8+",
+    "Rxf8",
+    "Rxf8#"
+   ],
+   "hint": "Look at your queen on h5.",
+   "ok": "That's it.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "r1k2r2/pppn2pp/1q1b4/3Np3/4P3/7Q/PPP2PPP/R1BR2K1 b - - 1 19",
+   "say": "Black to move. Exploit the weak back rank.",
+   "line": [
+    "Qxf2+",
+    "Kh1",
+    "Qf1+",
+    "Rxf1",
+    "Rxf1#"
+   ],
+   "hint": "Look at your queen on b6.",
+   "ok": "Nicely found.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "say",
+   "say": "Give your own king air when you have time, and look for back-rank mates against your opponent."
+  }
+ ],
+ "practice": {
+  "themes": [
+   "backRankMate"
+  ],
+  "ratingOffset": 0,
+  "count": 10
+ }
+}

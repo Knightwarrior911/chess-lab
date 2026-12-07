@@ -1,0 +1,123 @@
+{
+ "id": "u07-l02",
+ "unit": "u07",
+ "title": "Attackers and Defenders",
+ "level": "novice",
+ "minutes": 7,
+ "summary": "Count before you capture.",
+ "objectives": [],
+ "steps": [
+  {
+   "t": "say",
+   "say": "When a piece is attacked by more pieces than defend it, it can usually be won. When it is attacked and defended equally, a capture often just trades.",
+   "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+  },
+  {
+   "t": "say",
+   "say": "Also compare values. Taking a defended rook with a pawn wins material even though the pawn is recaptured."
+  },
+  {
+   "t": "say",
+   "say": "A powerful trick is to capture or chase away the defender first. Then the piece it was protecting falls."
+  },
+  {
+   "t": "demo",
+   "fen": "r3k2r/pp4pp/4p3/5p2/3pqb2/5Q1P/PPP3K1/R4RN1 w kq - 0 23",
+   "say": "Here is an example from a real game. White to move. Watch the idea.",
+   "moves": [
+    "Qxe4",
+    "fxe4",
+    "Rxf4"
+   ],
+   "notes": [
+    null,
+    null,
+    "And that is the idea in action."
+   ],
+   "arrows": [
+    [
+     "f3",
+     "e4",
+     "g"
+    ]
+   ],
+   "orient": "white"
+  },
+  {
+   "t": "find",
+   "fen": "8/1b3k1p/p6P/3r1p2/1P2p3/6PB/5P2/3R2K1 w - - 0 45",
+   "say": "White to move. Remove the defender and win material.",
+   "line": [
+    "Rxd5",
+    "Bxd5",
+    "Bxf5"
+   ],
+   "hint": "Look at your rook on d1.",
+   "ok": "Perfect.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "2rq1rk1/4bppp/p2p1n2/1p3PB1/4N3/1P1Q4/1PP2PPP/R4RK1 b - - 0 16",
+   "say": "Black to move. Remove the defender and win material.",
+   "line": [
+    "Nxe4",
+    "Qxe4",
+    "Bxg5"
+   ],
+   "hint": "Look at your knight on f6.",
+   "ok": "Exactly right.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "6k1/2n1q1pp/4pp2/p2p4/P1pP3P/2P2P2/2P1Q1PB/6K1 w - - 0 28",
+   "say": "White to move. Remove the defender and win material.",
+   "line": [
+    "Bxc7",
+    "Qxc7",
+    "Qxe6+"
+   ],
+   "hint": "Look at your bishop on h2.",
+   "ok": "Great work.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "1r3rk1/5pbp/2p3p1/4p3/PNq5/R1PQB3/5PPP/1R4K1 b - - 2 36",
+   "say": "Black to move. Remove the defender and win material.",
+   "line": [
+    "Qxd3",
+    "Nxd3",
+    "Rxb1+"
+   ],
+   "hint": "Look at your queen on c4.",
+   "ok": "Exactly right.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "4rk2/2q3pp/1p3p2/p1p1nP2/P5P1/3r3P/1PQ3B1/R3R1K1 w - - 0 30",
+   "say": "White to move. Remove the defender and win material.",
+   "line": [
+    "Rxe5",
+    "Qxe5",
+    "Qxd3"
+   ],
+   "hint": "Look at your rook on e1.",
+   "ok": "Great work.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "say",
+   "say": "Count attackers and defenders, compare piece values, and remember that removing a defender is often the key."
+  }
+ ],
+ "practice": {
+  "themes": [
+   "capturingDefender"
+  ],
+  "ratingOffset": 0,
+  "count": 10
+ }
+}

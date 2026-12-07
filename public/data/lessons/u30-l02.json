@@ -1,0 +1,131 @@
+{
+ "id": "u30-l02",
+ "unit": "u30",
+ "title": "Quiet Strong Moves",
+ "level": "expert",
+ "minutes": 7,
+ "summary": "Improve, restrict, prepare.",
+ "objectives": [],
+ "steps": [
+  {
+   "t": "say",
+   "say": "Many of the best moves are not tactics but quiet improvements: a knight heading to an outpost, a rook to an open file, a pawn move that takes squares from enemy pieces.",
+   "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+  },
+  {
+   "t": "demo",
+   "fen": "8/3k4/3P1K2/p4R2/5r2/5P2/8/8 b - - 2 57",
+   "say": "Here is an example from a real game. Black to move. Watch the idea.",
+   "moves": [
+    "Rxf5+",
+    "Kxf5",
+    "a4",
+    "Ke4",
+    "a3",
+    "Kd3",
+    "a2"
+   ],
+   "notes": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    "And that is the idea in action."
+   ],
+   "arrows": [
+    [
+     "f4",
+     "f5",
+     "g"
+    ]
+   ],
+   "orient": "black"
+  },
+  {
+   "t": "find",
+   "fen": "2r4k/3p2p1/4p2p/1Q2P3/4qP2/6PP/5R1K/8 b - - 8 42",
+   "say": "Black to move. Find the strong quiet move.",
+   "line": [
+    "Rc1",
+    "Qf1",
+    "Rxf1"
+   ],
+   "hint": "Look at your rook on c8.",
+   "ok": "Great work.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "2r4r/QR3pk1/p2Bp1b1/3pN1b1/8/2P5/P3qPP1/R5K1 b - - 1 42",
+   "say": "Black to move. Find the strong quiet move.",
+   "line": [
+    "Qh5",
+    "Rxf7+",
+    "Bxf7",
+    "Qxf7+",
+    "Qxf7"
+   ],
+   "hint": "Look at your queen on e2.",
+   "ok": "Exactly right.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "8/8/4p3/ppk1p3/4Pp1p/P1K2P1P/2P3P1/8 b - - 1 31",
+   "say": "Black to move. Find the strong quiet move.",
+   "line": [
+    "a4",
+    "Kd3",
+    "b4",
+    "axb4+",
+    "Kxb4"
+   ],
+   "hint": "Look at your pawn on a5.",
+   "ok": "Nicely found.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "4rrk1/p2n2B1/Pp2q1pp/1Ppn1p2/Q1B1p3/4PN2/3P1PPP/R3R1K1 b - - 0 20",
+   "say": "Black to move. Find the strong quiet move.",
+   "line": [
+    "Kxg7",
+    "Qb3",
+    "N7f6",
+    "d4",
+    "exf3"
+   ],
+   "hint": "Look at your king on g8.",
+   "ok": "That's it.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "8/8/8/3k3p/4pPP1/pP2K3/P7/8 b - - 0 50",
+   "say": "Black to move. Find the strong quiet move.",
+   "line": [
+    "h4",
+    "g5",
+    "h3",
+    "g6",
+    "Ke6"
+   ],
+   "hint": "Look at your pawn on h5.",
+   "ok": "Exactly right.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "say",
+   "say": "When nothing forcing works, improve your pieces and restrict your opponent's."
+  }
+ ],
+ "practice": {
+  "themes": [
+   "quietMove"
+  ],
+  "ratingOffset": 0,
+  "count": 10
+ }
+}

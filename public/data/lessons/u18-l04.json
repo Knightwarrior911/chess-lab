@@ -1,0 +1,135 @@
+{
+ "id": "u18-l04",
+ "unit": "u18",
+ "title": "Outside and Protected Passed Pawns",
+ "level": "intermediate",
+ "minutes": 7,
+ "summary": "The decoy pawn and the unstoppable pawn.",
+ "objectives": [],
+ "steps": [
+  {
+   "t": "say",
+   "say": "An outside passed pawn is far from the other pawns. The enemy king must go and stop it, and meanwhile your king eats the pawns on the other side.",
+   "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+  },
+  {
+   "t": "say",
+   "say": "A protected passed pawn is defended by another pawn. The enemy king can never take it, so it ties the defender down forever."
+  },
+  {
+   "t": "demo",
+   "fen": "8/8/5pK1/7P/1p4P1/2k5/8/8 b - - 1 55",
+   "say": "Here is an example from a real game. Black to move. Watch the idea.",
+   "moves": [
+    "b3",
+    "Kg7",
+    "b2",
+    "h6",
+    "b1=Q",
+    "h7",
+    "Qb7+"
+   ],
+   "notes": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    "And that is the idea in action."
+   ],
+   "arrows": [
+    [
+     "b4",
+     "b3",
+     "g"
+    ]
+   ],
+   "orient": "black"
+  },
+  {
+   "t": "find",
+   "fen": "8/1p6/4p1k1/3p4/pP1P1K2/2P5/P7/8 w - - 0 45",
+   "say": "White to move. Find the winning plan.",
+   "line": [
+    "Ke5",
+    "Kf7",
+    "Kd6"
+   ],
+   "hint": "Look at your king on f4.",
+   "ok": "That's it.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "1k6/8/8/1PK4p/5p1P/8/8/8 w - - 0 51",
+   "say": "White to move. Find the winning plan.",
+   "line": [
+    "Kd4",
+    "f3",
+    "Ke3",
+    "Kb7",
+    "Kxf3"
+   ],
+   "hint": "Look at your king on c5.",
+   "ok": "Nicely found.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "8/2k3p1/5p1p/4p3/4K1PP/5P2/8/8 w - - 4 46",
+   "say": "White to move. Find the winning plan.",
+   "line": [
+    "Kf5",
+    "Kb6",
+    "Kg6",
+    "e4",
+    "fxe4"
+   ],
+   "hint": "Look at your king on e4.",
+   "ok": "Perfect.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "8/7p/p4p2/4kp2/3p4/PP1K2P1/7P/8 w - - 0 35",
+   "say": "White to move. Find the winning plan.",
+   "line": [
+    "b4",
+    "Kd5",
+    "a4",
+    "Ke5",
+    "b5"
+   ],
+   "hint": "Look at your pawn on b3.",
+   "ok": "Well done.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "8/8/p1p1p3/4P3/P1PP1kpp/8/4KP1P/8 b - - 0 38",
+   "say": "Black to move. Find the winning plan.",
+   "line": [
+    "Ke4",
+    "d5",
+    "cxd5",
+    "c5",
+    "Kxe5"
+   ],
+   "hint": "Look at your king on f4.",
+   "ok": "That's it.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "say",
+   "say": "Passed pawns far from the action, or protected by a pawn, usually decide pawn endings."
+  }
+ ],
+ "practice": {
+  "themes": [
+   "pawnEndgame"
+  ],
+  "ratingOffset": 0,
+  "count": 10
+ }
+}

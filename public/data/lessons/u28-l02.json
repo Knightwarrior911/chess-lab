@@ -1,0 +1,123 @@
+{
+ "id": "u28-l02",
+ "unit": "u28",
+ "title": "Good and Bad Bishops",
+ "level": "advanced",
+ "minutes": 7,
+ "summary": "Pawns decide which bishop is good.",
+ "objectives": [],
+ "steps": [
+  {
+   "t": "say",
+   "say": "In the French Advance, Black's pawns sit on e six and d five, light squares. The bishop on c eight is hemmed in by its own pawns: a bad bishop. Black often tries to trade it or bring it out via d seven and b five.",
+   "fen": "r1bqkbnr/pp3ppp/2n1p3/2ppP3/3P4/2P2N2/PP3PPP/RNBQKB1R b KQkq - 2 5",
+   "marks": [
+    [
+     "c8",
+     "y"
+    ]
+   ],
+   "arrows": [
+    [
+     "c8",
+     "d7",
+     "b"
+    ],
+    [
+     "d7",
+     "b5",
+     "b"
+    ]
+   ]
+  },
+  {
+   "t": "demo",
+   "fen": "r4rk1/p2b2pp/4pq2/3p4/8/1P6/P2NRPPP/R2Q2K1 b - - 2 19",
+   "say": "Here is an example from a real game. Black to move. Watch the idea.",
+   "moves": [
+    "Bb5",
+    "Re1",
+    "Qxf2+"
+   ],
+   "notes": [
+    null,
+    null,
+    "And that is the idea in action."
+   ],
+   "arrows": [
+    [
+     "d7",
+     "b5",
+     "g"
+    ]
+   ],
+   "orient": "black"
+  },
+  {
+   "t": "find",
+   "fen": "r3k2r/pbpp1p2/np2pq1p/6p1/2PP4/5NB1/P1P2PPP/R2QR1K1 w kq - 3 14",
+   "say": "White to move. A French Defence position. Find the best move.",
+   "line": [
+    "Be5",
+    "Qg6",
+    "Bxh8"
+   ],
+   "hint": "Look at your bishop on g3.",
+   "ok": "Nicely found.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "7r/2pkbpp1/2p1p3/3pPn1p/3P4/1PQ2N2/q2B1PPP/5RK1 w - - 2 19",
+   "say": "White to move. A French Defence position. Find the best move.",
+   "line": [
+    "Ra1",
+    "Bb4",
+    "Rxa2",
+    "Bxc3",
+    "Bxc3"
+   ],
+   "hint": "Look at your rook on f1.",
+   "ok": "That's it.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "r3k1nr/pp5p/4p1p1/5p2/1q2N1Q1/8/PP3PPP/3R1K1R w kq - 0 18",
+   "say": "White to move. A French Defence position. Find the best move.",
+   "line": [
+    "Nf6+",
+    "Nxf6",
+    "Qxb4"
+   ],
+   "hint": "Look at your knight on e4.",
+   "ok": "Well done.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "rn3rk1/pp3pBp/2pb4/3p4/3P2P1/2Nn1N1P/PPP2P2/R3R1K1 b - - 0 15",
+   "say": "Black to move. A French Defence position. Find the best move.",
+   "line": [
+    "Nxe1",
+    "Rxe1",
+    "Kxg7"
+   ],
+   "hint": "Look at your knight on d3.",
+   "ok": "Perfect.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "say",
+   "say": "A bishop blocked by its own pawns is bad. Trade it, activate it, or move the pawns."
+  }
+ ],
+ "practice": {
+  "themes": [
+   "middlegame"
+  ],
+  "ratingOffset": 0,
+  "count": 10,
+  "opening": "french-defense"
+ }
+}

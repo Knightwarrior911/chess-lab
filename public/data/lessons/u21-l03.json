@@ -1,0 +1,120 @@
+{
+ "id": "u21-l03",
+ "unit": "u21",
+ "title": "Opposite-Coloured Bishops",
+ "level": "advanced",
+ "minutes": 7,
+ "summary": "Drawish endgames, sharp middlegames.",
+ "objectives": [],
+ "steps": [
+  {
+   "t": "say",
+   "say": "With bishops of opposite colours, the defender can often blockade pawns on squares the attacking bishop cannot touch. Even two extra pawns may not win. The attacker needs passed pawns far apart.",
+   "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+  },
+  {
+   "t": "demo",
+   "fen": "b7/1B6/P7/8/4pk2/5pp1/8/6K1 w - - 2 63",
+   "say": "Here is an example from a real game. White to move. Watch the idea.",
+   "moves": [
+    "Bxa8",
+    "e3",
+    "Bxf3",
+    "Kxf3",
+    "a7",
+    "e2",
+    "a8=Q+"
+   ],
+   "notes": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    "And that is the idea in action."
+   ],
+   "arrows": [
+    [
+     "b7",
+     "a8",
+     "g"
+    ]
+   ],
+   "orient": "white"
+  },
+  {
+   "t": "find",
+   "fen": "8/8/1P1P2bp/6p1/3k2P1/4pP1P/7b/5K2 w - - 1 43",
+   "say": "White to move. Find the best move.",
+   "line": [
+    "d7",
+    "Bd3+",
+    "Kg2",
+    "e2",
+    "d8=Q+"
+   ],
+   "hint": "Look at your pawn on d6.",
+   "ok": "Perfect.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "k7/8/PP6/3b1p2/1K2p3/3pB3/8/8 w - - 1 61",
+   "say": "White to move. Find the best move.",
+   "line": [
+    "Kc5",
+    "d2",
+    "Bxd2",
+    "e3",
+    "Bxe3"
+   ],
+   "hint": "Look at your king on b4.",
+   "ok": "That's it.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "8/8/p7/p3k2p/2P2pP1/1PK2b2/2B3P1/8 w - - 0 48",
+   "say": "White to move. Find the best move.",
+   "line": [
+    "gxf3",
+    "h4",
+    "Bd3",
+    "h3",
+    "Bf1",
+    "h2",
+    "Bg2"
+   ],
+   "hint": "Look at your pawn on g2.",
+   "ok": "Exactly right.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "8/1pB5/p7/Pk4p1/5bPp/7P/3p4/3K4 w - - 6 56",
+   "say": "White to move. Find the best move.",
+   "line": [
+    "Bxf4",
+    "gxf4",
+    "g5",
+    "f3",
+    "Kxd2"
+   ],
+   "hint": "Look at your bishop on c7.",
+   "ok": "Nicely found.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "say",
+   "say": "Opposite bishops: the defender blockades on its own bishop's colour; the attacker needs widely separated passers."
+  }
+ ],
+ "practice": {
+  "themes": [
+   "bishopEndgame"
+  ],
+  "ratingOffset": 0,
+  "count": 10
+ }
+}

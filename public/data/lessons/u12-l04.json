@@ -1,0 +1,126 @@
+{
+ "id": "u12-l04",
+ "unit": "u12",
+ "title": "Overloaded Pieces",
+ "level": "intermediate",
+ "minutes": 7,
+ "summary": "One defender, two jobs.",
+ "objectives": [],
+ "steps": [
+  {
+   "t": "say",
+   "say": "A piece is overloaded when it defends two things at once. Attack one of them and the defender cannot cope: whatever it does, the other target falls.",
+   "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+  },
+  {
+   "t": "demo",
+   "fen": "8/2R4p/3Q2pk/p2p4/4qP2/4P2P/r5P1/6K1 w - - 7 42",
+   "say": "Here is an example from a real game. White to move. Watch the idea.",
+   "moves": [
+    "Qf8+",
+    "Kh5",
+    "Rxh7#"
+   ],
+   "notes": [
+    null,
+    null,
+    "And that is the idea in action."
+   ],
+   "arrows": [
+    [
+     "d6",
+     "f8",
+     "g"
+    ]
+   ],
+   "orient": "white"
+  },
+  {
+   "t": "find",
+   "fen": "5rb1/R7/4r1k1/3pRB1p/5K1P/2P5/P1P5/8 b - - 0 41",
+   "say": "Black to move. Find the overloaded defender and exploit it.",
+   "line": [
+    "Rxf5+",
+    "Rxf5",
+    "Re4+",
+    "Kf3",
+    "Kxf5"
+   ],
+   "hint": "Look at your rook on f8.",
+   "ok": "Well done.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "4r1k1/5pp1/p1Q2q2/8/3P3P/8/P4PP1/2R3K1 b - - 0 27",
+   "say": "Black to move. Find the overloaded defender and exploit it.",
+   "line": [
+    "Re1+",
+    "Rxe1",
+    "Qxc6"
+   ],
+   "hint": "Look at your rook on e8.",
+   "ok": "Nicely found.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "3R4/p5nk/2q3pp/8/3Bp3/3r1p2/P2Q3P/1K6 w - - 2 38",
+   "say": "White to move. Find the overloaded defender and exploit it.",
+   "line": [
+    "Rh8+",
+    "Kxh8",
+    "Qxh6+",
+    "Kg8",
+    "Qxg7#"
+   ],
+   "hint": "Look at your rook on d8.",
+   "ok": "Exactly right.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "7r/pp3k2/5n2/2P1R1p1/6B1/5KP1/PP3P1r/R7 b - - 2 31",
+   "say": "Black to move. Find the overloaded defender and exploit it.",
+   "line": [
+    "Rxf2+",
+    "Kxf2",
+    "Nxg4+",
+    "Kf3",
+    "Nxe5+"
+   ],
+   "hint": "Look at your rook on h2.",
+   "ok": "Perfect.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "4k3/1p3pK1/4pP2/4P3/1P1P4/2p5/8/8 w - - 4 43",
+   "say": "White to move. Find the overloaded defender and exploit it.",
+   "line": [
+    "d5",
+    "c2",
+    "dxe6",
+    "fxe6",
+    "f7+",
+    "Kd7",
+    "f8=Q"
+   ],
+   "hint": "Look at your pawn on d4.",
+   "ok": "Well done.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "say",
+   "say": "List what each enemy piece defends. A piece with two duties is a weakness."
+  }
+ ],
+ "practice": {
+  "themes": [
+   "deflection",
+   "capturingDefender"
+  ],
+  "ratingOffset": 0,
+  "count": 10
+ }
+}

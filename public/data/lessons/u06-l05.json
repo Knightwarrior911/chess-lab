@@ -1,0 +1,158 @@
+{
+ "id": "u06-l05",
+ "unit": "u06",
+ "title": "Common Opening Traps",
+ "level": "beginner",
+ "minutes": 7,
+ "summary": "Grabbing pawns, moving one piece twice, and trapped pieces.",
+ "objectives": [
+  "Avoid greedy pawn grabs",
+  "Avoid moving one piece many times",
+  "Spot pieces that can be trapped"
+ ],
+ "steps": [
+  {
+   "t": "say",
+   "say": "In the opening, time matters more than a pawn. Every move spent grabbing material or shuffling one piece is a move your opponent uses to develop.",
+   "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+  },
+  {
+   "t": "say",
+   "say": "A classic trap: after this sequence Black grabbed a pawn with the queen, and now the queen is in danger of being trapped. Greedy queens get hunted.",
+   "fen": "r1b1kbnr/pppp1ppp/8/4N1q1/2BnP3/8/PPPP1PPP/RNBQK2R w KQkq - 1 5",
+   "arrows": [
+    [
+     "g5",
+     "g2",
+     "r"
+    ],
+    [
+     "g5",
+     "e5",
+     "r"
+    ]
+   ]
+  },
+  {
+   "t": "demo",
+   "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+   "say": "Here is Legal's Mate, one of the oldest traps. White gives up the queen to deliver mate with the minor pieces.",
+   "moves": [
+    "e4",
+    "e5",
+    "Nf3",
+    "d6",
+    "Bc4",
+    "Bg4",
+    "Nc3",
+    "g6",
+    "Nxe5",
+    "Bxd1",
+    "Bxf7+",
+    "Ke7",
+    "Nd5#"
+   ],
+   "notes": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    "The bishop pins the knight to the queen.",
+    null,
+    "A slow move.",
+    "White ignores the pin!",
+    "Black grabs the queen.",
+    "Check.",
+    "The king is forced up.",
+    "Checkmate by three minor pieces."
+   ]
+  },
+  {
+   "t": "demo",
+   "fen": "b7/P7/KP1k4/8/8/8/8/8 w - - 1 61",
+   "say": "Here is an example from a real game. White to move. Watch the idea.",
+   "moves": [
+    "b7",
+    "Bxb7+",
+    "Kxb7"
+   ],
+   "notes": [
+    null,
+    null,
+    "And that is the idea in action."
+   ],
+   "arrows": [
+    [
+     "b6",
+     "b7",
+     "g"
+    ]
+   ],
+   "orient": "white"
+  },
+  {
+   "t": "find",
+   "fen": "3qr1k1/pB3pbp/2rBpnp1/2np4/8/2P1PQ1P/P2N1PP1/R4RK1 w - - 0 17",
+   "say": "White to move. An enemy piece is short of squares. Find the move that traps or wins it.",
+   "line": [
+    "Bxc6",
+    "Qxd6",
+    "Bxe8"
+   ],
+   "hint": "Look at your bishop on b7.",
+   "ok": "Nicely found.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "r1b2rk1/pp1p1ppp/4p3/4P3/1P1bqP2/3Q3P/P2B2P1/RN1K1B1R b - - 6 17",
+   "say": "Black to move. An enemy piece is short of squares. Find the move that traps or wins it.",
+   "line": [
+    "Qxd3",
+    "Bxd3",
+    "Bxa1"
+   ],
+   "hint": "Look at your queen on e4.",
+   "ok": "Well done.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "rn1q1rk1/pbppppbp/1p3np1/8/2PP1B2/2NBP3/PPQ2PPP/R3K1NR b KQ - 3 7",
+   "say": "Black to move. An enemy piece is short of squares. Find the move that traps or wins it.",
+   "line": [
+    "Bxg2",
+    "f3",
+    "Bxh1"
+   ],
+   "hint": "Look at your bishop on b7.",
+   "ok": "That's it.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "2kr3r/pp1n1p1p/1qpb1p2/4pb2/3P4/P1B2N2/1PPQ1PPP/1R2KB1R w K - 3 14",
+   "say": "White to move. An enemy piece is short of squares. Find the move that traps or wins it.",
+   "line": [
+    "Ba5",
+    "Qxa5",
+    "Qxa5"
+   ],
+   "hint": "Look at your bishop on c3.",
+   "ok": "Exactly right.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "say",
+   "say": "Do not grab material if it costs development, keep your pieces where they have retreat squares, and look for enemy pieces with no way back."
+  }
+ ],
+ "practice": {
+  "themes": [
+   "trappedPiece"
+  ],
+  "ratingOffset": 0,
+  "count": 10
+ }
+}

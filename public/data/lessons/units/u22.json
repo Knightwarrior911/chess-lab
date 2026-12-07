@@ -1,0 +1,12 @@
+{
+ "id": "u22",
+ "title": "Queen Endgames",
+ "level": "advanced",
+ "order": 22,
+ "description": "Queen against pawn on the seventh, queen against rook, queen and pawn technique, and perpetual check.",
+ "lessons": [
+  "u22-l01",
+  "u22-l02",
+  "u22-l03"
+ ]
+}

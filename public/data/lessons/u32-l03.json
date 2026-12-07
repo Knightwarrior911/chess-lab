@@ -1,0 +1,143 @@
+{
+ "id": "u32-l03",
+ "unit": "u32",
+ "title": "The Opera Game, 1858",
+ "level": "master",
+ "minutes": 8,
+ "summary": "Morphy in Paris.",
+ "objectives": [],
+ "steps": [
+  {
+   "t": "say",
+   "say": "Paul Morphy played this game during an opera performance in Paris against the Duke of Brunswick and Count Isouard. It remains the clearest demonstration of development and open lines.",
+   "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+  },
+  {
+   "t": "demo",
+   "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+   "say": "Every move develops or opens a line.",
+   "moves": [
+    "e4",
+    "e5",
+    "Nf3",
+    "d6",
+    "d4",
+    "Bg4",
+    "dxe5",
+    "Bxf3",
+    "Qxf3",
+    "dxe5",
+    "Bc4",
+    "Nf6",
+    "Qb3",
+    "Qe7",
+    "Nc3",
+    "c6",
+    "Bg5",
+    "b5",
+    "Nxb5",
+    "cxb5",
+    "Bxb5+",
+    "Nbd7",
+    "O-O-O",
+    "Rd8",
+    "Rxd7",
+    "Rxd7",
+    "Rd1",
+    "Qe6",
+    "Bxd7+",
+    "Nxd7",
+    "Qb8+",
+    "Nxb8",
+    "Rd8#"
+   ],
+   "notes": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    "The pin on the knight.",
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    "A sacrifice to keep the black king in the centre.",
+    null,
+    null,
+    null,
+    null,
+    null,
+    "Another sacrifice to clear the d-file.",
+    null,
+    null,
+    null,
+    null,
+    null,
+    "The queen sacrifice!"
+   ]
+  },
+  {
+   "t": "find",
+   "fen": "r2q1rk1/p1p1bpp1/2p1bn1p/8/2PP3B/1PNB1P2/P5PP/R2Q1RK1 b - - 0 14",
+   "say": "Black to move. Find the best move.",
+   "line": [
+    "Qxd4+",
+    "Bf2",
+    "Qxc3"
+   ],
+   "hint": "Look at your queen on d8.",
+   "ok": "That's it.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "r1b1kb2/pppp3p/6p1/3P4/1n1Qqp2/8/PP1PNPPP/R1B1KB1R b KQq - 5 11",
+   "say": "Black to move. Find the best move.",
+   "line": [
+    "Nc2+",
+    "Kd1",
+    "Nxd4"
+   ],
+   "hint": "Look at your knight on b4.",
+   "ok": "Great work.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "r2q1rk1/pQp2ppp/2Nbpn2/2np4/5B2/P3P2P/1P3PP1/RN2K2R w KQ - 5 16",
+   "say": "White to move. Find the best move.",
+   "line": [
+    "Nxd8",
+    "Nxb7",
+    "Nxb7",
+    "Bxf4",
+    "exf4"
+   ],
+   "hint": "Look at your knight on c6.",
+   "ok": "Nicely found.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "say",
+   "say": "Develop with tempo, castle, open lines, and attack the king left in the centre."
+  }
+ ],
+ "practice": {
+  "themes": [
+   "opening"
+  ],
+  "ratingOffset": 0,
+  "count": 10
+ }
+}

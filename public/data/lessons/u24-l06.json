@@ -1,0 +1,146 @@
+{
+ "id": "u24-l06",
+ "unit": "u24",
+ "title": "Master-Level Endgames",
+ "level": "expert",
+ "minutes": 9,
+ "summary": "Difficult endgame calculation.",
+ "objectives": [],
+ "steps": [
+  {
+   "t": "say",
+   "say": "These endgames come from strong players' games. Use everything: king activity, zugzwang, passed pawns and calculation.",
+   "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+  },
+  {
+   "t": "demo",
+   "fen": "3r4/P1R5/7P/4p3/8/4K3/2p5/1k6 b - - 0 55",
+   "say": "Here is an example from a real game. Black to move. Watch the idea.",
+   "moves": [
+    "c1=Q+",
+    "Rxc1+",
+    "Kxc1",
+    "Ke4",
+    "Re8"
+   ],
+   "notes": [
+    null,
+    null,
+    null,
+    null,
+    "And that is the idea in action."
+   ],
+   "arrows": [
+    [
+     "c2",
+     "c1",
+     "g"
+    ]
+   ],
+   "orient": "black"
+  },
+  {
+   "t": "find",
+   "fen": "8/1p6/4k1p1/1pP2p1p/pP2K3/P4P1P/6P1/8 w - - 0 37",
+   "say": "White to move. Find the best move.",
+   "line": [
+    "Kd4",
+    "h4",
+    "f4",
+    "Kd7",
+    "Kd5"
+   ],
+   "hint": "Look at your king on e4.",
+   "ok": "Exactly right.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "3r2k1/pp3Rq1/6P1/7Q/8/bP5P/P5P1/7K b - - 2 30",
+   "say": "Black to move. Find the best move.",
+   "line": [
+    "Qa1+",
+    "Kh2",
+    "Bd6+",
+    "g3",
+    "Bxg3+",
+    "Kg2",
+    "Rd2+"
+   ],
+   "hint": "Look at your queen on g7.",
+   "ok": "Nicely found.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "4rrk1/5p2/3p3p/p1p3p1/2q1P3/4Q3/PP3P2/1K2R1R1 w - - 0 24",
+   "say": "White to move. Find the best move.",
+   "line": [
+    "Qxg5+",
+    "hxg5",
+    "Rxg5+",
+    "Kh8",
+    "Rh1#"
+   ],
+   "hint": "Look at your queen on e3.",
+   "ok": "Great work.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "8/1R6/P5pk/2KB4/8/8/7p/3r4 b - - 3 55",
+   "say": "Black to move. Find the best move.",
+   "line": [
+    "Rxd5+",
+    "Kxd5",
+    "h1=Q+",
+    "Kc5",
+    "g5"
+   ],
+   "hint": "Look at your rook on d1.",
+   "ok": "Great work.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "8/1p4kp/6p1/8/p2rB1N1/1q6/6PP/4RR1K w - - 0 28",
+   "say": "White to move. Find the best move.",
+   "line": [
+    "Bd5",
+    "Qxd5",
+    "Re7+",
+    "Kh8",
+    "Nf6"
+   ],
+   "hint": "Look at your bishop on e4.",
+   "ok": "Great work.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "8/6p1/bP4p1/5pP1/5P1P/k1p1P3/8/2NK4 b - - 8 54",
+   "say": "Black to move. Find the best move.",
+   "line": [
+    "Kb2",
+    "Na2",
+    "Bb7",
+    "Nxc3",
+    "Kxc3"
+   ],
+   "hint": "Look at your king on a3.",
+   "ok": "Well done.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "say",
+   "say": "Master endgames are about precision. Calculate concretely, then trust the principles."
+  }
+ ],
+ "practice": {
+  "themes": [
+   "endgame"
+  ],
+  "ratingOffset": 0,
+  "count": 10
+ }
+}

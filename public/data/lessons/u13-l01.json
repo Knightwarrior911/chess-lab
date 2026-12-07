@@ -1,0 +1,125 @@
+{
+ "id": "u13-l01",
+ "unit": "u13",
+ "title": "Interference",
+ "level": "advanced",
+ "minutes": 7,
+ "summary": "Cut the line between a defender and what it guards.",
+ "objectives": [],
+ "steps": [
+  {
+   "t": "say",
+   "say": "Interference places a piece between an enemy defender and the square or piece it protects. Even if your piece can be captured, the line is broken.",
+   "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+  },
+  {
+   "t": "demo",
+   "fen": "2kr2nr/ppp2pbp/3pb3/8/3qPBp1/1P1N2P1/P1KNQ1BP/R6R b - - 1 16",
+   "say": "Here is an example from a real game. Black to move. Watch the idea.",
+   "moves": [
+    "Qc3+",
+    "Kd1",
+    "Qxa1+"
+   ],
+   "notes": [
+    null,
+    null,
+    "And that is the idea in action."
+   ],
+   "arrows": [
+    [
+     "d4",
+     "c3",
+     "g"
+    ]
+   ],
+   "orient": "black"
+  },
+  {
+   "t": "find",
+   "fen": "rn2kb1r/ppp1pppp/8/5b2/8/3P4/PPP1BPqP/R1BQK1NR w KQkq - 0 7",
+   "say": "White to move. Break the defensive line.",
+   "line": [
+    "Bf3",
+    "Qg6",
+    "Bxb7"
+   ],
+   "hint": "Look at your bishop on e2.",
+   "ok": "Perfect.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "6k1/3rq2p/1R2P1p1/3p2n1/3P4/4Q3/6PP/6K1 w - - 2 40",
+   "say": "White to move. Break the defensive line.",
+   "line": [
+    "Rb8+",
+    "Rd8",
+    "Rxd8+",
+    "Qxd8",
+    "e7",
+    "Qe8",
+    "Qxg5"
+   ],
+   "hint": "Look at your rook on b6.",
+   "ok": "Exactly right.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "r2q1b1r/2k3p1/4Q3/2pb3p/3p4/1P6/PBPP2PP/2KR1R2 w - - 3 23",
+   "say": "White to move. Break the defensive line.",
+   "line": [
+    "Rf7+",
+    "Kb8",
+    "Qe5+",
+    "Bd6",
+    "Qxd5"
+   ],
+   "hint": "Look at your rook on f1.",
+   "ok": "Perfect.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "4r1k1/ppp4R/5pB1/3p2p1/3P4/2P1q1b1/PP4P1/1Q3K2 w - - 6 31",
+   "say": "White to move. Break the defensive line.",
+   "line": [
+    "Bf7+",
+    "Kf8",
+    "Rh8+",
+    "Kxf7",
+    "Qh7+",
+    "Ke6",
+    "Rxe8+"
+   ],
+   "hint": "Look at your bishop on g6.",
+   "ok": "Well done.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "3r4/8/8/N1k4p/PR4p1/7P/2r2PP1/3q1RK1 w - - 2 35",
+   "say": "White to move. Break the defensive line.",
+   "line": [
+    "Rb5+",
+    "Kd6",
+    "Rxd1+"
+   ],
+   "hint": "Look at your rook on b4.",
+   "ok": "Nicely found.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "say",
+   "say": "Look at the lines enemy pieces use to defend. Can you block one with tempo?"
+  }
+ ],
+ "practice": {
+  "themes": [
+   "interference"
+  ],
+  "ratingOffset": 0,
+  "count": 10
+ }
+}

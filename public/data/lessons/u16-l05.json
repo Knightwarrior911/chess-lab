@@ -1,0 +1,126 @@
+{
+ "id": "u16-l05",
+ "unit": "u16",
+ "title": "Quiet Defence and Prophylaxis",
+ "level": "expert",
+ "minutes": 7,
+ "summary": "Calm moves that kill the attack.",
+ "objectives": [],
+ "steps": [
+  {
+   "t": "say",
+   "say": "Sometimes the best defence is a quiet move: covering a key square, giving the king air, or removing the piece that the attack depends on.",
+   "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+  },
+  {
+   "t": "demo",
+   "fen": "8/8/5p2/p3p3/1k2P1p1/P3P1P1/1K6/8 b - - 0 35",
+   "say": "Here is an example from a real game. Black to move. Watch the idea.",
+   "moves": [
+    "Kc4",
+    "Kc2",
+    "a4",
+    "Kd2",
+    "Kb3"
+   ],
+   "notes": [
+    null,
+    null,
+    null,
+    null,
+    "And that is the idea in action."
+   ],
+   "arrows": [
+    [
+     "b4",
+     "c4",
+     "g"
+    ]
+   ],
+   "orient": "black"
+  },
+  {
+   "t": "find",
+   "fen": "q5k1/p2p1r2/1pp2p2/6pp/8/P1PQBnP1/P4PKP/R4R2 b - - 2 23",
+   "say": "Black to move. Find the calm, strong move.",
+   "line": [
+    "c5",
+    "Qg6+",
+    "Rg7",
+    "Qe8+",
+    "Qxe8"
+   ],
+   "hint": "Look at your pawn on c6.",
+   "ok": "Great work.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "r5k1/p1pN1p2/1p1b2p1/3p1n2/3P4/2P3Pq/P2QRP1P/1R4K1 b - - 4 23",
+   "say": "Black to move. Find the calm, strong move.",
+   "line": [
+    "Nh4",
+    "Nf6+",
+    "Kg7"
+   ],
+   "hint": "Look at your knight on f5.",
+   "ok": "Exactly right.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "8/1q3p2/6kp/6p1/4Q3/4PPP1/6KP/8 b - - 2 40",
+   "say": "Black to move. Find the calm, strong move.",
+   "line": [
+    "Qxe4",
+    "fxe4",
+    "g4",
+    "Kf1",
+    "Kf6"
+   ],
+   "hint": "Look at your queen on b7.",
+   "ok": "Exactly right.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "8/8/5kp1/5p1p/3K1P2/7P/6P1/8 w - - 2 49",
+   "say": "White to move. Find the calm, strong move.",
+   "line": [
+    "h4",
+    "Ke6",
+    "Kc5",
+    "Kd7",
+    "Kd5"
+   ],
+   "hint": "Look at your pawn on h3.",
+   "ok": "Perfect.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "8/6k1/5p2/p2Bp1p1/P3P1P1/2n2K1P/8/8 w - - 4 47",
+   "say": "White to move. Find the calm, strong move.",
+   "line": [
+    "Bb3",
+    "Kf8",
+    "Ke3"
+   ],
+   "hint": "Look at your bishop on d5.",
+   "ok": "Well done.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "say",
+   "say": "Prophylaxis means stopping the opponent's idea before it happens."
+  }
+ ],
+ "practice": {
+  "themes": [
+   "defensiveMove",
+   "quietMove"
+  ],
+  "ratingOffset": 0,
+  "count": 10
+ }
+}

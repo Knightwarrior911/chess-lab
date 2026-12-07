@@ -1,0 +1,15 @@
+{
+ "id": "u24",
+ "title": "Endgame Strategy",
+ "level": "expert",
+ "order": 24,
+ "description": "King activity, zugzwang, fortresses, the principle of two weaknesses and converting an extra pawn.",
+ "lessons": [
+  "u24-l01",
+  "u24-l02",
+  "u24-l03",
+  "u24-l04",
+  "u24-l05",
+  "u24-l06"
+ ]
+}

@@ -1,0 +1,14 @@
+{
+ "id": "u12",
+ "title": "Removing the Defender",
+ "level": "intermediate",
+ "order": 12,
+ "description": "When a piece is defended, attack the defender: capture it, deflect it, decoy the enemy king or overload a piece with two jobs.",
+ "lessons": [
+  "u12-l01",
+  "u12-l02",
+  "u12-l03",
+  "u12-l04",
+  "u12-l05"
+ ]
+}

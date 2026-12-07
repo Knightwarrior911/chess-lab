@@ -1,0 +1,136 @@
+{
+ "id": "u29-l04",
+ "unit": "u29",
+ "title": "Attacking Sacrifices",
+ "level": "expert",
+ "minutes": 8,
+ "summary": "Break the shelter with material.",
+ "objectives": [],
+ "steps": [
+  {
+   "t": "say",
+   "say": "Sacrifices on h seven, g seven, f seven and e six destroy the king's shelter. Before sacrificing, count your attackers against the defenders and check that the follow-up is forcing.",
+   "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+  },
+  {
+   "t": "demo",
+   "fen": "r1bq1r1k/2p1b2p/p1np2p1/1p4P1/n3Pp2/P1PP1Q2/BP3P2/RNB1K2R w KQ - 0 16",
+   "say": "Here is an example from a real game. White to move. Watch the idea.",
+   "moves": [
+    "Rxh7+",
+    "Kxh7",
+    "Qh1+",
+    "Bh3",
+    "Qxh3+",
+    "Kg7",
+    "Qh6#"
+   ],
+   "notes": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    "And that is the idea in action."
+   ],
+   "arrows": [
+    [
+     "h1",
+     "h7",
+     "g"
+    ]
+   ],
+   "orient": "white"
+  },
+  {
+   "t": "find",
+   "fen": "r1bqr1k1/pppnppbp/3p1np1/8/2B1P3/P1NP1N2/1PP2PPP/1RBQK2R w K - 1 8",
+   "say": "White to move. Find the breakthrough.",
+   "line": [
+    "Bxf7+",
+    "Kxf7",
+    "Ng5+",
+    "Kg8",
+    "Ne6",
+    "c6",
+    "Nxd8"
+   ],
+   "hint": "Look at your bishop on c4.",
+   "ok": "That's it.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "r4r1k/pp3p1p/2p1p3/6N1/1n1P4/1Pn2P2/q1P1Q2P/2K3R1 w - - 0 21",
+   "say": "White to move. Find the breakthrough.",
+   "line": [
+    "Nxf7+",
+    "Rxf7",
+    "Qe5+",
+    "Rf6",
+    "Qxf6#"
+   ],
+   "hint": "Look at your knight on g5.",
+   "ok": "That's it.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "5r1k/1Q6/p2pB1pp/3Pp3/3pP3/3P2PP/PP4R1/5qbK b - - 4 30",
+   "say": "Black to move. Find the breakthrough.",
+   "line": [
+    "Bf2+",
+    "Kh2",
+    "Bxg3+",
+    "Rxg3",
+    "Rf2+",
+    "Rg2",
+    "Rxg2#"
+   ],
+   "hint": "Look at your bishop on g1.",
+   "ok": "Great work.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "r4rk1/3nbpp1/p2p3P/6N1/8/1PpKBQ2/1q3PP1/4R2R w - - 5 26",
+   "say": "White to move. Find the breakthrough.",
+   "line": [
+    "Qxf7+",
+    "Rxf7",
+    "h7+",
+    "Kh8",
+    "Nxf7#"
+   ],
+   "hint": "Look at your queen on f3.",
+   "ok": "Exactly right.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "r2q2rk/1p1bb1pp/4p3/3pPp2/2nP1P1N/P5R1/2B2P1P/R1BQ3K w - - 6 23",
+   "say": "White to move. Find the breakthrough.",
+   "line": [
+    "Ng6+",
+    "hxg6",
+    "Rxg6"
+   ],
+   "hint": "Look at your knight on h4.",
+   "ok": "That's it.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "say",
+   "say": "Attack with more pieces than the defender has. Then sacrifice."
+  }
+ ],
+ "practice": {
+  "themes": [
+   "kingsideAttack",
+   "sacrifice"
+  ],
+  "ratingOffset": 0,
+  "count": 10
+ }
+}

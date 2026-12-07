@@ -1,0 +1,138 @@
+{
+ "id": "u29-l01",
+ "unit": "u29",
+ "title": "Opposite-Side Castling",
+ "level": "expert",
+ "minutes": 8,
+ "summary": "Pawn storms and the race.",
+ "objectives": [],
+ "steps": [
+  {
+   "t": "say",
+   "say": "In the Yugoslav Attack against the Dragon, White castles queenside and storms with h four and h five; Black attacks on the queenside along the c-file. Speed is everything, and material matters less than tempo.",
+   "fen": "r2q1rk1/pp1bppbp/2np1np1/8/2BNP3/2N1BP2/PPPQ2PP/2KR3R b - - 6 10",
+   "arrows": [
+    [
+     "h2",
+     "h4",
+     "g"
+    ],
+    [
+     "h4",
+     "h5",
+     "g"
+    ],
+    [
+     "a8",
+     "c8",
+     "b"
+    ]
+   ]
+  },
+  {
+   "t": "demo",
+   "fen": "rnb1r1k1/p4pp1/2p5/1p4N1/3qn2Q/8/PPP3PP/R4R1K w - - 0 18",
+   "say": "Here is an example from a real game. White to move. Watch the idea.",
+   "moves": [
+    "Qh7+",
+    "Kf8",
+    "Rxf7#"
+   ],
+   "notes": [
+    null,
+    null,
+    "And that is the idea in action."
+   ],
+   "arrows": [
+    [
+     "h4",
+     "h7",
+     "g"
+    ]
+   ],
+   "orient": "white"
+  },
+  {
+   "t": "find",
+   "fen": "rn2r1qk/ppp1Q1bp/6p1/4N1B1/8/7P/PP3PP1/R4RK1 w - - 4 19",
+   "say": "White to move. Find the attacking move.",
+   "line": [
+    "Nf7+",
+    "Qxf7",
+    "Qxf7"
+   ],
+   "hint": "Look at your knight on e5.",
+   "ok": "Nicely found.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "r5k1/7p/p1p3p1/3p1pqn/1P6/2bP2Pb/2P2P1P/R1B1Q1K1 w - - 0 20",
+   "say": "White to move. Find the attacking move.",
+   "line": [
+    "Qe6+",
+    "Kh8",
+    "Bxg5"
+   ],
+   "hint": "Look at your queen on e1.",
+   "ok": "Great work.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "3rr1k1/pp3p2/1n1qp2Q/2p5/3PB3/1P3P2/P4PPP/R5K1 w - - 5 22",
+   "say": "White to move. Find the attacking move.",
+   "line": [
+    "Bh7+",
+    "Kh8",
+    "Bg6+",
+    "Kg8",
+    "Qh7+",
+    "Kf8",
+    "Qxf7#"
+   ],
+   "hint": "Look at your bishop on e4.",
+   "ok": "Exactly right.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "r1b3rk/1p3p1p/p3p3/5p2/3q1P2/3B3R/PP4PP/R2Q3K w - - 4 20",
+   "say": "White to move. Find the attacking move.",
+   "line": [
+    "Rxh7+",
+    "Kxh7",
+    "Bxf5+",
+    "exf5",
+    "Qxd4"
+   ],
+   "hint": "Look at your rook on h3.",
+   "ok": "That's it.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "r2qk1r1/pPppbp2/1p2pn2/8/2P5/1P2Pp2/PB2B1PP/RN1Q1RK1 b q - 0 13",
+   "say": "Black to move. Find the attacking move.",
+   "line": [
+    "Rxg2+",
+    "Kh1",
+    "fxe2"
+   ],
+   "hint": "Look at your rook on g8.",
+   "ok": "Exactly right.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "say",
+   "say": "Opposite castling: push the pawns toward the enemy king and open files fast."
+  }
+ ],
+ "practice": {
+  "themes": [
+   "kingsideAttack"
+  ],
+  "ratingOffset": 0,
+  "count": 10
+ }
+}

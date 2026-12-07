@@ -1,0 +1,119 @@
+{
+ "id": "u24-l03",
+ "unit": "u24",
+ "title": "The Principle of Two Weaknesses",
+ "level": "expert",
+ "minutes": 7,
+ "summary": "Stretch the defence until it breaks.",
+ "objectives": [],
+ "steps": [
+  {
+   "t": "say",
+   "say": "One weakness can usually be defended. Create a second weakness on the other side of the board, and the defender cannot cover both. Switching attacks between them wins.",
+   "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+  },
+  {
+   "t": "demo",
+   "fen": "8/1kp5/p6R/5p2/1Pr4p/P2KBP1P/1b4P1/8 b - - 2 40",
+   "say": "Here is an example from a real game. Black to move. Watch the idea.",
+   "moves": [
+    "Rc3+",
+    "Kd2",
+    "Rxe3"
+   ],
+   "notes": [
+    null,
+    null,
+    "And that is the idea in action."
+   ],
+   "arrows": [
+    [
+     "c4",
+     "c3",
+     "g"
+    ]
+   ],
+   "orient": "black"
+  },
+  {
+   "t": "find",
+   "fen": "6r1/1p1k3p/8/1p4p1/3b4/1P2N1B1/2P3PP/1b2R1K1 w - - 6 23",
+   "say": "White to move. Find the move that stretches the defence.",
+   "line": [
+    "Rd1",
+    "Ke6",
+    "Rxd4"
+   ],
+   "hint": "Look at your rook on e1.",
+   "ok": "Exactly right.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "1r2R3/3B1pk1/2p3p1/np1p2P1/p2P3P/P1P5/1P4K1/8 b - - 2 38",
+   "say": "Black to move. Find the move that stretches the defence.",
+   "line": [
+    "Rxe8",
+    "Bxe8",
+    "Kf8",
+    "Bd7",
+    "Ke7"
+   ],
+   "hint": "Look at your rook on b8.",
+   "ok": "Exactly right.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "7r/p5pp/4b3/N1pk4/3p4/8/Pr3PPP/2R1R1K1 w - - 0 27",
+   "say": "White to move. Find the move that stretches the defence.",
+   "line": [
+    "Nc4",
+    "Rxa2",
+    "Re5+",
+    "Kc6",
+    "Rxe6+"
+   ],
+   "hint": "Look at your knight on a5.",
+   "ok": "Exactly right.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "8/pk4p1/3R3p/1P1n1Q2/8/6P1/3r1PPK/3q4 w - - 2 35",
+   "say": "White to move. Find the move that stretches the defence.",
+   "line": [
+    "Qd7+",
+    "Nc7",
+    "Rxd2"
+   ],
+   "hint": "Look at your queen on f5.",
+   "ok": "Nicely found.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "6r1/p6p/1p1ppk1r/5p2/2PPnp2/3N3P/PP2RPPK/3R4 b - - 1 31",
+   "say": "Black to move. Find the move that stretches the defence.",
+   "line": [
+    "f3",
+    "gxf3",
+    "Ng5"
+   ],
+   "hint": "Look at your pawn on f4.",
+   "ok": "Well done.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "say",
+   "say": "Attack on both wings. The defender's pieces cannot be everywhere."
+  }
+ ],
+ "practice": {
+  "themes": [
+   "endgame"
+  ],
+  "ratingOffset": 0,
+  "count": 10
+ }
+}

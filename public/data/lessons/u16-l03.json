@@ -1,0 +1,123 @@
+{
+ "id": "u16-l03",
+ "unit": "u16",
+ "title": "Defensive Moves",
+ "level": "expert",
+ "minutes": 7,
+ "summary": "Find the only move that holds.",
+ "objectives": [],
+ "steps": [
+  {
+   "t": "say",
+   "say": "Defence is as important as attack. When your opponent threatens something, look for the move that parries the threat and, if possible, creates a counter-threat.",
+   "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+  },
+  {
+   "t": "demo",
+   "fen": "r2q1r2/1pp1bppk/3p3B/p3nP2/4P3/1B5R/PPP1Q1PP/R5K1 b - - 0 18",
+   "say": "Here is an example from a real game. Black to move. Watch the idea.",
+   "moves": [
+    "gxh6",
+    "Qh5",
+    "Bg5"
+   ],
+   "notes": [
+    null,
+    null,
+    "And that is the idea in action."
+   ],
+   "arrows": [
+    [
+     "g7",
+     "h6",
+     "g"
+    ]
+   ],
+   "orient": "black"
+  },
+  {
+   "t": "find",
+   "fen": "8/8/8/6k1/4r1p1/4K3/6PP/8 w - - 0 49",
+   "say": "White to move. Find the only defence.",
+   "line": [
+    "Kxe4",
+    "g3",
+    "h3"
+   ],
+   "hint": "Look at your king on e3.",
+   "ok": "That's it.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "8/pp6/3P4/5k2/5p2/1P1K4/P7/8 b - - 0 49",
+   "say": "Black to move. Find the only defence.",
+   "line": [
+    "Ke6",
+    "Ke4",
+    "Kxd6",
+    "a3",
+    "Kc5"
+   ],
+   "hint": "Look at your king on f5.",
+   "ok": "Exactly right.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "2kr1r2/p1p4R/1pP2p2/8/1P6/b5P1/P6P/4R1K1 w - - 6 32",
+   "say": "White to move. Find the only defence.",
+   "line": [
+    "Ree7",
+    "Rd1+",
+    "Kg2",
+    "Kd8",
+    "Rxc7"
+   ],
+   "hint": "Look at your rook on e1.",
+   "ok": "Exactly right.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "7r/6p1/Pk6/8/1P6/8/R1K5/8 b - - 2 49",
+   "say": "Black to move. Find the only defence.",
+   "line": [
+    "Rh2+",
+    "Kb3",
+    "Rxa2",
+    "Kxa2",
+    "g5"
+   ],
+   "hint": "Look at your rook on h8.",
+   "ok": "Nicely found.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "2r3k1/1R4p1/p2p3p/3P1p2/P2QpP2/6qP/6r1/6RK w - - 0 30",
+   "say": "White to move. Find the only defence.",
+   "line": [
+    "Rxg7+",
+    "Qxg7",
+    "Rxg2",
+    "Rc1+",
+    "Kh2"
+   ],
+   "hint": "Look at your rook on b7.",
+   "ok": "Perfect.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "say",
+   "say": "Active defence, with counter-threats, is usually better than passive defence."
+  }
+ ],
+ "practice": {
+  "themes": [
+   "defensiveMove"
+  ],
+  "ratingOffset": 0,
+  "count": 10
+ }
+}

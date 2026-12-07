@@ -1,0 +1,15 @@
+{
+ "id": "u08",
+ "title": "Playing Your First Games",
+ "level": "novice",
+ "order": 8,
+ "description": "Turn knowledge into results: a move-by-move thinking process, blunder checks, converting an advantage and finishing the game.",
+ "lessons": [
+  "u08-l01",
+  "u08-l02",
+  "u08-l03",
+  "u08-l04",
+  "u08-l05",
+  "u08-l06"
+ ]
+}

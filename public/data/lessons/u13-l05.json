@@ -1,0 +1,121 @@
+{
+ "id": "u13-l05",
+ "unit": "u13",
+ "title": "Trapping Pieces",
+ "level": "advanced",
+ "minutes": 7,
+ "summary": "Hunt down pieces that have no safe squares.",
+ "objectives": [],
+ "steps": [
+  {
+   "t": "say",
+   "say": "A piece without safe squares can be won by simply attacking it. Bishops that grab pawns on the edge and queens deep in enemy territory are frequent victims.",
+   "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+  },
+  {
+   "t": "demo",
+   "fen": "r1b1k2r/pp1p3p/1q1PpPpb/2p5/8/PP3Q2/2P2PPP/R3KB1R w KQkq - 1 19",
+   "say": "Here is an example from a real game. White to move. Watch the idea.",
+   "moves": [
+    "f7+",
+    "Kf8",
+    "Qf6",
+    "Qxd6",
+    "Qxh8+"
+   ],
+   "notes": [
+    null,
+    null,
+    null,
+    null,
+    "And that is the idea in action."
+   ],
+   "arrows": [
+    [
+     "f6",
+     "f7",
+     "g"
+    ]
+   ],
+   "orient": "white"
+  },
+  {
+   "t": "find",
+   "fen": "8/7k/1p4p1/p1p2p1p/P7/1Pr2P1P/4K1P1/1R6 w - - 2 43",
+   "say": "White to move. Trap the piece.",
+   "line": [
+    "Kd2",
+    "Rxf3",
+    "gxf3"
+   ],
+   "hint": "Look at your king on e2.",
+   "ok": "Great work.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "r1bqr1k1/ppp2pp1/3p4/4n2Q/2P5/1P2P3/PB3PPP/RN3RK1 b - - 3 14",
+   "say": "Black to move. Trap the piece.",
+   "line": [
+    "Bg4",
+    "Qxg4",
+    "Nxg4"
+   ],
+   "hint": "Look at your bishop on c8.",
+   "ok": "Nicely found.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "2r3k1/4bppn/2n1p3/3pP3/5B1P/1qrPN1P1/2N2PB1/Q3R1K1 w - - 6 31",
+   "say": "White to move. Trap the piece.",
+   "line": [
+    "Rb1",
+    "Qxc2",
+    "Nxc2"
+   ],
+   "hint": "Look at your rook on e1.",
+   "ok": "That's it.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "rn5k/p2b1pp1/1p6/3p4/5B2/1N2P3/qPK2PPP/3R2NR w - - 0 18",
+   "say": "White to move. Trap the piece.",
+   "line": [
+    "Ra1",
+    "Bf5+",
+    "Kc3",
+    "Qxa1",
+    "Nxa1"
+   ],
+   "hint": "Look at your rook on d1.",
+   "ok": "Well done.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "r1b2rk1/p2p1ppp/2p5/4p3/2B5/2P3P1/P1PKQ2P/R1B4q w - - 1 14",
+   "say": "White to move. Trap the piece.",
+   "line": [
+    "Bb2",
+    "Qxa1",
+    "Bxa1"
+   ],
+   "hint": "Look at your bishop on c1.",
+   "ok": "Exactly right.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "say",
+   "say": "Count the escape squares of enemy pieces. Zero means it may be trapped."
+  }
+ ],
+ "practice": {
+  "themes": [
+   "trappedPiece"
+  ],
+  "ratingOffset": 0,
+  "count": 10
+ }
+}

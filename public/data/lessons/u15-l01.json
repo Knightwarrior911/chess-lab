@@ -1,0 +1,93 @@
+{
+ "id": "u15-l01",
+ "unit": "u15",
+ "title": "Opera and Morphy Mates",
+ "level": "advanced",
+ "minutes": 7,
+ "summary": "Rook and bishop finish the king.",
+ "objectives": [],
+ "steps": [
+  {
+   "t": "say",
+   "say": "The Opera mate, named after Morphy's game at the Paris opera, is a rook mating on the back rank protected by a bishop. Morphy's mate uses a bishop on the long diagonal and a rook to trap the king in the corner.",
+   "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+  },
+  {
+   "t": "demo",
+   "fen": "2b3r1/5k2/3P1p2/PBN5/1P2P2p/5r1P/4R2K/8 b - - 0 48",
+   "say": "Here is an example from a real game. Black to move. Watch the idea.",
+   "moves": [
+    "Rxh3#"
+   ],
+   "notes": [
+    "And that is the idea in action."
+   ],
+   "arrows": [
+    [
+     "f3",
+     "h3",
+     "g"
+    ]
+   ],
+   "orient": "black"
+  },
+  {
+   "t": "find",
+   "fen": "4R3/4Bpk1/1p5p/p4K2/r7/6Pp/7r/8 w - - 0 42",
+   "say": "White to move. Find the rook and bishop mate.",
+   "line": [
+    "Bf6+",
+    "Kh7",
+    "Rh8#"
+   ],
+   "hint": "Look at your bishop on e7.",
+   "ok": "That's it.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "1n2k2r/p2R1ppp/4p3/2ppP1B1/4q3/P4N2/2P2PPP/3K3R w k - 0 19",
+   "say": "White to move. Find the rook and bishop mate.",
+   "line": [
+    "Rd8#"
+   ],
+   "hint": "Look at your rook on d7.",
+   "ok": "Exactly right.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "8/3R4/k5p1/pp1P1pP1/4r2P/1P3K2/1r3B2/8 w - - 1 51",
+   "say": "White to move. Find the rook and bishop mate.",
+   "line": [
+    "Ra7#"
+   ],
+   "hint": "Look at your rook on d7.",
+   "ok": "That's it.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "2b1rB2/7R/p1p1r1k1/6p1/1P6/4b1P1/P1P5/3K1R2 w - - 1 32",
+   "say": "White to move. Find the rook and bishop mate.",
+   "line": [
+    "Rh6#"
+   ],
+   "hint": "Look at your rook on h7.",
+   "ok": "That's it.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "say",
+   "say": "Rook plus bishop is one of the most common mating teams."
+  }
+ ],
+ "practice": {
+  "themes": [
+   "operaMate",
+   "morphysMate"
+  ],
+  "ratingOffset": 0,
+  "count": 10
+ }
+}

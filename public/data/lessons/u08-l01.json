@@ -1,0 +1,111 @@
+{
+ "id": "u08-l01",
+ "unit": "u08",
+ "title": "A Thinking Process",
+ "level": "novice",
+ "minutes": 6,
+ "summary": "What to ask yourself on every move.",
+ "objectives": [],
+ "steps": [
+  {
+   "t": "say",
+   "say": "Here is a simple routine. One: what did my opponent's last move do? Two: do I have checks, captures or threats? Three: what is my plan? Four: is my move safe?",
+   "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+  },
+  {
+   "t": "say",
+   "say": "The fourth question is the blunder check. Imagine your move on the board and look at every check and capture your opponent would have."
+  },
+  {
+   "t": "demo",
+   "fen": "r3r1k1/1pp2pp1/p1bb3p/6q1/2P2P2/1P2P2P/PBQN2P1/R4RK1 b - - 0 16",
+   "say": "Here is an example from a real game. Black to move. Watch the idea.",
+   "moves": [
+    "Qxg2#"
+   ],
+   "notes": [
+    "And that is the idea in action."
+   ],
+   "arrows": [
+    [
+     "g5",
+     "g2",
+     "g"
+    ]
+   ],
+   "orient": "black"
+  },
+  {
+   "t": "find",
+   "fen": "r3r1k1/2q2ppp/4b3/1pp5/4n3/P1Q1P3/1B3PPP/3RK2R w K - 0 19",
+   "say": "White to move. Use the routine. Find the best move.",
+   "line": [
+    "Qxg7#"
+   ],
+   "hint": "Look at your queen on c3.",
+   "ok": "Great work.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "r1b4k/p4n2/1qpQpr1p/1p6/2p1B2P/P1N2P2/1P6/2KR4 w - - 4 27",
+   "say": "White to move. Use the routine. Find the best move.",
+   "line": [
+    "Qf8#"
+   ],
+   "hint": "Look at your queen on d6.",
+   "ok": "Well done.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "1k1rN3/p4ppp/2q5/P1B5/8/2P1Q3/P4PPP/RN4K1 b - - 0 25",
+   "say": "Black to move. Use the routine. Find the best move.",
+   "line": [
+    "Rd1+",
+    "Qe1",
+    "Rxe1#"
+   ],
+   "hint": "Look at your rook on d8.",
+   "ok": "That's it.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "2r3k1/4npp1/1r2p1p1/p2p4/1nPP2P1/qP3N1P/P2N1P2/1KQR3R b - - 2 22",
+   "say": "Black to move. Use the routine. Find the best move.",
+   "line": [
+    "Qxa2#"
+   ],
+   "hint": "Look at your queen on a3.",
+   "ok": "Perfect.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "r4rk1/5qpp/p1p1p3/3pB3/6Q1/4R3/PPP2PPP/R5K1 b - - 5 18",
+   "say": "Black to move. Use the routine. Find the best move.",
+   "line": [
+    "Qxf2+",
+    "Kh1",
+    "Qf1+",
+    "Rxf1",
+    "Rxf1#"
+   ],
+   "hint": "Look at your queen on f7.",
+   "ok": "Great work.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "say",
+   "say": "Follow the routine until it becomes a habit: their move, my forcing moves, my plan, blunder check."
+  }
+ ],
+ "practice": {
+  "themes": [
+   "middlegame"
+  ],
+  "ratingOffset": 0,
+  "count": 10
+ }
+}

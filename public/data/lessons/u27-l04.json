@@ -1,0 +1,121 @@
+{
+ "id": "u27-l04",
+ "unit": "u27",
+ "title": "The Stonewall",
+ "level": "advanced",
+ "minutes": 7,
+ "summary": "A fortress of pawns and a hole on e5.",
+ "objectives": [],
+ "steps": [
+  {
+   "t": "say",
+   "say": "In the Stonewall Dutch, Black builds pawns on c six, d five, e six and f five. The centre is rock solid and Black can attack on the kingside, but the e five square is a permanent hole that White loves to occupy with a knight.",
+   "fen": "rnbqk2r/pp4pp/2pbpn2/3p1p2/2PP4/5NP1/PP2PPBP/RNBQ1RK1 w kq - 0 7",
+   "marks": [
+    [
+     "c6",
+     "y"
+    ],
+    [
+     "d5",
+     "y"
+    ],
+    [
+     "e6",
+     "y"
+    ],
+    [
+     "f5",
+     "y"
+    ],
+    [
+     "e5",
+     "y"
+    ]
+   ]
+  },
+  {
+   "t": "demo",
+   "fen": "rnbq4/p1p1b2k/1p1pr2p/3p3B/1PP1p3/P3P1Q1/1B3PPP/R4RK1 w - - 4 19",
+   "say": "Here is an example from a real game. White to move. Watch the idea.",
+   "moves": [
+    "Qg7#"
+   ],
+   "notes": [
+    "And that is the idea in action."
+   ],
+   "arrows": [
+    [
+     "g3",
+     "g7",
+     "g"
+    ]
+   ],
+   "orient": "white"
+  },
+  {
+   "t": "find",
+   "fen": "2r2rk1/6pp/bppqp3/3pNp2/PpPP4/1Pn1P1P1/2Q2P1P/R1R2BK1 w - - 6 19",
+   "say": "White to move. A Dutch Defence position. Find the best move.",
+   "line": [
+    "c5",
+    "bxc5",
+    "Bxa6"
+   ],
+   "hint": "Look at your pawn on c4.",
+   "ok": "Well done.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "r1b2r1k/pp1q3p/2p2b2/3pB3/3Ppp2/1Q4P1/PP2P1BP/4RRK1 w - - 0 17",
+   "say": "White to move. A Dutch Defence position. Find the best move.",
+   "line": [
+    "Rxf4",
+    "Bxe5",
+    "Rxf8+"
+   ],
+   "hint": "Look at your rook on f1.",
+   "ok": "Perfect.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "r4rk1/pp4pp/1qnpbn2/3p1B2/3P1B2/2P1P3/PPQ2PPP/R3K1NR b KQ - 0 12",
+   "say": "Black to move. A Dutch Defence position. Find the best move.",
+   "line": [
+    "Bxf5",
+    "Qxf5",
+    "Qxb2"
+   ],
+   "hint": "Look at your bishop on e6.",
+   "ok": "That's it.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "r3kb1r/pbp3pp/1p6/2p1Np2/2Pp1P2/2N3Pq/PP2P2P/R2Q1RK1 w kq - 4 14",
+   "say": "White to move. A Dutch Defence position. Find the best move.",
+   "line": [
+    "Qa4+",
+    "c6",
+    "Nxc6"
+   ],
+   "hint": "Look at your queen on d1.",
+   "ok": "Well done.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "say",
+   "say": "Every pawn structure has holes. Find the squares the pawns can no longer guard and put a piece there."
+  }
+ ],
+ "practice": {
+  "themes": [
+   "middlegame"
+  ],
+  "ratingOffset": 0,
+  "count": 10,
+  "opening": "dutch-defense"
+ }
+}

@@ -1,0 +1,121 @@
+{
+ "id": "u19-l05",
+ "unit": "u19",
+ "title": "The Vancura Defence",
+ "level": "intermediate",
+ "minutes": 8,
+ "summary": "Drawing against a rook pawn by attacking it from the side.",
+ "objectives": [],
+ "steps": [
+  {
+   "t": "say",
+   "say": "Against a rook pawn on the sixth rank supported by the rook in front of it, the defender places the rook on the sixth rank, attacking the pawn sideways. The attacking rook is tied to the pawn and the king cannot approach without allowing checks.",
+   "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+  },
+  {
+   "t": "demo",
+   "fen": "7k/6p1/R6p/2P2K2/2rp4/8/P7/8 w - - 0 44",
+   "say": "Here is an example from a real game. White to move. Watch the idea.",
+   "moves": [
+    "Kg6",
+    "Rxc5",
+    "Ra8+",
+    "Rc8",
+    "Rxc8#"
+   ],
+   "notes": [
+    null,
+    null,
+    null,
+    null,
+    "And that is the idea in action."
+   ],
+   "arrows": [
+    [
+     "f5",
+     "g6",
+     "g"
+    ]
+   ],
+   "orient": "white"
+  },
+  {
+   "t": "find",
+   "fen": "R7/P7/8/r6p/2p5/3k2p1/1P4P1/4K3 b - - 0 53",
+   "say": "Black to move. Find the best move.",
+   "line": [
+    "Ra1#"
+   ],
+   "hint": "Look at your rook on a5.",
+   "ok": "Well done.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "8/p2rk1pp/P1R2p2/2P5/8/5P2/5P1P/6K1 b - - 4 40",
+   "say": "Black to move. Find the best move.",
+   "line": [
+    "Rd1+",
+    "Kg2",
+    "Kd7",
+    "Rd6+",
+    "Rxd6"
+   ],
+   "hint": "Look at your rook on d7.",
+   "ok": "Exactly right.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "8/5pR1/5P1p/6Pk/2r5/4K3/8/8 w - - 0 53",
+   "say": "White to move. Find the best move.",
+   "line": [
+    "g6",
+    "fxg6",
+    "f7"
+   ],
+   "hint": "Look at your pawn on g5.",
+   "ok": "That's it.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "5r2/p3k2p/1p4p1/2pP2p1/4P3/1P2K2P/P7/5R2 w - - 0 44",
+   "say": "White to move. Find the best move.",
+   "line": [
+    "d6+",
+    "Kxd6",
+    "Rxf8"
+   ],
+   "hint": "Look at your pawn on d5.",
+   "ok": "Nicely found.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "8/8/2k4p/p1p1PK1P/P1Rr4/8/8/8 w - - 1 61",
+   "say": "White to move. Find the best move.",
+   "line": [
+    "Rxd4",
+    "cxd4",
+    "Ke4",
+    "Kc5",
+    "e6"
+   ],
+   "hint": "Look at your rook on c4.",
+   "ok": "Nicely found.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "say",
+   "say": "Against rook pawns, sideways defence is the key. The defending king stays near the corner, the rook harasses from the side."
+  }
+ ],
+ "practice": {
+  "themes": [
+   "rookEndgame"
+  ],
+  "ratingOffset": 0,
+  "count": 10
+ }
+}

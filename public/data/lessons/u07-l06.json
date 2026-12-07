@@ -1,0 +1,132 @@
+{
+ "id": "u07-l06",
+ "unit": "u07",
+ "title": "Checks, Captures and Threats",
+ "level": "novice",
+ "minutes": 8,
+ "summary": "A thinking routine that finds tactics.",
+ "objectives": [],
+ "steps": [
+  {
+   "t": "say",
+   "say": "Strong players look at forcing moves first: checks, then captures, then threats. Forcing moves limit your opponent's answers, which makes them easy to calculate.",
+   "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+  },
+  {
+   "t": "say",
+   "say": "Run through this list on every move. The tactic is usually hiding in one of them."
+  },
+  {
+   "t": "demo",
+   "fen": "6k1/4ppbp/1p1p1np1/pN1P4/2B4P/1P2B1P1/P6K/8 b - - 3 35",
+   "say": "Here is an example from a real game. Black to move. Watch the idea.",
+   "moves": [
+    "Ng4+",
+    "Kg2",
+    "Nxe3+"
+   ],
+   "notes": [
+    null,
+    null,
+    "And that is the idea in action."
+   ],
+   "arrows": [
+    [
+     "f6",
+     "g4",
+     "g"
+    ]
+   ],
+   "orient": "black"
+  },
+  {
+   "t": "find",
+   "fen": "3r4/6k1/p4pP1/3p1P1K/1P1N1P2/P7/8/8 w - - 1 51",
+   "say": "White to move. Checks, captures, threats. Find the best move.",
+   "line": [
+    "Ne6+",
+    "Kg8",
+    "Nxd8"
+   ],
+   "hint": "Look at your knight on d4.",
+   "ok": "Nicely found.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "k6r/1b5p/6p1/1P6/3Q1P2/PP2R3/3K3q/8 w - - 0 32",
+   "say": "White to move. Checks, captures, threats. Find the best move.",
+   "line": [
+    "Re2",
+    "Qxe2+",
+    "Kxe2"
+   ],
+   "hint": "Look at your rook on e3.",
+   "ok": "That's it.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "6R1/8/Kpk1p3/1p1pP3/6P1/PPr5/8/8 w - - 0 41",
+   "say": "White to move. Checks, captures, threats. Find the best move.",
+   "line": [
+    "Rc8+",
+    "Kd7",
+    "Rxc3"
+   ],
+   "hint": "Look at your rook on g8.",
+   "ok": "Nicely found.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "r4rk1/5ppp/p3b3/1p2P3/3n1PP1/N3B2P/PP6/R3R1K1 b - - 1 19",
+   "say": "Black to move. Checks, captures, threats. Find the best move.",
+   "line": [
+    "Nf3+",
+    "Kf2",
+    "Nxe1"
+   ],
+   "hint": "Look at your knight on d4.",
+   "ok": "Nicely found.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "r4rk1/1ppq1pbp/p5p1/2pPp3/P1B1Pn2/4QN2/1PP1NP2/R3RK2 b - - 5 18",
+   "say": "Black to move. Checks, captures, threats. Find the best move.",
+   "line": [
+    "Qh3+",
+    "Kg1",
+    "Qg2#"
+   ],
+   "hint": "Look at your queen on d7.",
+   "ok": "Well done.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "r2qr1k1/b1p2ppp/p5n1/P1p1p3/4P1n1/B2P2Pb/3NBP1P/RN1QR1K1 w - - 0 17",
+   "say": "White to move. Checks, captures, threats. Find the best move.",
+   "line": [
+    "Bxg4",
+    "Bxg4",
+    "Qxg4"
+   ],
+   "hint": "Look at your bishop on e2.",
+   "ok": "Perfect.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "say",
+   "say": "Checks, captures, threats: for you and for your opponent, every single move."
+  }
+ ],
+ "practice": {
+  "themes": [
+   "short"
+  ],
+  "ratingOffset": 0,
+  "count": 10
+ }
+}

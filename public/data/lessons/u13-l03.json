@@ -1,0 +1,115 @@
+{
+ "id": "u13-l03",
+ "unit": "u13",
+ "title": "X-Ray Attacks",
+ "level": "advanced",
+ "minutes": 7,
+ "summary": "Attack through an enemy piece.",
+ "objectives": [],
+ "steps": [
+  {
+   "t": "say",
+   "say": "An X-ray is an attack or defence through another piece. For example, your rook defends a square through the enemy rook in front of it: when that rook captures, your rook recaptures.",
+   "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+  },
+  {
+   "t": "demo",
+   "fen": "r7/2k3pp/2pq4/p1Q5/1r1n1P2/6P1/P6P/3RR2K w - - 1 32",
+   "say": "Here is an example from a real game. White to move. Watch the idea.",
+   "moves": [
+    "Re7+",
+    "Qxe7",
+    "Qxe7+"
+   ],
+   "notes": [
+    null,
+    null,
+    "And that is the idea in action."
+   ],
+   "arrows": [
+    [
+     "e1",
+     "e7",
+     "g"
+    ]
+   ],
+   "orient": "white"
+  },
+  {
+   "t": "find",
+   "fen": "8/7Q/p3Rr1p/6p1/4n1Pk/1P2rq1P/1P4RK/8 w - - 1 46",
+   "say": "White to move. Find the X-ray tactic.",
+   "line": [
+    "Qxh6+",
+    "Rxh6",
+    "Rxh6#"
+   ],
+   "hint": "Look at your queen on h7.",
+   "ok": "Perfect.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "rRQ5/P3bp1k/4q1pp/4p3/8/4BbP1/5P1P/5RK1 b - - 1 29",
+   "say": "Black to move. Find the X-ray tactic.",
+   "line": [
+    "Qxc8",
+    "Rxc8",
+    "Rxc8"
+   ],
+   "hint": "Look at your queen on e6.",
+   "ok": "That's it.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "3rr1k1/6pp/p1P2p2/1pN1n3/1P1R3Q/P7/2q2PPP/3R2K1 b - - 2 32",
+   "say": "Black to move. Find the X-ray tactic.",
+   "line": [
+    "Qxd1+",
+    "Rxd1",
+    "Rxd1#"
+   ],
+   "hint": "Look at your queen on c2.",
+   "ok": "Great work.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "8/7p/3k2p1/2p5/3p1P2/3RrqPP/7K/3Q4 w - - 7 48",
+   "say": "White to move. Find the X-ray tactic.",
+   "line": [
+    "Qxf3",
+    "Rxf3",
+    "Rxf3"
+   ],
+   "hint": "Look at your queen on d1.",
+   "ok": "Nicely found.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "5k2/p2qpp2/1p6/2p5/2P1PP2/3r2RQ/P7/2R3K1 b - - 0 28",
+   "say": "Black to move. Find the X-ray tactic.",
+   "line": [
+    "Qxh3",
+    "Rxh3",
+    "Rxh3"
+   ],
+   "hint": "Look at your queen on d7.",
+   "ok": "Perfect.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "say",
+   "say": "Pieces on the same line influence each other, even through other pieces."
+  }
+ ],
+ "practice": {
+  "themes": [
+   "xRayAttack"
+  ],
+  "ratingOffset": 0,
+  "count": 10
+ }
+}

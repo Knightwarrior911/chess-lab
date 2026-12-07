@@ -1,1 +1,15 @@
-{"id":"u26","title":"Pawn Structure I","level":"intermediate","order":26,"description":"Isolated, doubled, backward, passed and hanging pawns, pawn islands, and pawn chains with the classic plan of attacking the base.","lessons":["u26-l01","u26-l02","u26-l03","u26-l04","u26-l05","u26-l06","u26-l07"]}
+{
+ "id": "u26",
+ "title": "Pawn Structure I",
+ "level": "intermediate",
+ "order": 26,
+ "description": "Isolated, doubled, backward, passed and hanging pawns, pawn islands, and pawn chains with the classic plan of attacking the base.",
+ "lessons": [
+  "u26-l01",
+  "u26-l02",
+  "u26-l03",
+  "u26-l04",
+  "u26-l05",
+  "u26-l06"
+ ]
+}

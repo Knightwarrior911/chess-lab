@@ -1,0 +1,123 @@
+{
+ "id": "u29-l02",
+ "unit": "u29",
+ "title": "Attacking on the Queenside",
+ "level": "expert",
+ "minutes": 7,
+ "summary": "Kings castled long are targets too.",
+ "objectives": [],
+ "steps": [
+  {
+   "t": "say",
+   "say": "When the king castles queenside, the a, b and c files become attacking lanes. Pawn storms, rook lifts and sacrifices on b two or b seven open the king.",
+   "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+  },
+  {
+   "t": "demo",
+   "fen": "2r3b1/1p1nk2p/6pP/N2Pp3/4P2P/7B/PP3r2/1K1R3R b - - 2 25",
+   "say": "Here is an example from a real game. Black to move. Watch the idea.",
+   "moves": [
+    "Rcc2",
+    "a3",
+    "Rxb2+"
+   ],
+   "notes": [
+    null,
+    null,
+    "And that is the idea in action."
+   ],
+   "arrows": [
+    [
+     "c8",
+     "c2",
+     "g"
+    ]
+   ],
+   "orient": "black"
+  },
+  {
+   "t": "find",
+   "fen": "2k4r/pppRn1pp/3bPp2/1N6/8/6P1/PPP2P1P/5K2 w - - 7 21",
+   "say": "White to move. Find the attacking move.",
+   "line": [
+    "Nxd6+",
+    "cxd6",
+    "Rxe7"
+   ],
+   "hint": "Look at your knight on b5.",
+   "ok": "Nicely found.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "1r4k1/p4ppp/2r1b3/1Bnp4/P2B4/1P3P1P/2P3P1/2KRR3 b - - 4 29",
+   "say": "Black to move. Find the attacking move.",
+   "line": [
+    "Nxb3+",
+    "Kb1",
+    "Nxd4",
+    "Rxd4",
+    "a6"
+   ],
+   "hint": "Look at your knight on c5.",
+   "ok": "Exactly right.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "3rr1k1/pp3p1p/2p1b1p1/7P/2P3P1/P2BP3/qP1Q1P2/2KR3R b - - 0 20",
+   "say": "Black to move. Find the attacking move.",
+   "line": [
+    "Bxc4",
+    "Bb1",
+    "Rxd2",
+    "Bxa2",
+    "Rxd1+",
+    "Rxd1",
+    "Bxa2"
+   ],
+   "hint": "Look at your bishop on e6.",
+   "ok": "Great work.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "1k6/2q5/pp1N3p/2pQn1p1/3p4/1P6/2P1rPPP/5RK1 w - - 0 31",
+   "say": "White to move. Find the attacking move.",
+   "line": [
+    "Qg8+",
+    "Ka7",
+    "Nb5+",
+    "Kb7",
+    "Nxc7"
+   ],
+   "hint": "Look at your queen on d5.",
+   "ok": "Great work.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "1rr5/p3kppp/bq1ppn2/4P1B1/8/2N2Q2/PPP2PPP/2KRR3 b - - 0 14",
+   "say": "Black to move. Find the attacking move.",
+   "line": [
+    "Qxb2+",
+    "Kd2",
+    "dxe5"
+   ],
+   "hint": "Look at your queen on b6.",
+   "ok": "Nicely found.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "say",
+   "say": "The same attacking principles apply on both wings."
+  }
+ ],
+ "practice": {
+  "themes": [
+   "queensideAttack"
+  ],
+  "ratingOffset": 0,
+  "count": 10
+ }
+}

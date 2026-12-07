@@ -1,0 +1,108 @@
+{
+ "id": "u21-l05",
+ "unit": "u21",
+ "title": "Knight Against Pawns",
+ "level": "advanced",
+ "minutes": 7,
+ "summary": "Stopping pawns with a knight.",
+ "objectives": [],
+ "steps": [
+  {
+   "t": "say",
+   "say": "A knight stops a pawn best from in front of it. Rook pawns on the seventh rank are hardest for a knight. Remember that a knight checks by jumping, so it often wins tempi with forks.",
+   "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+  },
+  {
+   "t": "demo",
+   "fen": "8/8/8/3N2pp/4p3/2K4P/5kP1/8 b - - 4 44",
+   "say": "Here is an example from a real game. Black to move. Watch the idea.",
+   "moves": [
+    "e3",
+    "Kd4",
+    "e2"
+   ],
+   "notes": [
+    null,
+    null,
+    "And that is the idea in action."
+   ],
+   "arrows": [
+    [
+     "e4",
+     "e3",
+     "g"
+    ]
+   ],
+   "orient": "black"
+  },
+  {
+   "t": "find",
+   "fen": "8/6p1/1K3p2/4p2p/P1pnP3/2N3P1/7k/8 w - - 0 40",
+   "say": "White to move. Find the best move.",
+   "line": [
+    "a5",
+    "Kxg3",
+    "a6",
+    "h4",
+    "a7"
+   ],
+   "hint": "Look at your pawn on a4.",
+   "ok": "Nicely found.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "8/8/4k3/Pp2p3/2P2n2/5PKp/8/8 w - - 0 50",
+   "say": "White to move. Find the best move.",
+   "line": [
+    "a6",
+    "Kd6",
+    "a7"
+   ],
+   "hint": "Look at your pawn on a5.",
+   "ok": "Exactly right.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "6k1/5pp1/4p2p/PP6/5P2/4n1PP/8/6K1 w - - 1 47",
+   "say": "White to move. Find the best move.",
+   "line": [
+    "b6",
+    "Nc4",
+    "b7",
+    "Nxa5",
+    "b8=Q+"
+   ],
+   "hint": "Look at your pawn on b5.",
+   "ok": "Perfect.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "5k2/8/4P3/2K3Pp/1N5P/1p6/8/8 b - - 1 59",
+   "say": "Black to move. Find the best move.",
+   "line": [
+    "b2",
+    "e7+",
+    "Ke8",
+    "Nd5",
+    "b1=Q"
+   ],
+   "hint": "Look at your pawn on b3.",
+   "ok": "Great work.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "say",
+   "say": "Get the knight in front of the pawn, and watch out for knight forks on the queening square."
+  }
+ ],
+ "practice": {
+  "themes": [
+   "knightEndgame"
+  ],
+  "ratingOffset": 0,
+  "count": 10
+ }
+}

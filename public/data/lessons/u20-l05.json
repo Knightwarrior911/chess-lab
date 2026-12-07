@@ -1,0 +1,109 @@
+{
+ "id": "u20-l05",
+ "unit": "u20",
+ "title": "Queen and Rook Endings",
+ "level": "advanced",
+ "minutes": 7,
+ "summary": "Heavy pieces and exposed kings.",
+ "objectives": [],
+ "steps": [
+  {
+   "t": "say",
+   "say": "With queens and rooks on the board, king safety decides. Look for checks that pick up loose pieces and for mating nets against exposed kings.",
+   "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+  },
+  {
+   "t": "demo",
+   "fen": "8/P5r1/8/8/QP5k/4r3/1K6/8 b - - 0 61",
+   "say": "Here is an example from a real game. Black to move. Watch the idea.",
+   "moves": [
+    "Rg2+",
+    "Qc2",
+    "Rxc2+"
+   ],
+   "notes": [
+    null,
+    null,
+    "And that is the idea in action."
+   ],
+   "arrows": [
+    [
+     "g7",
+     "g2",
+     "g"
+    ]
+   ],
+   "orient": "black"
+  },
+  {
+   "t": "find",
+   "fen": "6k1/p1pR1Rp1/6K1/8/2P5/1P4P1/4q2P/8 b - - 0 30",
+   "say": "Black to move. Find the best move.",
+   "line": [
+    "Qg4#"
+   ],
+   "hint": "Look at your queen on e2.",
+   "ok": "Perfect.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "2R3R1/4kp2/4p2p/3pP3/p4q2/P7/K1P5/8 w - - 0 35",
+   "say": "White to move. Find the best move.",
+   "line": [
+    "Rc7#"
+   ],
+   "hint": "Look at your rook on c8.",
+   "ok": "Nicely found.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "8/8/6P1/P6R/1P2R2K/5q1P/7k/8 b - - 0 73",
+   "say": "Black to move. Find the best move.",
+   "line": [
+    "Qg3#"
+   ],
+   "hint": "Look at your queen on f3.",
+   "ok": "Perfect.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "3R4/p6k/1p4p1/5p2/2p2P2/2K1P3/P3q3/3R4 w - - 7 37",
+   "say": "White to move. Find the best move.",
+   "line": [
+    "R1d7+",
+    "Kh6",
+    "Rh8#"
+   ],
+   "hint": "Look at your rook on d1.",
+   "ok": "Exactly right.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "8/7p/4rk2/5p2/3Q4/7P/4p1PK/8 b - - 0 44",
+   "say": "Black to move. Find the best move.",
+   "line": [
+    "Kg6",
+    "Qd8",
+    "e1=Q"
+   ],
+   "hint": "Look at your king on f6.",
+   "ok": "That's it.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "say",
+   "say": "With heavy pieces, every check matters."
+  }
+ ],
+ "practice": {
+  "themes": [
+   "queenRookEndgame"
+  ],
+  "ratingOffset": 0,
+  "count": 10
+ }
+}

@@ -1,0 +1,14 @@
+{
+ "id": "u31",
+ "title": "Converting and Defending",
+ "level": "master",
+ "order": 31,
+ "description": "Turn advantages into wins, simplify cleanly, defend worse positions and make practical decisions.",
+ "lessons": [
+  "u31-l01",
+  "u31-l02",
+  "u31-l03",
+  "u31-l04",
+  "u31-l05"
+ ]
+}

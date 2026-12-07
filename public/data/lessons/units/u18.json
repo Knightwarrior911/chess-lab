@@ -1,0 +1,15 @@
+{
+ "id": "u18",
+ "title": "King and Pawn Endings: Advanced",
+ "level": "intermediate",
+ "order": 18,
+ "description": "Distant opposition, triangulation, outflanking, breakthroughs, outside and protected passed pawns, and pawn races.",
+ "lessons": [
+  "u18-l01",
+  "u18-l02",
+  "u18-l03",
+  "u18-l04",
+  "u18-l05",
+  "u18-l06"
+ ]
+}

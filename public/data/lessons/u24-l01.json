@@ -1,0 +1,123 @@
+{
+ "id": "u24-l01",
+ "unit": "u24",
+ "title": "King Activity",
+ "level": "expert",
+ "minutes": 7,
+ "summary": "The king is a fighting piece.",
+ "objectives": [],
+ "steps": [
+  {
+   "t": "say",
+   "say": "In the endgame, the king is worth about as much as a minor piece. Centralise it, march it toward the enemy pawns, and use it to escort your passed pawn.",
+   "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+  },
+  {
+   "t": "demo",
+   "fen": "2q3k1/2P3p1/3Qrp2/1P6/8/7P/6PK/8 w - - 1 45",
+   "say": "Here is an example from a real game. White to move. Watch the idea.",
+   "moves": [
+    "Qd8+",
+    "Re8",
+    "Qxc8",
+    "Rxc8",
+    "b6"
+   ],
+   "notes": [
+    null,
+    null,
+    null,
+    null,
+    "And that is the idea in action."
+   ],
+   "arrows": [
+    [
+     "d6",
+     "d8",
+     "g"
+    ]
+   ],
+   "orient": "white"
+  },
+  {
+   "t": "find",
+   "fen": "2R5/8/p7/3R4/4p2P/1k6/r1p2P2/2K5 b - - 0 51",
+   "say": "Black to move. Find the best move.",
+   "line": [
+    "Ra1+",
+    "Kd2",
+    "Rd1+",
+    "Ke3",
+    "Rxd5"
+   ],
+   "hint": "Look at your rook on a2.",
+   "ok": "Perfect.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "6k1/3R3p/1p5q/3P4/3QP1pN/6P1/PPr3B1/5K2 b - - 0 25",
+   "say": "Black to move. Find the best move.",
+   "line": [
+    "Qc1+",
+    "Qd1",
+    "Qxd1#"
+   ],
+   "hint": "Look at your queen on h6.",
+   "ok": "Nicely found.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "3R4/8/2k1p3/p2pP3/2rP2Pp/2pK3P/8/8 w - - 0 54",
+   "say": "White to move. Find the best move.",
+   "line": [
+    "Rc8+",
+    "Kd7",
+    "Rxc4",
+    "dxc4+",
+    "Kxc3"
+   ],
+   "hint": "Look at your rook on d8.",
+   "ok": "Nicely found.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "5k2/7p/3P2p1/1R6/8/7r/K7/8 w - - 1 44",
+   "say": "White to move. Find the best move.",
+   "line": [
+    "Rb8+",
+    "Kf7",
+    "d7"
+   ],
+   "hint": "Look at your rook on b5.",
+   "ok": "Exactly right.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "3r1q2/5prk/p3pQpp/1p2P3/2p4R/2P2P1P/PPB2P2/6K1 w - - 3 30",
+   "say": "White to move. Find the best move.",
+   "line": [
+    "Rxh6+",
+    "Kg8",
+    "Qh4"
+   ],
+   "hint": "Look at your rook on h4.",
+   "ok": "Nicely found.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "say",
+   "say": "When the queens come off, bring your king to the centre."
+  }
+ ],
+ "practice": {
+  "themes": [
+   "endgame"
+  ],
+  "ratingOffset": 0,
+  "count": 10
+ }
+}

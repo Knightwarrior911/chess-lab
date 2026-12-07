@@ -1,0 +1,117 @@
+{
+ "id": "u27-l03",
+ "unit": "u27",
+ "title": "The Maroczy Bind",
+ "level": "advanced",
+ "minutes": 7,
+ "summary": "Pawns on c4 and e4 clamp the d5 square.",
+ "objectives": [],
+ "steps": [
+  {
+   "t": "say",
+   "say": "With pawns on c four and e four against a Sicilian, White grips the d five square and limits Black's pawn breaks. Black must stay patient and prepare b five or d five, or trade pieces to ease the cramp.",
+   "fen": "r1bq1rk1/pp2ppbp/3p1np1/8/2PQP3/2N1B3/PP2BPPP/R3K2R w KQ - 3 10",
+   "marks": [
+    [
+     "c4",
+     "y"
+    ],
+    [
+     "e4",
+     "y"
+    ],
+    [
+     "d5",
+     "y"
+    ]
+   ]
+  },
+  {
+   "t": "demo",
+   "fen": "r3k2r/pp2bp2/2nqb2p/3N4/7p/4QN2/PPP1BPPP/2KR4 w kq - 3 16",
+   "say": "Here is an example from a real game. White to move. Watch the idea.",
+   "moves": [
+    "Nf6+",
+    "Kf8",
+    "Rxd6"
+   ],
+   "notes": [
+    null,
+    null,
+    "And that is the idea in action."
+   ],
+   "arrows": [
+    [
+     "d5",
+     "f6",
+     "g"
+    ]
+   ],
+   "orient": "white"
+  },
+  {
+   "t": "find",
+   "fen": "1k1r1b1r/5ppp/2p1pn2/1B1q4/Q5b1/4BN2/PP3PPP/4K2R w K - 0 16",
+   "say": "White to move. A Sicilian position. Find the best move.",
+   "line": [
+    "Qa7+",
+    "Kc8",
+    "Ba6#"
+   ],
+   "hint": "Look at your queen on a4.",
+   "ok": "That's it.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "r1bq1rk1/5pbn/p3p3/1pp4Q/3nN3/P2P1N1P/BPP2PP1/1R2R1K1 w - - 1 18",
+   "say": "White to move. A Sicilian position. Find the best move.",
+   "line": [
+    "Nfg5",
+    "Qxg5",
+    "Nxg5"
+   ],
+   "hint": "Look at your knight on f3.",
+   "ok": "Nicely found.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "rnbq1rk1/3pnpbp/4p1p1/1N6/4PB2/1Q3N2/PP3PPP/3RK2R w K - 1 12",
+   "say": "White to move. A Sicilian position. Find the best move.",
+   "line": [
+    "Bc7",
+    "Qe8",
+    "Nd6"
+   ],
+   "hint": "Look at your bishop on f4.",
+   "ok": "Perfect.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "2r2r2/2qnbppk/p3p3/1p2P3/1B6/P4b2/1P3PPP/2RQ1RK1 w - - 0 19",
+   "say": "White to move. A Sicilian position. Find the best move.",
+   "line": [
+    "Qd3+",
+    "Kg8",
+    "Rxc7"
+   ],
+   "hint": "Look at your queen on d1.",
+   "ok": "Great work.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "say",
+   "say": "Space advantage: the cramped side trades pieces and prepares freeing breaks."
+  }
+ ],
+ "practice": {
+  "themes": [
+   "middlegame"
+  ],
+  "ratingOffset": 0,
+  "count": 10,
+  "opening": "sicilian-defense"
+ }
+}

@@ -1,0 +1,136 @@
+{
+ "id": "u13-l07",
+ "unit": "u13",
+ "title": "Sacrifices",
+ "level": "advanced",
+ "minutes": 8,
+ "summary": "Give material to get more.",
+ "objectives": [],
+ "steps": [
+  {
+   "t": "say",
+   "say": "A sacrifice gives up material for something bigger: mate, more material back, or a winning attack. Calculate the forcing line to the end before you sacrifice.",
+   "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+  },
+  {
+   "t": "demo",
+   "fen": "4rrk1/pppb1p1p/5QpB/3P4/8/2N3R1/P1q2PPP/1R4K1 b - - 0 20",
+   "say": "Here is an example from a real game. Black to move. Watch the idea.",
+   "moves": [
+    "Qxb1+",
+    "Nxb1",
+    "Re1#"
+   ],
+   "notes": [
+    null,
+    null,
+    "And that is the idea in action."
+   ],
+   "arrows": [
+    [
+     "c2",
+     "b1",
+     "g"
+    ]
+   ],
+   "orient": "black"
+  },
+  {
+   "t": "find",
+   "fen": "3r2k1/1p2P2p/1b4pq/pP1P1r2/P7/3Q2P1/6PN/R3R2K b - - 0 32",
+   "say": "Black to move. Find the winning sacrifice.",
+   "line": [
+    "Qxh2+",
+    "Kxh2",
+    "Rh5#"
+   ],
+   "hint": "Look at your queen on h6.",
+   "ok": "Nicely found.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "2k5/p4qpp/npp1p3/4Q3/3n1BP1/P7/1PP2P1P/2KN4 b - - 2 24",
+   "say": "Black to move. Find the winning sacrifice.",
+   "line": [
+    "Qxf4+",
+    "Qxf4",
+    "Ne2+",
+    "Kd2",
+    "Nxf4"
+   ],
+   "hint": "Look at your queen on f7.",
+   "ok": "Exactly right.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "r4rk1/pp3ppp/2bqp3/3p1n2/3N1Q2/P7/1PPB1PPP/R4RK1 w - - 0 18",
+   "say": "White to move. Find the winning sacrifice.",
+   "line": [
+    "Nxf5",
+    "Qxf4",
+    "Ne7+",
+    "Kh8",
+    "Bxf4"
+   ],
+   "hint": "Look at your knight on d4.",
+   "ok": "Exactly right.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "8/3r1k2/pb2bp2/1r5B/3p3R/1P1R4/P2B1P2/3K4 b - - 0 40",
+   "say": "Black to move. Find the winning sacrifice.",
+   "line": [
+    "Rxh5",
+    "Rxh5",
+    "Bg4+",
+    "f3",
+    "Bxh5"
+   ],
+   "hint": "Look at your rook on b5.",
+   "ok": "That's it.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "2rqr3/3nkp2/p2bpn1Q/1b1pN3/1p1P4/6RP/PP2NPP1/1BB3K1 w - - 1 26",
+   "say": "White to move. Find the winning sacrifice.",
+   "line": [
+    "Ng6+",
+    "fxg6",
+    "Qg7#"
+   ],
+   "hint": "Look at your knight on e5.",
+   "ok": "Nicely found.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "8/8/3R1p1p/P1rp1kp1/8/4PK2/5P1P/8 w - - 2 35",
+   "say": "White to move. Find the winning sacrifice.",
+   "line": [
+    "Rxd5+",
+    "Rxd5",
+    "e4+",
+    "Ke6",
+    "exd5+"
+   ],
+   "hint": "Look at your rook on d6.",
+   "ok": "Perfect.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "say",
+   "say": "Sacrifices work when the follow-up is forcing. Checks and threats make them sound."
+  }
+ ],
+ "practice": {
+  "themes": [
+   "sacrifice"
+  ],
+  "ratingOffset": 0,
+  "count": 10
+ }
+}

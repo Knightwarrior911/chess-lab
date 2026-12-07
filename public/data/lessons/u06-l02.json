@@ -1,0 +1,155 @@
+{
+ "id": "u06-l02",
+ "unit": "u06",
+ "title": "Develop Your Pieces",
+ "level": "beginner",
+ "minutes": 7,
+ "summary": "Bring knights and bishops out quickly to active squares.",
+ "objectives": [
+  "Develop knights before bishops",
+  "Develop with a purpose",
+  "Count developed pieces"
+ ],
+ "steps": [
+  {
+   "t": "say",
+   "say": "Development means moving your knights and bishops off the back rank so they join the fight. A piece that never moves is like playing a piece down.",
+   "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+  },
+  {
+   "t": "say",
+   "say": "A good rule is knights before bishops. Knights have fewer good squares, usually f three and c three for White, so it is easy to decide where they belong.",
+   "fen": "r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3",
+   "marks": [
+    [
+     "f3",
+     "y"
+    ],
+    [
+     "c6",
+     "y"
+    ]
+   ]
+  },
+  {
+   "t": "demo",
+   "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+   "say": "Watch a healthy opening called the Italian Game. Count how each move brings a new piece into play.",
+   "moves": [
+    "e4",
+    "e5",
+    "Nf3",
+    "Nc6",
+    "Bc4",
+    "Bc5",
+    "c3",
+    "Nf6",
+    "d3",
+    "d6",
+    "O-O",
+    "O-O"
+   ],
+   "notes": [
+    "White claims the centre.",
+    "Black does the same.",
+    "The knight develops and attacks e five.",
+    "Black defends with a developing move.",
+    "The bishop aims at the weak f seven square.",
+    "Black mirrors, eyeing f two.",
+    "White prepares a pawn to d four later.",
+    "Another knight joins the game.",
+    "A modest move that supports the centre and opens the dark-squared bishop.",
+    "Black does the same.",
+    "White castles: king safe, rook ready.",
+    "Both sides are developed and safe. A model start."
+   ]
+  },
+  {
+   "t": "quiz",
+   "q": "After one e four e five two knight f three, which move develops a piece AND defends the pawn on e five?",
+   "choices": [
+    "Pawn to f six",
+    "Knight to c six",
+    "Queen to e seven",
+    "Pawn to h six"
+   ],
+   "answer": 1,
+   "explain": "Knight to c six develops a piece toward the centre and protects e five. Pawn to f six weakens the king, and queen to e seven blocks the bishop.",
+   "fen": "rnbqkbnr/pppp1ppp/8/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R b KQkq - 1 2"
+  },
+  {
+   "t": "demo",
+   "fen": "r1b2rk1/ppp1bpp1/2n1p2p/3q4/3PQ2P/2PB1N2/PP3PP1/R1B1K2R w KQ - 1 11",
+   "say": "Here is an example from a real game. White to move. Watch the idea.",
+   "moves": [
+    "Qh7#"
+   ],
+   "notes": [
+    "And that is the idea in action."
+   ],
+   "arrows": [
+    [
+     "e4",
+     "h7",
+     "g"
+    ]
+   ],
+   "orient": "white"
+  },
+  {
+   "t": "find",
+   "fen": "r1bqkb1r/2pp1ppp/pnn5/1p2N3/8/5Q2/PPPP1PPP/RNB2RK1 w kq - 2 10",
+   "say": "White to move. Find the strongest move.",
+   "line": [
+    "Qxf7#"
+   ],
+   "hint": "Look at your queen on f3.",
+   "ok": "Well done.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "rn2kb1r/pQ2pppp/2p2n2/8/3q2b1/8/PPP2PPP/RNB1KBNR b KQkq - 0 7",
+   "say": "Black to move. Find the strongest move.",
+   "line": [
+    "Qd1#"
+   ],
+   "hint": "Look at your queen on d4.",
+   "ok": "Perfect.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "r1bq1rk1/p1p1npp1/1p5p/3pP3/8/2nQ1N2/PP3PPP/RB3RK1 w - - 0 16",
+   "say": "White to move. Find the strongest move.",
+   "line": [
+    "Qh7#"
+   ],
+   "hint": "Look at your queen on d3.",
+   "ok": "Exactly right.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "r2qkb1r/ppp1pppp/2n5/4N3/2BP4/2n4P/PPP2PP1/R1BbK2R w KQkq - 0 9",
+   "say": "White to move. Find the strongest move.",
+   "line": [
+    "Bxf7#"
+   ],
+   "hint": "Look at your bishop on c4.",
+   "ok": "Exactly right.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "say",
+   "say": "Develop knights and bishops quickly, toward the centre, and try to make every move do two jobs."
+  }
+ ],
+ "practice": {
+  "themes": [
+   "opening"
+  ],
+  "ratingOffset": 0,
+  "count": 10
+ }
+}

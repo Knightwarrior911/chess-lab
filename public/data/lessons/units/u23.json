@@ -1,0 +1,11 @@
+{
+ "id": "u23",
+ "title": "Theoretical Checkmates",
+ "level": "expert",
+ "order": 23,
+ "description": "Bishop and knight mate, why two knights cannot force mate, and rook against minor piece.",
+ "lessons": [
+  "u23-l01",
+  "u23-l02"
+ ]
+}

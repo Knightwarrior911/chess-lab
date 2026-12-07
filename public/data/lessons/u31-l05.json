@@ -1,0 +1,128 @@
+{
+ "id": "u31-l05",
+ "unit": "u31",
+ "title": "Super-Grandmaster Positions",
+ "level": "master",
+ "minutes": 10,
+ "summary": "From the games of the world's best.",
+ "objectives": [],
+ "steps": [
+  {
+   "t": "say",
+   "say": "These positions arose in games between elite grandmasters. Take your time.",
+   "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+  },
+  {
+   "t": "demo",
+   "fen": "r3b3/4b2k/5pp1/8/4q3/Pp2B1R1/1P1Q3P/K5R1 b - - 1 38",
+   "say": "Here is an example from a real game. Black to move. Watch the idea.",
+   "moves": [
+    "Bxa3",
+    "bxa3",
+    "Rxa3+",
+    "Kb2",
+    "Ra2+"
+   ],
+   "notes": [
+    null,
+    null,
+    null,
+    null,
+    "And that is the idea in action."
+   ],
+   "arrows": [
+    [
+     "e7",
+     "a3",
+     "g"
+    ]
+   ],
+   "orient": "black"
+  },
+  {
+   "t": "find",
+   "fen": "5bn1/p4k2/Pp3p2/1Pp1pPp1/2PpP3/3P1KN1/8/4B3 w - - 5 105",
+   "say": "White to move. Find the best move.",
+   "line": [
+    "Ba5",
+    "Bd6",
+    "Bxb6"
+   ],
+   "hint": "Look at your bishop on e1.",
+   "ok": "That's it.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "4b1k1/pp4pp/8/2Q5/3P1q2/1P2p3/P5P1/5BK1 w - - 2 34",
+   "say": "White to move. Find the best move.",
+   "line": [
+    "Bc4+",
+    "Kh8",
+    "Qe7",
+    "g5",
+    "Qxe8+"
+   ],
+   "hint": "Look at your bishop on f1.",
+   "ok": "Well done.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "n7/P7/4N3/3p1p2/2pP1Pkp/4P3/4K3/8 b - - 1 50",
+   "say": "Black to move. Find the best move.",
+   "line": [
+    "h3",
+    "Kf2",
+    "h2"
+   ],
+   "hint": "Look at your pawn on h4.",
+   "ok": "Great work.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "4r3/p5k1/6p1/7p/q2N4/P1Q4P/1P6/1K1R4 b - - 1 35",
+   "say": "Black to move. Find the best move.",
+   "line": [
+    "Qxd1+",
+    "Ka2",
+    "Kh6",
+    "Nf5+",
+    "Kg5"
+   ],
+   "hint": "Look at your queen on a4.",
+   "ok": "That's it.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "3k4/1ppb1r2/5np1/2QP2qp/2PN2p1/1B1P4/PP4PP/5R1K b - - 4 27",
+   "say": "Black to move. Find the best move.",
+   "line": [
+    "Ne4",
+    "Ne6+",
+    "Bxe6",
+    "Qg1",
+    "Nd2",
+    "Rxf7",
+    "Bxf7"
+   ],
+   "hint": "Look at your knight on f6.",
+   "ok": "That's it.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "say",
+   "say": "Studying the best players' games is the fastest way to raise your level."
+  }
+ ],
+ "practice": {
+  "themes": [
+   "superGM",
+   "masterVsMaster"
+  ],
+  "ratingOffset": 0,
+  "count": 10
+ }
+}

@@ -1,0 +1,137 @@
+{
+ "id": "u18-l01",
+ "unit": "u18",
+ "title": "Distant Opposition and Outflanking",
+ "level": "intermediate",
+ "minutes": 8,
+ "summary": "Win the opposition from far away, then go around.",
+ "objectives": [],
+ "steps": [
+  {
+   "t": "say",
+   "say": "You already know the opposition: kings facing each other with one square between them, and the side not to move gains ground. Distant opposition is the same idea with three or five squares between the kings on the same file.",
+   "fen": "4k3/8/8/8/8/8/8/4K3 w - - 0 1",
+   "marks": [
+    [
+     "e1",
+     "y"
+    ],
+    [
+     "e8",
+     "y"
+    ]
+   ]
+  },
+  {
+   "t": "say",
+   "say": "When the defending king blocks the way, the attacking king can outflank it: step to the side while keeping the opposition, forcing the defender to give way."
+  },
+  {
+   "t": "demo",
+   "fen": "8/p4p1p/3k1p2/PPp1pP2/4P3/4K2P/6P1/8 b - - 0 31",
+   "say": "Here is an example from a real game. Black to move. Watch the idea.",
+   "moves": [
+    "c4",
+    "Kd2",
+    "Kc5"
+   ],
+   "notes": [
+    null,
+    null,
+    "And that is the idea in action."
+   ],
+   "arrows": [
+    [
+     "c5",
+     "c4",
+     "g"
+    ]
+   ],
+   "orient": "black"
+  },
+  {
+   "t": "find",
+   "fen": "8/6p1/8/3p4/4p2k/4PP1P/6K1/8 b - - 0 42",
+   "say": "Black to move. Find the move that wins the king and pawn ending.",
+   "line": [
+    "exf3+",
+    "Kxf3",
+    "Kxh3"
+   ],
+   "hint": "Look at your pawn on e4.",
+   "ok": "Perfect.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "8/8/2Kp4/4pp2/2P1P1k1/3P4/8/8 b - - 1 46",
+   "say": "Black to move. Find the move that wins the king and pawn ending.",
+   "line": [
+    "f4",
+    "Kxd6",
+    "f3",
+    "c5",
+    "f2",
+    "c6",
+    "f1=Q"
+   ],
+   "hint": "Look at your pawn on f5.",
+   "ok": "Perfect.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "8/8/ppk3p1/6P1/P1PK3p/7P/8/8 w - - 1 44",
+   "say": "White to move. Find the move that wins the king and pawn ending.",
+   "line": [
+    "Ke5",
+    "Kc5",
+    "Kf6",
+    "Kxc4",
+    "Kxg6"
+   ],
+   "hint": "Look at your king on d4.",
+   "ok": "That's it.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "8/8/1p2pk1p/pP4P1/P2Pp1P1/4P3/3K4/8 b - - 0 43",
+   "say": "Black to move. Find the move that wins the king and pawn ending.",
+   "line": [
+    "Kxg5",
+    "d5",
+    "exd5"
+   ],
+   "hint": "Look at your king on f6.",
+   "ok": "That's it.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "8/8/1p4p1/p3p1Pp/P1k1K2P/5P2/8/8 w - - 0 40",
+   "say": "White to move. Find the move that wins the king and pawn ending.",
+   "line": [
+    "Kxe5",
+    "b5",
+    "axb5",
+    "a4",
+    "b6"
+   ],
+   "hint": "Look at your king on e4.",
+   "ok": "Nicely found.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "say",
+   "say": "Opposition decides king and pawn endings. Count carefully: the right king move often wins, every other one draws."
+  }
+ ],
+ "practice": {
+  "themes": [
+   "pawnEndgame"
+  ],
+  "ratingOffset": 0,
+  "count": 10
+ }
+}

@@ -1,0 +1,136 @@
+{
+ "id": "u19-l02",
+ "unit": "u19",
+ "title": "The Philidor Defence",
+ "level": "intermediate",
+ "minutes": 9,
+ "summary": "How to draw rook and pawn against rook.",
+ "objectives": [],
+ "steps": [
+  {
+   "t": "say",
+   "say": "This is the Philidor position. Black's king stands on the pawn's queening square. Black's rook stays on the sixth rank, so the white king cannot advance.",
+   "fen": "4k3/1R6/r7/3KP3/8/8/8/8 b - - 0 1",
+   "marks": [
+    [
+     "a6",
+     "y"
+    ],
+    [
+     "b6",
+     "y"
+    ],
+    [
+     "c6",
+     "y"
+    ],
+    [
+     "d6",
+     "y"
+    ],
+    [
+     "e6",
+     "y"
+    ],
+    [
+     "f6",
+     "y"
+    ],
+    [
+     "g6",
+     "y"
+    ],
+    [
+     "h6",
+     "y"
+    ]
+   ]
+  },
+  {
+   "t": "say",
+   "say": "The moment the pawn advances to the sixth rank, the king loses its shelter. Then the black rook drops to the first rank and checks from behind forever.",
+   "fen": "4k3/1R6/r7/3KP3/8/8/8/8 b - - 0 1"
+  },
+  {
+   "t": "play",
+   "fen": "4k3/1R6/r7/3KP3/8/8/8/8 b - - 0 1",
+   "say": "You have Black. Hold the draw: rook on the sixth rank until the pawn advances, then check from behind.",
+   "goal": "draw",
+   "maxMoves": 30,
+   "engine": {
+    "depth": 12
+   }
+  },
+  {
+   "t": "find",
+   "fen": "8/6k1/7p/8/1R1K4/1P6/6r1/8 b - - 0 46",
+   "say": "Black to move. Find the defensive move.",
+   "line": [
+    "Rg4+",
+    "Kc5",
+    "Rxb4",
+    "Kxb4",
+    "h5",
+    "Kc3",
+    "h4"
+   ],
+   "hint": "Look at your rook on g2.",
+   "ok": "Great work.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "8/6P1/1p2pk2/8/1P1KR3/8/8/4r3 b - - 4 46",
+   "say": "Black to move. Find the defensive move.",
+   "line": [
+    "Rxe4+",
+    "Kxe4",
+    "Kxg7",
+    "Ke5",
+    "Kf7"
+   ],
+   "hint": "Look at your rook on e1.",
+   "ok": "Great work.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "8/8/7P/6k1/1P5R/8/1r6/6K1 b - - 0 49",
+   "say": "Black to move. Find the defensive move.",
+   "line": [
+    "Kxh4",
+    "h7",
+    "Kg3"
+   ],
+   "hint": "Look at your king on g5.",
+   "ok": "Nicely found.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "8/6pk/3p3p/3Rp3/3r4/1P6/6PP/6K1 w - - 2 36",
+   "say": "White to move. Find the defensive move.",
+   "line": [
+    "Rxd4",
+    "exd4",
+    "b4",
+    "Kg6",
+    "b5"
+   ],
+   "hint": "Look at your rook on d5.",
+   "ok": "Nicely found.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "say",
+   "say": "Philidor: rook on the third rank from your side until the pawn advances, then checks from behind."
+  }
+ ],
+ "practice": {
+  "themes": [
+   "rookEndgame"
+  ],
+  "ratingOffset": 0,
+  "count": 10
+ }
+}

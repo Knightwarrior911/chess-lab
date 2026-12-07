@@ -1,0 +1,15 @@
+{
+ "id": "u27",
+ "title": "Pawn Structures II",
+ "level": "advanced",
+ "order": 27,
+ "description": "The structures that shape whole games: the isolated queen pawn, Carlsbad and the minority attack, the Maroczy bind, the Stonewall, King's Indian chains and the Hedgehog.",
+ "lessons": [
+  "u27-l01",
+  "u27-l02",
+  "u27-l03",
+  "u27-l04",
+  "u27-l05",
+  "u27-l06"
+ ]
+}

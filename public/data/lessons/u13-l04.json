@@ -1,0 +1,119 @@
+{
+ "id": "u13-l04",
+ "unit": "u13",
+ "title": "The In-Between Move",
+ "level": "advanced",
+ "minutes": 7,
+ "summary": "Zwischenzug: insert a stronger move before recapturing.",
+ "objectives": [],
+ "steps": [
+  {
+   "t": "say",
+   "say": "An in-between move, or zwischenzug, is a forcing move played instead of the expected recapture. A check or a bigger threat comes first, and the recapture can wait.",
+   "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+  },
+  {
+   "t": "demo",
+   "fen": "2r2k2/pp1n1r2/1q4p1/5b2/3PB3/2P3R1/P1Q5/2K3R1 w - - 0 28",
+   "say": "Here is an example from a real game. White to move. Watch the idea.",
+   "moves": [
+    "Bxf5",
+    "Rxf5",
+    "Rxg6",
+    "Qxg6",
+    "Rxg6"
+   ],
+   "notes": [
+    null,
+    null,
+    null,
+    null,
+    "And that is the idea in action."
+   ],
+   "arrows": [
+    [
+     "e4",
+     "f5",
+     "g"
+    ]
+   ],
+   "orient": "white"
+  },
+  {
+   "t": "find",
+   "fen": "6k1/4rpbp/1p4p1/1N4B1/1Pn2P2/P7/2r3PP/3R2K1 w - - 0 25",
+   "say": "White to move. Is there something better than the obvious recapture?",
+   "line": [
+    "Rd8+",
+    "Bf8",
+    "Bxe7"
+   ],
+   "hint": "Look at your rook on d1.",
+   "ok": "That's it.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "2k4r/Qpp2p1p/2q1b1p1/8/2P5/2P1B3/P4PPP/3rR1K1 w - - 0 22",
+   "say": "White to move. Is there something better than the obvious recapture?",
+   "line": [
+    "Qa8+",
+    "Kd7",
+    "Rxd1+"
+   ],
+   "hint": "Look at your queen on a7.",
+   "ok": "Well done.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "5rk1/p2b1p2/6Bp/2p5/7P/P3P3/5PP1/3R2K1 b - - 0 28",
+   "say": "Black to move. Is there something better than the obvious recapture?",
+   "line": [
+    "Ba4",
+    "Rc1",
+    "fxg6"
+   ],
+   "hint": "Look at your bishop on d7.",
+   "ok": "Exactly right.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "r2qk2r/1pp2ppp/p1np2b1/4p3/2B1n1PN/P1PPB2P/2P2P2/R2QK2R w KQkq - 0 12",
+   "say": "White to move. Is there something better than the obvious recapture?",
+   "line": [
+    "Nxg6",
+    "hxg6",
+    "dxe4"
+   ],
+   "hint": "Look at your knight on h4.",
+   "ok": "Well done.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "1k5r/p7/1pQP4/2p1Pn2/8/1N4Pq/PP6/3RR1K1 b - - 0 29",
+   "say": "Black to move. Is there something better than the obvious recapture?",
+   "line": [
+    "Qh2+",
+    "Kf1",
+    "Nxg3#"
+   ],
+   "hint": "Look at your queen on h3.",
+   "ok": "Exactly right.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "say",
+   "say": "Never recapture automatically. Check for forcing moves first."
+  }
+ ],
+ "practice": {
+  "themes": [
+   "intermezzo"
+  ],
+  "ratingOffset": 0,
+  "count": 10
+ }
+}

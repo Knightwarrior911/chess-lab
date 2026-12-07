@@ -1,0 +1,161 @@
+{
+ "id": "u06-l03",
+ "unit": "u06",
+ "title": "Castle Early",
+ "level": "beginner",
+ "minutes": 6,
+ "summary": "King safety and connecting the rooks.",
+ "objectives": [
+  "Know when to castle",
+  "Recognise a king stuck in the centre",
+  "Punish an uncastled king"
+ ],
+ "steps": [
+  {
+   "t": "say",
+   "say": "Castling does two jobs in one move: it tucks the king behind a wall of pawns and brings a rook toward the centre.",
+   "fen": "r1bqk1nr/pppp1ppp/2n5/2b1p3/2B1P3/5N2/PPPP1PPP/RNBQ1RK1 b kq - 5 4",
+   "marks": [
+    [
+     "g1",
+     "y"
+    ],
+    [
+     "f1",
+     "y"
+    ]
+   ]
+  },
+  {
+   "t": "say",
+   "say": "Once the files in the centre open, an uncastled king becomes a target for rooks and queens. Try to castle within the first ten moves.",
+   "fen": "r1bqkb1r/pppp1ppp/2n2n2/8/2BpP3/5N2/PPP2PPP/RNBQ1RK1 b kq - 1 5",
+   "arrows": [
+    [
+     "f1",
+     "e1",
+     "g"
+    ]
+   ]
+  },
+  {
+   "t": "say",
+   "say": "After castling, do not push the pawns in front of your king without a good reason. Each pawn move there creates a hole that enemy pieces can use.",
+   "fen": "r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/5N2/PPPP1PPP/RNBQ1RK1 w kq - 6 5",
+   "marks": [
+    [
+     "f2",
+     "y"
+    ],
+    [
+     "g2",
+     "y"
+    ],
+    [
+     "h2",
+     "y"
+    ]
+   ]
+  },
+  {
+   "t": "demo",
+   "fen": "2k1r2r/p1qn1p2/Pp1b4/2pP3p/6b1/1B3N2/1P2QPP1/R1B1R1K1 w - - 1 22",
+   "say": "Here is an example from a real game. White to move. Watch the idea.",
+   "moves": [
+    "Qxe8+",
+    "Rxe8",
+    "Rxe8+",
+    "Qd8",
+    "Rxd8+"
+   ],
+   "notes": [
+    null,
+    null,
+    null,
+    null,
+    "And that is the idea in action."
+   ],
+   "arrows": [
+    [
+     "e2",
+     "e8",
+     "g"
+    ]
+   ],
+   "orient": "white"
+  },
+  {
+   "t": "find",
+   "fen": "1Q2r1k1/1p6/2p3q1/p7/2P1N3/1P2P3/2KP4/8 w - - 5 38",
+   "say": "White to move. The enemy king is exposed. Find the strongest move.",
+   "line": [
+    "Qxe8+",
+    "Qxe8",
+    "Nf6+",
+    "Kf8",
+    "Nxe8"
+   ],
+   "hint": "Look at your queen on b8.",
+   "ok": "That's it.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "6k1/5n2/p5KP/1p4P1/8/3p4/PP6/8 w - - 0 44",
+   "say": "White to move. The enemy king is exposed. Find the strongest move.",
+   "line": [
+    "h7+",
+    "Kh8",
+    "Kxf7",
+    "Kxh7",
+    "g6+",
+    "Kh6",
+    "g7"
+   ],
+   "hint": "Look at your pawn on h6.",
+   "ok": "Nicely found.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "4r1kr/pp4b1/6pp/3q4/3pN3/8/PPQ2PPP/3R1RK1 w - - 2 20",
+   "say": "White to move. The enemy king is exposed. Find the strongest move.",
+   "line": [
+    "Nf6+",
+    "Bxf6",
+    "Qxg6+",
+    "Bg7",
+    "Qxe8+"
+   ],
+   "hint": "Look at your knight on e4.",
+   "ok": "Perfect.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "2r5/1p1kbp2/pP1p4/P1pPp3/2P1Pp2/2N2Pp1/1BB5/5QRK b - - 0 29",
+   "say": "Black to move. The enemy king is exposed. Find the strongest move.",
+   "line": [
+    "Rh8+",
+    "Qh3+",
+    "Rxh3+",
+    "Kg2",
+    "Rh2+"
+   ],
+   "hint": "Look at your rook on c8.",
+   "ok": "Exactly right.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "say",
+   "say": "Castle early, keep your king shelter intact, and when your opponent leaves the king in the centre, open lines toward it."
+  }
+ ],
+ "practice": {
+  "themes": [
+   "exposedKing"
+  ],
+  "ratingOffset": 0,
+  "count": 10
+ }
+}

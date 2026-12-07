@@ -1,0 +1,112 @@
+{
+ "id": "u16-l02",
+ "unit": "u16",
+ "title": "Calculating Forcing Lines",
+ "level": "expert",
+ "minutes": 8,
+ "summary": "Long mates and combinations.",
+ "objectives": [],
+ "steps": [
+  {
+   "t": "say",
+   "say": "Forcing lines can be calculated far ahead because the opponent has few answers. Keep the position in your head and check every reply.",
+   "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+  },
+  {
+   "t": "find",
+   "fen": "3r2k1/8/5KPP/p7/1pp5/8/3p4/4R3 w - - 0 55",
+   "say": "White to move. Find the forced mate.",
+   "line": [
+    "h7+",
+    "Kh8",
+    "g7+",
+    "Kxh7",
+    "Rh1+",
+    "Kg8",
+    "Rh8#"
+   ],
+   "hint": "Look at your pawn on h6.",
+   "ok": "Perfect. Checkmate!",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "5rk1/5p1p/p1pbr3/1p5q/3Pb1p1/2P1R1P1/PP1N1P1P/R2B1QK1 b - - 0 23",
+   "say": "Black to move. Find the forced mate.",
+   "line": [
+    "Qxh2+",
+    "Kxh2",
+    "Rh6+",
+    "Qh3",
+    "Rxh3+",
+    "Kg1",
+    "Rh1#"
+   ],
+   "hint": "Look at your queen on h5.",
+   "ok": "Exactly right. Checkmate!",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "r3r2k/pp1nq3/2pb2pB/8/2BP2p1/2P5/PP3P2/2KR3R w - - 0 20",
+   "say": "White to move. Find the forced mate.",
+   "line": [
+    "Bf8+",
+    "Bh2",
+    "Rxh2+",
+    "Qh7",
+    "Rxh7+",
+    "Kxh7",
+    "Rh1#"
+   ],
+   "hint": "Look at your bishop on h6.",
+   "ok": "Well done. Checkmate!",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "8/3b2kr/3b1q2/2p5/2PpQ1P1/1P1P1p2/P2B1RP1/4R1K1 b - - 0 32",
+   "say": "Black to move. Find the forced mate.",
+   "line": [
+    "Rh1+",
+    "Kxh1",
+    "Qh4+",
+    "Kg1",
+    "Qh2+",
+    "Kf1",
+    "Qh1#"
+   ],
+   "hint": "Look at your rook on h7.",
+   "ok": "Exactly right. Checkmate!",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "5r1k/1R4pB/p1pp4/3Pp3/2P1P1Qb/6pP/PP2NqP1/7K b - - 0 30",
+   "say": "Black to move. Find the forced mate.",
+   "line": [
+    "Qf1+",
+    "Ng1",
+    "Qxg2+",
+    "Kxg2",
+    "Rf2+",
+    "Kh1",
+    "Rh2#"
+   ],
+   "hint": "Look at your queen on f2.",
+   "ok": "Great work. Checkmate!",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "say",
+   "say": "Visualise each position after every move of the line. Practice makes it easier."
+  }
+ ],
+ "practice": {
+  "themes": [
+   "mateIn4"
+  ],
+  "ratingOffset": 0,
+  "count": 10
+ }
+}

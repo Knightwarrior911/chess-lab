@@ -1,0 +1,103 @@
+{
+ "id": "u14-l05",
+ "unit": "u14",
+ "title": "Boden and Double Bishop Mates",
+ "level": "intermediate",
+ "minutes": 7,
+ "summary": "Two bishops on criss-crossing diagonals.",
+ "objectives": [],
+ "steps": [
+  {
+   "t": "say",
+   "say": "Boden's mate uses two bishops on crossing diagonals against a king castled on the queenside, usually after a queen sacrifice opens the way. The double bishop mate uses two bishops side by side on parallel diagonals.",
+   "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+  },
+  {
+   "t": "demo",
+   "fen": "2kr1b1r/pp1n2pp/2p1Rn2/3p4/3P1BP1/2N4P/PPP5/2K2B1R w - - 1 18",
+   "say": "Here is an example from a real game. White to move. Watch the idea.",
+   "moves": [
+    "Rxc6+",
+    "bxc6",
+    "Ba6#"
+   ],
+   "notes": [
+    null,
+    null,
+    "And that is the idea in action."
+   ],
+   "arrows": [
+    [
+     "e6",
+     "c6",
+     "g"
+    ]
+   ],
+   "orient": "white"
+  },
+  {
+   "t": "find",
+   "fen": "2kr1b1r/1p1nq1pp/2b1p3/3pB3/8/P2B4/2Q2PPP/RN3RK1 w - - 7 19",
+   "say": "White to move. Find the bishop mate.",
+   "line": [
+    "Qxc6+",
+    "bxc6",
+    "Ba6#"
+   ],
+   "hint": "Look at your queen on c2.",
+   "ok": "Nicely found.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "2kr3r/pp1n2bp/2pBqp2/8/3P4/2Q5/1P4P1/2KR1B1R w - - 0 20",
+   "say": "White to move. Find the bishop mate.",
+   "line": [
+    "Qxc6+",
+    "bxc6",
+    "Ba6#"
+   ],
+   "hint": "Look at your queen on c3.",
+   "ok": "Great work.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "2kr4/1p1n4/p1bRp3/8/4P3/1Pb3B1/1PP1B1rP/1K5R w - - 0 25",
+   "say": "White to move. Find the bishop mate.",
+   "line": [
+    "Rxc6+",
+    "bxc6",
+    "Bxa6#"
+   ],
+   "hint": "Look at your rook on d6.",
+   "ok": "Well done.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "1q4k1/2pR4/b1n5/p3P1b1/Pr6/8/2BN2P1/R2QK3 b Q - 1 27",
+   "say": "Black to move. Find the bishop mate.",
+   "line": [
+    "Bh4+",
+    "g3",
+    "Bxg3#"
+   ],
+   "hint": "Look at your bishop on g5.",
+   "ok": "Nicely found.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "say",
+   "say": "Two bishops cut the king off from all its squares."
+  }
+ ],
+ "practice": {
+  "themes": [
+   "bodenMate",
+   "doubleBishopMate"
+  ],
+  "ratingOffset": 0,
+  "count": 10
+ }
+}

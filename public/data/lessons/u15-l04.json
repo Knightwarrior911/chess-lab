@@ -1,0 +1,105 @@
+{
+ "id": "u15-l04",
+ "unit": "u15",
+ "title": "Sacrifices on f7 and f2",
+ "level": "advanced",
+ "minutes": 7,
+ "summary": "The weakest square in the opening.",
+ "objectives": [],
+ "steps": [
+  {
+   "t": "say",
+   "say": "Early in the game f seven and f two are defended only by the king. Sacrifices there drag the king out, and quick development finishes it.",
+   "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+  },
+  {
+   "t": "demo",
+   "fen": "r1b1k2r/ppp2pp1/2p2n1p/2b5/2NqP3/3P4/PPP2PPP/RNBQK2R b KQkq - 2 8",
+   "say": "Here is an example from a real game. Black to move. Watch the idea.",
+   "moves": [
+    "Qxf2#"
+   ],
+   "notes": [
+    "And that is the idea in action."
+   ],
+   "arrows": [
+    [
+     "d4",
+     "f2",
+     "g"
+    ]
+   ],
+   "orient": "black"
+  },
+  {
+   "t": "find",
+   "fen": "r1b1kb1r/pp2pppp/1qp5/4P3/N5n1/8/PPP2PPP/R1BQKB1R b KQkq - 2 8",
+   "say": "Black to move. Strike at f7 or f2.",
+   "line": [
+    "Qxf2#"
+   ],
+   "hint": "Look at your queen on b6.",
+   "ok": "That's it.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "rnbqk2r/pppp2pp/5p2/2bP4/4nB2/5N2/PP2PPPP/RN1QKB1R b KQkq - 1 7",
+   "say": "Black to move. Strike at f7 or f2.",
+   "line": [
+    "Bxf2#"
+   ],
+   "hint": "Look at your bishop on c5.",
+   "ok": "Nicely found.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "5rk1/1bpp2pp/1p2pq2/1Nb5/2P5/2B1P3/5PPP/3QKB1R b K - 6 21",
+   "say": "Black to move. Strike at f7 or f2.",
+   "line": [
+    "Qxf2#"
+   ],
+   "hint": "Look at your queen on f6.",
+   "ok": "Nicely found.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "r1b2rk1/ppp3pp/2nb1q2/1B1pN3/8/2P3N1/PP3PPP/R1BQK2R b KQ - 0 12",
+   "say": "Black to move. Strike at f7 or f2.",
+   "line": [
+    "Qxf2#"
+   ],
+   "hint": "Look at your queen on f6.",
+   "ok": "Well done.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "r1b1k2r/ppp2ppp/2pb4/8/2B1P1nq/2N4P/PPPPQPP1/R1B1K2R b KQkq - 2 8",
+   "say": "Black to move. Strike at f7 or f2.",
+   "line": [
+    "Nxf2",
+    "Qxf2",
+    "Bg3",
+    "O-O",
+    "Bxf2+"
+   ],
+   "hint": "Look at your knight on g4.",
+   "ok": "Exactly right.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "say",
+   "say": "An uncastled king with a weak f-pawn is a target for every piece."
+  }
+ ],
+ "practice": {
+  "themes": [
+   "attackingF2F7"
+  ],
+  "ratingOffset": 0,
+  "count": 10
+ }
+}

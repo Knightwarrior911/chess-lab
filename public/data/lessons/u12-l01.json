@@ -1,0 +1,129 @@
+{
+ "id": "u12-l01",
+ "unit": "u12",
+ "title": "Capture the Defender",
+ "level": "intermediate",
+ "minutes": 7,
+ "summary": "Take the piece that holds everything together.",
+ "objectives": [],
+ "steps": [
+  {
+   "t": "say",
+   "say": "Sometimes the target is protected by just one piece. Capture that protector, even at a cost, and the target falls.",
+   "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+  },
+  {
+   "t": "demo",
+   "fen": "r2qr2k/1pp4p/p4p1n/6p1/P2PR3/1PN1p3/2P1Q1PP/R1B3K1 b - - 1 20",
+   "say": "Here is an example from a real game. Black to move. Watch the idea.",
+   "moves": [
+    "Rxe4",
+    "Nxe4",
+    "Qxd4",
+    "c3",
+    "Qxe4"
+   ],
+   "notes": [
+    null,
+    null,
+    null,
+    null,
+    "And that is the idea in action."
+   ],
+   "arrows": [
+    [
+     "e8",
+     "e4",
+     "g"
+    ]
+   ],
+   "orient": "black"
+  },
+  {
+   "t": "find",
+   "fen": "7k/pB4p1/1n5p/4R2P/1P2P2r/P3K3/8/8 b - - 1 32",
+   "say": "Black to move. Remove the defender.",
+   "line": [
+    "Nc4+",
+    "Kd4",
+    "Nxe5",
+    "Kxe5",
+    "Rxh5+"
+   ],
+   "hint": "Look at your knight on b6.",
+   "ok": "Great work.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "r4rk1/1pp2pp1/p3b2p/2b5/3NP1n1/2N5/PPP1B1PP/R1BR3K b - - 2 17",
+   "say": "Black to move. Remove the defender.",
+   "line": [
+    "Nf2+",
+    "Kg1",
+    "Nxd1",
+    "Nxd1",
+    "Bxd4+"
+   ],
+   "hint": "Look at your knight on g4.",
+   "ok": "Perfect.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "r3r3/p4kbp/1p2bnp1/2p1R1B1/2Np4/8/PPP2PPP/4R1K1 w - - 2 26",
+   "say": "White to move. Remove the defender.",
+   "line": [
+    "Nd6+",
+    "Kg8",
+    "Nxe8",
+    "Nxe8",
+    "Rxe6"
+   ],
+   "hint": "Look at your knight on c4.",
+   "ok": "Nicely found.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "r2q1rk1/ppb3pp/2p1R3/8/3P4/5NP1/P1Q3PP/R5K1 b - - 0 21",
+   "say": "Black to move. Remove the defender.",
+   "line": [
+    "Rxf3",
+    "gxf3",
+    "Qxd4+",
+    "Kg2",
+    "Qxa1"
+   ],
+   "hint": "Look at your rook on f8.",
+   "ok": "Perfect.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "find",
+   "fen": "r4nk1/3q1ppp/BR3b2/P2P4/2p1P3/5P1P/2P3Q1/5RK1 b - - 1 24",
+   "say": "Black to move. Remove the defender.",
+   "line": [
+    "Bd4+",
+    "Kh2",
+    "Bxb6",
+    "axb6",
+    "Rxa6"
+   ],
+   "hint": "Look at your bishop on f6.",
+   "ok": "Well done.",
+   "no": "Not quite. Look again: checks, captures and threats first."
+  },
+  {
+   "t": "say",
+   "say": "Ask which enemy piece is doing the most defending work, then take it."
+  }
+ ],
+ "practice": {
+  "themes": [
+   "capturingDefender"
+  ],
+  "ratingOffset": 0,
+  "count": 10
+ }
+}
