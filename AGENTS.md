@@ -1,5 +1,6 @@
 # Chess Lab maintenance
 
+- New to this project? Read `HANDOFF.md` first (full context, commands, gotchas, open work).
 - Start every session by reading `STATE.md`; update its "Current state" and append to its session log before finishing.
 - `CONTRACT.md` is the module/API/data contract; `docs/SCREENS.md` is the screen spec. Keep both accurate when you change an API, route or data format.
 - Frontend: vanilla ES modules in `public/`, no build step, CSP `script-src 'self' 'wasm-unsafe-eval'` (no inline scripts or handlers). iOS Safari standalone at 390×844 is the target; verify UI changes there (local server: `.venv\Scripts\python scripts\admin.py serve`, http://127.0.0.1:8790).
