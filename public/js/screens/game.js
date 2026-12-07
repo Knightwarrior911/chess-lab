@@ -1,0 +1,1373 @@
+// Game screen (/play): play a bot or Coach Elias, with clocks, hints, takebacks, eval bar,
+// threat/suggestion arrows, live move feedback and a chess.com-style game-over flow.
+// Also exports small helpers reused by review.js and analysis.js.
+import { Chess, validateFen } from '/js/vendor/chess.js';
+import { Board, START_FEN } from '/js/board.js';
+import { h, icon, toast, sheet, confirmDialog, avatar, badge, toggle, CLASSIFICATIONS } from '/js/ui.js';
+import { Engine, botMove, strengthFor, formatScore } from '/js/engine.js';
+import { classify, winPct, reviewGame } from '/js/analysis.js';
+import { explainMove, threats as threatsOf, describePosition, hints as hintsFor, hanging } from '/js/explain.js';
+import { store } from '/js/store.js';
+import { voice } from '/js/voice.js';
+import { sound, soundForMove } from '/js/sound.js';
+import { navigate, back, buildPath } from '/js/router.js';
+import { getJSON, estimateStrength } from '/js/screens/home.js';
+import { pgnOf } from '/js/screens/me.js';
+
+// ------------------------------------------------------------------ shared helpers
+
+export const ASSISTS = ['hints', 'takebacks', 'eval', 'threats', 'suggest', 'feedback'];
+export const ASSIST_LABELS = {
+  hints: 'Hints', takebacks: 'Takebacks', eval: 'Evaluation bar',
+  threats: 'Threat arrows', suggest: 'Suggestion arrows', feedback: 'Move feedback',
+};
+const GOOD_KINDS = new Set(['brilliant', 'great', 'best', 'excellent', 'good', 'book']);
+const BAD_KINDS = new Set(['inaccuracy', 'mistake', 'miss', 'blunder']);
+const PIECE_VALUE = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
+const PIECE_NAME = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' };
+
+export const pick = (arr) => (arr && arr.length ? arr[Math.floor(Math.random() * arr.length)] : null);
+export const sideOf = (fen) => (fen.split(' ')[1] === 'b' ? 'b' : 'w');
+export const colorName = (c) => (c === 'w' ? 'white' : 'black');
+export const colorCode = (name) => (name === 'black' ? 'b' : 'w');
+/** replaceChildren that skips null/false (DOM would stringify them). */
+export const setKids = (el, ...kids) => el.replaceChildren(...kids.flat(Infinity).filter((k) => k != null && k !== false));
+export const splitUci = (uci) => ({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci.slice(4) || undefined });
+
+export async function copyText(text, label = 'Copied') {
+  try {
+    await navigator.clipboard.writeText(text);
+    toast(label, { kind: 'good' });
+  } catch {
+    toast('Copy failed', { kind: 'bad' });
+  }
+}
+
+/** Board options derived from the user's settings. */
+export function boardSettings() {
+  const s = store.get('settings') || {};
+  return { showCoords: s.coords !== false, showLegal: s.legal !== false, autoQueen: !!s.autoQueen };
+}
+
+/** Evaluation bar: vertical, white fill from the bottom (flipped for black orientation). */
+export function evalBar() {
+  const fill = h('div', { class: 'eval-bar-fill' });
+  const label = h('div', { class: 'eval-bar-score' });
+  const el = h('div', { class: 'eval-bar play-eval-bar' }, fill, label);
+  let last = null;
+  let orient = 'white';
+  function render() {
+    el.classList.toggle('flipped', orient === 'black');
+    if (!last) { fill.style.height = '50%'; label.textContent = ''; return; }
+    const wp = last.mate != null ? (last.mate > 0 ? 100 : 0) : Math.max(4, Math.min(96, winPct(last, 'w')));
+    fill.style.height = `${wp}%`;
+    const whiteAhead = last.mate != null ? last.mate > 0 : last.cp >= 0;
+    label.textContent = formatScore(last).replace(/^[+-]/, '');
+    // label sits at the end of the side that is ahead
+    const atBottom = (orient === 'white') === whiteAhead;
+    label.className = `eval-bar-score ${whiteAhead ? 'on-light' : 'on-dark'} ${atBottom ? 'at-bottom' : 'at-top'}`;
+  }
+  return {
+    el,
+    set(score) { last = score || null; render(); },
+    orient(o) { orient = o; render(); },
+    get score() { return last; },
+  };
+}
+
+function countPieces(fen) {
+  const cur = { w: { p: 0, n: 0, b: 0, r: 0, q: 0 }, b: { p: 0, n: 0, b: 0, r: 0, q: 0 } };
+  for (const ch of fen.split(' ')[0]) {
+    const t = ch.toLowerCase();
+    if (!(t in PIECE_VALUE) || t === 'k') continue;
+    cur[ch === t ? 'b' : 'w'][t]++;
+  }
+  return cur;
+}
+
+/** Material on board for each colour and the pieces of each colour missing relative to `baseFen`. */
+export function materialInfo(fen, baseFen = START_FEN) {
+  const cur = countPieces(fen);
+  const base = countPieces(baseFen);
+  const captured = { w: [], b: [] }; // captured[c] = pieces of colour c that are missing
+  for (const c of ['w', 'b']) {
+    let promoted = 0;
+    for (const t of ['n', 'b', 'r', 'q']) promoted += Math.max(0, cur[c][t] - base[c][t]);
+    const missingP = Math.max(0, base[c].p - cur[c].p - promoted);
+    for (let i = 0; i < missingP; i++) captured[c].push('p');
+    for (const t of ['n', 'b', 'r', 'q']) for (let i = 0; i < Math.max(0, base[c][t] - cur[c][t]); i++) captured[c].push(t);
+  }
+  const value = (c) => Object.entries(cur[c]).reduce((s, [t, n]) => s + PIECE_VALUE[t] * n, 0);
+  return { captured, diff: value('w') - value('b') };
+}
+
+/** Captured-pieces row for `color` (pieces that colour has taken) plus the material lead. */
+export function capturedRow(fen, color, baseFen = START_FEN) {
+  const { captured, diff } = materialInfo(fen, baseFen);
+  const opp = color === 'w' ? 'b' : 'w';
+  const imgs = captured[opp].map((t) => h('img', { src: `/img/pieces/cburnett/${opp}${t.toUpperCase()}.svg`, alt: t }));
+  const mine = color === 'w' ? diff : -diff;
+  return [...imgs, mine > 0 ? h('span', { class: 'player-strip-diff' }, `+${mine}`) : null].filter(Boolean);
+}
+
+/** Horizontal move list. plies: [{san, kind?}], startFen decides numbering. */
+export function renderMoveList(el, plies, { startFen = START_FEN, current = plies.length, onSelect, showKinds = true } = {}) {
+  const startBlack = sideOf(startFen) === 'b';
+  let num = Number(startFen.split(' ')[5]) || 1;
+  const nodes = [];
+  let currentEl = null;
+  plies.forEach((p, i) => {
+    const white = startBlack ? i % 2 === 1 : i % 2 === 0;
+    if (white) nodes.push(h('span', { class: 'move-num' }, `${num}.`));
+    else if (i === 0) nodes.push(h('span', { class: 'move-num' }, `${num}...`));
+    const k = showKinds && p.kind ? CLASSIFICATIONS[p.kind] : null;
+    const node = h('button', {
+      class: `move-san${i + 1 === current ? ' current' : ''}`,
+      onclick: () => onSelect && onSelect(i + 1),
+    }, k ? h('span', { class: 'move-kind', style: { color: k.color } }, k.glyph) : null, p.san);
+    if (i + 1 === current) currentEl = node;
+    nodes.push(node);
+    if (!white) num++;
+  });
+  if (!plies.length) nodes.push(h('span', { class: 'move-num' }, 'No moves yet'));
+  el.replaceChildren(...nodes);
+  const target = currentEl;
+  requestAnimationFrame(() => {
+    if (target) {
+      const left = target.offsetLeft - el.clientWidth / 2 + target.clientWidth / 2;
+      el.scrollTo({ left: Math.max(0, left), behavior: 'smooth' });
+    } else if (current === plies.length) {
+      el.scrollLeft = el.scrollWidth;
+    } else {
+      el.scrollLeft = 0;
+    }
+  });
+}
+
+/** Engine result for a terminal position (no search possible). */
+export function terminalScore(fen) {
+  const c = new Chess(fen);
+  if (c.isCheckmate()) return { mate: c.turn() === 'b' ? 1 : -1 };
+  if (c.isDraw()) return { cp: 0 };
+  return null;
+}
+
+/** Serial engine queue: one search at a time; cancel() discards everything queued/in flight. */
+export function engineQueue() {
+  const engine = Engine.shared();
+  let chain = Promise.resolve();
+  let epoch = 0;
+  const cache = new Map(); // fen -> {depth, multipv, res}
+  const q = {
+    engine,
+    get epoch() { return epoch; },
+    run(fn) {
+      const e = epoch;
+      const p = chain.then(() => {
+        if (e !== epoch) throw { cancelled: true };
+        return fn(e);
+      });
+      chain = p.catch(() => {});
+      return p;
+    },
+    cancel() {
+      epoch++;
+      engine.stop();
+    },
+    cached(fen, depth = 1, multipv = 1) {
+      const c = cache.get(fen);
+      return c && c.depth >= depth && c.multipv >= multipv ? c.res : null;
+    },
+    /** analyse with a per-fen cache (call inside run()). */
+    async analyse(fen, { depth = 12, multipv = 1, onInfo } = {}) {
+      const hit = q.cached(fen, depth, multipv);
+      if (hit) return hit;
+      const res = await engine.analyse(fen, { depth, multipv, onInfo });
+      if (!res.lines.length) throw { cancelled: true };
+      cache.set(fen, { depth, multipv, res });
+      return res;
+    },
+  };
+  return q;
+}
+
+let catalogMod = null;
+export async function isBook(fenAfter, ply) {
+  if (ply > 30) return false;
+  try {
+    catalogMod ||= await import('/js/catalog.js');
+    return await catalogMod.isBookPosition(fenAfter);
+  } catch {
+    return false;
+  }
+}
+
+/** evaluateMove equivalent that reuses cached engine results (call inside q.run()). */
+export async function evaluateWith(q, fenBefore, uci, { depth = 12, ply = 99, prevOpponentClass = null } = {}) {
+  const before = await q.analyse(fenBefore, { depth, multipv: 2 });
+  const chess = new Chess(fenBefore);
+  const mover = chess.turn();
+  chess.move(splitUci(uci));
+  const fenAfter = chess.fen();
+  const terminal = terminalScore(fenAfter);
+  const afterLine = terminal ? null : (await q.analyse(fenAfter, { depth, multipv: 1 })).lines[0];
+  const evalAfter = terminal || afterLine.score;
+  const bl = before.lines[0];
+  const best = { uci: bl.pv[0], san: bl.san[0], pv: bl.pv, score: bl.score };
+  const book = await isBook(fenAfter, ply);
+  const kind = classify({
+    played: uci, best: best.uci, evalBefore: bl.score, evalAfter,
+    secondBestEval: before.lines[1] ? before.lines[1].score : null, fenBefore, isBook: book, prevOpponentClass,
+  });
+  const wpLoss = Math.max(0, (winPct(bl.score, mover) - winPct(evalAfter, mover)) / 100);
+  const explanation = explainMove({
+    fenBefore, uci, kind, best, evalBefore: bl.score, evalAfter, color: mover,
+    replyPv: afterLine?.pv || [], secondBest: before.lines[1] ? before.lines[1].score : null,
+  });
+  return { kind, evalBefore: bl.score, evalAfter, best, wpLoss, explanation, fenAfter };
+}
+
+/** Number of plies since the standard start implied by a FEN's move counters. */
+export function plyOfFen(fen) {
+  const parts = fen.split(' ');
+  return ((Number(parts[5]) || 1) - 1) * 2 + (parts[1] === 'b' ? 1 : 0);
+}
+
+export function parseTc(tc) {
+  if (!tc || tc === 'none') return null;
+  const m = String(tc).match(/^(\d+(?:\.\d+)?)\+(\d+)$/);
+  if (!m) return null;
+  const base = Math.round(Number(m[1]) * 60000);
+  if (!base) return null;
+  return { base, inc: Number(m[2]) * 1000, label: `${m[1]}+${m[2]}` };
+}
+
+export function formatClock(ms) {
+  const t = Math.max(0, ms);
+  if (t < 10000) return `0:0${(t / 1000).toFixed(1)}`.replace(/^0:0(\d\d)/, '0:$1');
+  const s = Math.ceil(t / 1000);
+  const m = Math.floor(s / 60);
+  if (m >= 60) return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+  return `${m}:${String(s % 60).padStart(2, '0')}`;
+}
+
+function canForceMate(fen, color) {
+  const placement = fen.split(' ')[0];
+  let minors = 0;
+  for (const ch of placement) {
+    const isColor = color === 'w' ? ch === ch.toUpperCase() : ch === ch.toLowerCase();
+    if (!isColor || !/[a-z]/i.test(ch)) continue;
+    const t = ch.toLowerCase();
+    if (t === 'p' || t === 'r' || t === 'q') return true;
+    if (t === 'n' || t === 'b') minors++;
+  }
+  return minors >= 2;
+}
+
+// ------------------------------------------------------------------ coach persona
+
+const COACH_CHAT = {
+  intro: [
+    "Let's play! I'll play at about {r} and talk you through every move. Ask for a hint whenever you like.",
+    "Good to see you. I'm set to around {r} today — play your best and I'll point out what matters.",
+    "Ready when you are. I'll keep my play near {r} and explain the key moments as they happen.",
+  ],
+  praiseBest: [
+    'Spot on — {san} is exactly what I would play.',
+    'Yes! {san} is the best move here.',
+    'Very precise. {san} is the top choice.',
+    '{san} — that is the engine move. Well found.',
+  ],
+  praiseGood: [
+    '{san} is a sensible move. Keep it up.',
+    'Nice, {san} keeps things under control.',
+    'Good — {san} does the job.',
+  ],
+  book: [
+    '{san} is main-line theory. You know this opening.',
+    "That's book. {san} has been played by masters thousands of times.",
+  ],
+  win: ['Well played — you earned that win. Let\'s look back at the key moments together.', 'Congratulations! That was a real game. Want me to walk you through it?'],
+  loss: ['Good fight. Every loss is a lesson — let\'s find the turning point together.', "That one got away from you, but I saw some good ideas. Let's review it."],
+  draw: ['A hard-fought draw. Shall we see where either of us could have pushed for more?', 'Balanced to the end — a fair result. Let\'s review it.'],
+};
+
+function fill(tpl, vars) {
+  return String(tpl || '').replace(/\{(\w+)\}/g, (_, k) => (vars[k] ?? ''));
+}
+
+function coachBotFor(rating, coachInfo) {
+  const engine = strengthFor(rating);
+  return {
+    id: 'coach',
+    name: coachInfo?.name || 'Coach Elias',
+    avatar: coachInfo?.avatar || '/img/coach.svg',
+    elo: rating,
+    engine,
+    book: { type: 'explorer', depth: 10, minGames: 30 },
+    chat: {},
+  };
+}
+
+/** One-line intention for the coach's own move (null when nothing worth saying). */
+function coachIntention(fenBefore, mv, studentColor) {
+  const after = new Chess(fenBefore);
+  after.move({ from: mv.from, to: mv.to, promotion: mv.promotion });
+  const piece = PIECE_NAME[mv.piece];
+  const ply = plyOfFen(fenBefore);
+  if (after.isCheckmate()) return null;
+  if (mv.san.startsWith('O-O')) return 'I am castling to tuck my king away and connect my rooks.';
+  if (after.inCheck()) return `Check! Your king has to deal with my ${piece} on ${mv.to}.`;
+  if (mv.captured) {
+    return mv.captured === 'p' ? `I'll take the pawn on ${mv.to}.` : `I'm taking your ${PIECE_NAME[mv.captured]} on ${mv.to}.`;
+  }
+  if (mv.promotion) return `My pawn promotes on ${mv.to}!`;
+  const attacked = hanging(after.fen(), studentColor).filter((x) => after.attackers(x.square, mv.color).includes(mv.to));
+  if (attacked.length) return `My ${piece} now eyes your ${PIECE_NAME[attacked[0].piece] || 'piece'} on ${attacked[0].square}. Can you see it?`;
+  if ((mv.piece === 'n' || mv.piece === 'b') && /[18]/.test(mv.from) && ply < 24) return `I'm developing my ${piece} toward the centre.`;
+  if (mv.piece === 'p' && ['d4', 'e4', 'd5', 'e5', 'c4', 'c5'].includes(mv.to) && ply < 20) return `I'm claiming space in the centre with ${mv.san}.`;
+  if (mv.piece === 'r' && ply > 16) return `My rook goes to ${mv.to}, looking for an open file.`;
+  if (mv.piece === 'k' && ply > 40) return 'In the endgame my king becomes a fighting piece.';
+  return null;
+}
+
+// ------------------------------------------------------------------ mountGame
+
+/**
+ * mountGame(root, opts) → cleanup()
+ * opts: { bot: id|object, coach, color, mode, assist, tc, fen, moves, from, recordMode, embedded, onEnd(record) }
+ */
+export function mountGame(root, opts = {}) {
+  let current = null;
+  const start = (o) => {
+    if (current) current.destroy();
+    root.replaceChildren();
+    current = createGame(root, o, { rematch: (next) => start(next) });
+  };
+  start(opts);
+  return () => {
+    if (current) current.destroy();
+    current = null;
+  };
+}
+
+function normalizeOpts(o) {
+  const truthy = (v) => v === true || v === 1 || v === '1' || v === 'true';
+  const coach = truthy(o.coach);
+  const settings = store.get('settings') || {};
+  let mode = coach ? 'coach' : (['challenge', 'friendly', 'custom'].includes(o.mode) ? o.mode : null);
+  let assist;
+  const list = Array.isArray(o.assist) ? o.assist : String(o.assist || '').split(',').map((s) => s.trim()).filter(Boolean);
+  if (mode === 'challenge') assist = [];
+  else if (mode === 'friendly') assist = [...ASSISTS];
+  else if (mode === 'coach') assist = ['hints', 'takebacks', settings.evalBar !== false ? 'eval' : null, 'feedback'].filter(Boolean);
+  else if (o.assist != null && o.assist !== '') { mode = 'custom'; assist = list.filter((a) => ASSISTS.includes(a)); }
+  else {
+    mode = 'custom';
+    assist = ['hints', 'takebacks', settings.evalBar !== false ? 'eval' : null, settings.moveFeedback !== false ? 'feedback' : null].filter(Boolean);
+  }
+  let color = o.color === 'white' || o.color === 'black' ? o.color : (Math.random() < 0.5 ? 'white' : 'black');
+  let startFen = START_FEN;
+  if (o.fen) {
+    const f = String(o.fen).trim();
+    if (validateFen(f).ok) startFen = new Chess(f).fen();
+    else toast('Invalid FEN — starting from the normal position', { kind: 'bad' });
+  }
+  const moves = Array.isArray(o.moves) ? o.moves : String(o.moves || '').split(/\s+/).filter(Boolean);
+  const tc = coach ? null : parseTc(o.tc);
+  return { ...o, coach, mode, assist: new Set(assist), color, startFen, moves, tc, colorChoice: o.color || 'random' };
+}
+
+function createGame(root, rawOpts, { rematch }) {
+  const o = normalizeOpts(rawOpts);
+  const settings = store.get('settings') || {};
+  const playerColor = colorCode(o.color);
+  const botColor = playerColor === 'w' ? 'b' : 'w';
+  const q = engineQueue();
+  const timers = new Set();
+  const later = (fn, ms) => { const t = setTimeout(() => { timers.delete(t); fn(); }, ms); timers.add(t); return t; };
+  const sleep = (ms) => new Promise((r) => later(r, ms));
+  let destroyed = false;
+
+  // ---- game state
+  const chess = new Chess(o.startFen);
+  const plies = []; // {san, uci, from, to, color, kind?, fenBefore}
+  const fens = [o.startFen];
+  const evals = []; // evals[i] = White-POV score for fens[i]
+  for (const san of o.moves) {
+    let mv = null;
+    try { mv = chess.move(san); } catch { mv = null; }
+    if (!mv) { toast(`Opening line stopped at illegal move ${san}`, { kind: 'bad' }); break; }
+    plies.push({ san: mv.san, uci: mv.from + mv.to + (mv.promotion || ''), from: mv.from, to: mv.to, color: mv.color, fenBefore: fens[fens.length - 1] });
+    fens.push(chess.fen());
+  }
+  const presetCount = plies.length;
+  if (chess.isGameOver()) {
+    root.append(h('div', { class: 'screen' }, h('div', { class: 'screen-body empty-state' },
+      h('h2', 'That position is already over'), h('button', { class: 'btn btn-primary', onclick: () => back('/bots') }, 'Back'))));
+    return { destroy() {} };
+  }
+
+  let bot = null;
+  let viewPly = plies.length;
+  let phase = 'loading'; // loading | player | bot | coach | over
+  let result = null; // {result, reason, winner}
+  let record = null;
+  let hintState = null; // {fen, level, list}
+  let hintsUsed = 0;
+  let takebacksUsed = 0;
+  let liveRes = null; // {fen, res}
+  let lastFeedback = null; // {ply, ev}
+  let botMoodShown = null; // 'winning' | 'losing'
+  let lastChatPly = -10;
+  let prevBotKind = null;
+  let coachSpokePly = -1;
+  let toolAnno = null; // coach "What's the threat?" arrows for the current position
+  let evalVisible = o.assist.has('eval');
+  let quickReview = null;
+  let overSheet = null;
+  let reviewAbort = null;
+
+  // clocks
+  const clock = o.tc ? { w: o.tc.base, b: o.tc.base, running: null, last: 0 } : null;
+
+  // ---- DOM
+  const opp = { strip: null };
+  const backBtn = h('button', { class: 'screen-header-back', 'aria-label': 'Back', onclick: () => leave() }, icon('back'));
+  const titleEl = h('div', { class: 'play-title-main' }, o.coach ? 'Play Coach' : 'Play');
+  const subEl = h('div', { class: 'play-title-sub' });
+  const header = o.embedded ? null : h('header', { class: 'screen-header' },
+    backBtn,
+    h('div', { class: 'screen-header-title play-title' }, titleEl, subEl),
+    h('div', { class: 'screen-header-right' },
+      h('button', { class: 'screen-header-btn', 'aria-label': 'Flip board', onclick: () => flip() }, icon('flip'))));
+
+  const mkStrip = () => {
+    const av = h('div', { class: 'play-strip-avatar' });
+    const name = h('span', { class: 'player-strip-name' });
+    const rating = h('span', { class: 'player-strip-rating' });
+    const extra = h('span', { class: 'play-strip-extra' });
+    const captured = h('div', { class: 'player-strip-captured' });
+    const clk = h('div', { class: 'player-strip-clock' });
+    const el = h('div', { class: 'player-strip play-strip' }, av,
+      h('div', { class: 'play-strip-info' }, h('div', { class: 'play-strip-line' }, name, rating, extra), captured), clk);
+    if (!clock) clk.hidden = true;
+    return { el, av, name, rating, extra, captured, clk };
+  };
+  const topStrip = mkStrip();
+  const bottomStrip = mkStrip();
+  const bar = evalBar();
+  const boardEl = h('div', { class: 'play-board' });
+  const boardRow = h('div', { class: 'play-board-row' }, bar.el, boardEl);
+  const moveList = h('div', { class: 'move-list play-moves' });
+  const coachTools = h('div', { class: 'play-coach-tools' });
+  const feedbackEl = h('div', { class: 'play-feedback', hidden: true });
+  const bubbleAvatar = h('div', { class: 'play-bubble-avatar' });
+  const bubbleText = h('div', { class: 'play-bubble-text' });
+  const bubbleActions = h('div', { class: 'play-bubble-actions' });
+  const bubbleRow = h('div', { class: 'play-bubble-row', hidden: true }, bubbleAvatar, h('div', { class: 'play-bubble' }, bubbleText, bubbleActions));
+  const chatArea = h('div', { class: 'play-chat' }, coachTools, feedbackEl, bubbleRow);
+
+  const barBtn = (ic, label, fn) => {
+    const b = h('button', { class: 'play-bar-btn', onclick: fn }, icon(ic), h('span', label));
+    return b;
+  };
+  const btnOptions = barBtn('settings', 'Options', () => openOptions());
+  const btnHint = barBtn('lightbulb', 'Hint', () => showHint());
+  const btnTakeback = barBtn('undo', 'Takeback', () => takeback());
+  const btnPrev = barBtn('prev', 'Back', () => browse(viewPly - 1));
+  const btnNext = barBtn('next', 'Forward', () => browse(viewPly + 1));
+  const bottomBar = h('div', { class: 'play-bar' }, btnOptions,
+    o.assist.has('hints') ? btnHint : null,
+    o.assist.has('takebacks') ? btnTakeback : null,
+    btnPrev, btnNext);
+
+  const screen = h('div', { class: `screen play-screen${o.embedded ? ' embedded' : ''}` },
+    header,
+    h('div', { class: 'play-main' }, topStrip.el, boardRow, bottomStrip.el, moveList),
+    chatArea,
+    bottomBar);
+  root.append(screen);
+
+  const board = new Board(boardEl, {
+    fen: fens[viewPly], orientation: o.color, interactive: 'none', ...boardSettings(),
+    onMove: (m) => onUserMove(m),
+  });
+  if (plies.length) board.setLastMove(plies.at(-1).from, plies.at(-1).to);
+  bar.orient(o.color);
+  bar.el.hidden = !evalVisible;
+  requestAnimationFrame(() => board.resize());
+
+  // ---- visibility pause for clocks
+  const onVis = () => { if (clock && clock.running) clock.last = performance.now(); };
+  document.addEventListener('visibilitychange', onVis);
+
+  // ---- bubble helpers
+  let hintBubble = false;
+  function resetHint() {
+    hintState = null;
+    btnHint.querySelector('span').textContent = 'Hint';
+    if (hintBubble) { bubbleRow.hidden = true; hintBubble = false; }
+  }
+  function setBubble({ who = 'bot', text = '', kind = null, actions = [], items = null, speak = false } = {}) {
+    if (destroyed) return;
+    hintBubble = false;
+    bubbleRow.hidden = !text;
+    if (!text) return;
+    bubbleAvatar.replaceChildren(
+      who === 'hint' ? h('span', { class: 'play-hint-icon' }, icon('lightbulb', 22))
+        : who === 'system' ? h('span', { class: 'play-hint-icon' }, icon('flag', 20))
+          : avatar(who === 'coach' || o.coach ? (bot?.avatar || '/img/coach.svg') : bot?.avatar, 38));
+    setKids(bubbleText,
+      kind ? h('div', { class: 'play-bubble-kind' }, badge(kind)) : null,
+      h('div', text),
+      items ? h('div', { class: 'play-bubble-items' }, items.map((it) => h('div', { class: 'play-bubble-item' }, h('span', { class: 'muted' }, it.label), h('span', it.value)))) : null,
+    );
+    bubbleActions.replaceChildren(...actions.map((a) => h('button', { class: `btn btn-${a.kind || 'secondary'} btn-sm`, onclick: a.onClick }, a.label)));
+    bubbleRow.classList.remove('pop');
+    void bubbleRow.offsetWidth;
+    bubbleRow.classList.add('pop');
+    chatArea.scrollTop = 0;
+    if (speak) voice.speak(text);
+  }
+
+  function botSay(key, { force = false, prob = 1 } = {}) {
+    if (o.coach || !bot?.chat) return;
+    const lines = bot.chat[key];
+    if (!lines || !lines.length) return;
+    if (!force && (Math.random() > prob || plies.length - lastChatPly < 2)) return;
+    lastChatPly = plies.length;
+    setBubble({ who: 'bot', text: pick(lines) });
+  }
+
+  // ---- rendering
+  function renderStrips() {
+    const fen = fens[viewPly];
+    const topColor = board.orientation === 'white' ? 'b' : 'w';
+    const fill = (strip, color) => {
+      const isBot = color === botColor;
+      if (isBot) {
+        strip.av.replaceChildren(avatar(bot?.avatar, 36));
+        strip.name.textContent = bot?.name || '';
+        strip.rating.textContent = bot?.elo ? `(${bot.elo})` : '';
+        setKids(strip.extra,
+          bot?.country ? h('span', { class: 'play-flag' }, bot.country) : null,
+          phase === 'bot' ? h('span', { class: 'play-thinking' }, h('i'), h('i'), h('i')) : null);
+      } else {
+        strip.av.replaceChildren(avatar(null, 36));
+        strip.name.textContent = store.get('profile.name') || 'You';
+        const est = estimateStrength();
+        strip.rating.textContent = est ? `(${est})` : '';
+        strip.extra.replaceChildren();
+      }
+      strip.captured.replaceChildren(...capturedRow(fen, color, o.startFen));
+      strip.el.classList.toggle('to-move', phase !== 'over' && chess.turn() === color);
+    };
+    fill(topStrip, topColor);
+    fill(bottomStrip, topColor === 'w' ? 'b' : 'w');
+    renderClocks();
+  }
+
+  function renderClocks() {
+    if (!clock) return;
+    const topColor = board.orientation === 'white' ? 'b' : 'w';
+    for (const [strip, c] of [[topStrip, topColor], [bottomStrip, topColor === 'w' ? 'b' : 'w']]) {
+      strip.clk.textContent = formatClock(clock[c]);
+      strip.clk.classList.toggle('low', clock[c] < Math.min(20000, o.tc.base / 6));
+      strip.clk.classList.toggle('running', clock.running === c && phase !== 'over');
+    }
+  }
+
+  function renderMoves() {
+    renderMoveList(moveList, plies, {
+      startFen: o.startFen, current: viewPly,
+      onSelect: (i) => browse(i),
+    });
+    btnPrev.disabled = viewPly <= 0;
+    btnNext.disabled = viewPly >= plies.length;
+  }
+
+  function renderButtons() {
+    const live = viewPly === plies.length;
+    btnHint.disabled = !(phase === 'player' && live);
+    btnTakeback.disabled = !(phase !== 'over' && phase !== 'loading' && canTakeback() > 0);
+    for (const b of coachTools.querySelectorAll('button')) b.disabled = !(phase === 'player' && live);
+  }
+
+  function renderAll() {
+    renderStrips();
+    renderMoves();
+    renderButtons();
+    updateInteractive();
+  }
+
+  function updateInteractive() {
+    const live = viewPly === plies.length;
+    board.setInteractive(phase === 'player' && live ? colorName(playerColor) : 'none');
+  }
+
+  function refreshAnnotations() {
+    if (destroyed) return;
+    const live = viewPly === plies.length;
+    if (!live) {
+      board.clearAnnotations();
+      const p = plies[viewPly - 1];
+      if (p?.kind) board.setBadge(p.to, p.kind);
+      return;
+    }
+    let arrows = [];
+    let marks = [];
+    if (hintState && hintState.fen === chess.fen() && hintState.level >= 0) {
+      const hnt = hintState.list[hintState.level];
+      arrows = hnt.arrows || [];
+      marks = hnt.marks || [];
+    } else if (phase === 'player' && toolAnno?.fen === chess.fen()) {
+      arrows = toolAnno.arrows;
+      marks = toolAnno.marks;
+    } else if (phase === 'player') {
+      if (o.assist.has('suggest') && liveRes?.fen === chess.fen()) {
+        const [l1, l2] = liveRes.res.lines;
+        if (l1?.pv[0]) arrows.push({ ...splitUci(l1.pv[0]), color: 'g' });
+        if (l2?.pv[0] && Math.abs(winPct(l1.score, playerColor) - winPct(l2.score, playerColor)) < 8) arrows.push({ ...splitUci(l2.pv[0]), color: 'b', opacity: 0.55 });
+      }
+      if (o.assist.has('threats')) {
+        const t = threatsOf(chess.fen());
+        arrows = arrows.concat(t.arrows || []);
+        marks = marks.concat(t.marks || []);
+      }
+    } else if (lastFeedback && lastFeedback.ply === plies.length && (phase === 'bot' || phase === 'coach')) {
+      const ev = lastFeedback.ev;
+      if (BAD_KINDS.has(ev.kind) && ev.best?.uci && (o.coach || ev.kind !== 'inaccuracy')) arrows.push({ ...splitUci(ev.best.uci), color: 'g' });
+    }
+    board.setArrows(arrows);
+    board.setMarks(marks);
+    const lp = plies[plies.length - 1];
+    if (lp && lp.kind && lp.color === playerColor && plies.length === lastFeedback?.ply) board.setBadge(lp.to, lp.kind);
+    else board.setBadge(null, null);
+  }
+
+  function browse(i) {
+    if (i < 0 || i > plies.length || i === viewPly) return;
+    viewPly = i;
+    const p = plies[i - 1];
+    board.setPosition(fens[i], { animate: true, lastMove: p ? [p.from, p.to] : null });
+    if (i === plies.length && evals[i]) bar.set(evals[i]);
+    else if (evals[i]) bar.set(evals[i]);
+    renderAll();
+    refreshAnnotations();
+  }
+
+  function flip() {
+    board.flip();
+    bar.orient(board.orientation);
+    renderStrips();
+  }
+
+  // ---- clocks
+  let clockTimer = null;
+  let lastTickSecond = null;
+  function startClockFor(color) {
+    if (!clock) return;
+    clock.running = color;
+    clock.last = performance.now();
+    if (!clockTimer) clockTimer = setInterval(tickClock, 100);
+    renderClocks();
+  }
+  function tickClock() {
+    if (!clock || !clock.running || phase === 'over' || destroyed) return;
+    const now = performance.now();
+    if (phase === 'coach' || document.hidden) { clock.last = now; return; }
+    clock[clock.running] -= now - clock.last;
+    clock.last = now;
+    if (clock.running === playerColor && clock[playerColor] < 10000) {
+      const s = Math.ceil(clock[playerColor] / 1000);
+      if (s !== lastTickSecond) { lastTickSecond = s; sound.play('tick'); }
+    }
+    if (clock[clock.running] <= 0) {
+      clock[clock.running] = 0;
+      const flagged = clock.running;
+      const winner = flagged === 'w' ? 'b' : 'w';
+      if (!canForceMate(chess.fen(), winner)) endGame({ winner: null, reason: 'timeout vs insufficient material' });
+      else endGame({ winner, reason: 'timeout' });
+    }
+    renderClocks();
+  }
+  function afterMoveClock(mover) {
+    if (!clock) return;
+    const gamePlies = plies.length - presetCount;
+    if (clock.running === mover) {
+      clock[mover] -= performance.now() - clock.last;
+      clock[mover] += o.tc.inc;
+    } else if (gamePlies > 1) {
+      clock[mover] += o.tc.inc;
+    }
+    if (gamePlies >= 1) startClockFor(mover === 'w' ? 'b' : 'w');
+    else renderClocks();
+  }
+
+  // ---- moves
+  function pushMove(mv, fenBefore) {
+    plies.push({ san: mv.san, uci: mv.from + mv.to + (mv.promotion || ''), from: mv.from, to: mv.to, color: mv.color, fenBefore });
+    fens.push(chess.fen());
+    viewPly = plies.length;
+  }
+
+  function onUserMove({ from, to, promotion }) {
+    if (phase !== 'player' || viewPly !== plies.length || destroyed) return false;
+    const fenBefore = chess.fen();
+    let mv = null;
+    try { mv = chess.move({ from, to, promotion }); } catch { mv = null; }
+    if (!mv) return false;
+    pushMove(mv, fenBefore);
+    // Board animates the move itself once we return true.
+    later(() => afterPlayerMove(mv, fenBefore), 0);
+    return true;
+  }
+
+  function checkEnd() {
+    if (chess.isCheckmate()) { endGame({ winner: chess.turn() === 'w' ? 'b' : 'w', reason: 'checkmate' }); return true; }
+    if (chess.isStalemate()) { endGame({ winner: null, reason: 'stalemate' }); return true; }
+    if (chess.isInsufficientMaterial()) { endGame({ winner: null, reason: 'insufficient material' }); return true; }
+    if (chess.isThreefoldRepetition()) { endGame({ winner: null, reason: 'repetition' }); return true; }
+    if (chess.isDrawByFiftyMoves()) { endGame({ winner: null, reason: '50-move rule' }); return true; }
+    return false;
+  }
+
+  function thinkDelay() {
+    const range = bot?.engine?.thinkMs || [500, 1400];
+    let ms = range[0] + Math.random() * Math.max(0, range[1] - range[0]);
+    if (clock) ms = Math.min(ms, clock[botColor] / 40);
+    return sleep(Math.max(150, ms));
+  }
+
+  async function afterPlayerMove(mv, fenBefore) {
+    if (destroyed) return;
+    q.cancel();
+    resetHint();
+    lastFeedback = null;
+    sound.play(soundForMove(mv, chess.inCheck()));
+    afterMoveClock(playerColor);
+    phase = 'bot';
+    feedbackEl.hidden = true;
+    renderAll();
+    refreshAnnotations();
+    if (checkEnd()) return;
+    const epoch = q.epoch;
+    const think = thinkDelay();
+    const uci = mv.from + mv.to + (mv.promotion || '');
+    const plyIndex = plies.length;
+    const wantFeedback = o.coach || o.assist.has('feedback');
+    const depth = wantFeedback ? 12 : 8;
+    let ev = null;
+    try {
+      ev = await q.run(() => evaluateWith(q, fenBefore, uci, { depth, ply: plyOfFen(fenBefore) + 1, prevOpponentClass: prevBotKind }));
+    } catch {
+      ev = null;
+    }
+    if (destroyed || epoch !== q.epoch || plies.length !== plyIndex) return;
+    if (ev) {
+      evals[plyIndex - 1] = ev.evalBefore;
+      evals[plyIndex] = ev.evalAfter;
+      if (viewPly === plies.length) bar.set(ev.evalAfter);
+      if (wantFeedback) {
+        plies[plyIndex - 1].kind = ev.kind;
+        lastFeedback = { ply: plyIndex, ev };
+        renderMoves();
+        refreshAnnotations();
+      }
+    }
+    if (o.coach && ev) {
+      const paused = coachReact(mv, ev);
+      if (paused) return;
+    } else if (ev) {
+      if (o.assist.has('feedback')) showFeedback(ev, mv);
+      reactToPlayer(ev);
+    }
+    await think;
+    if (destroyed || epoch !== q.epoch) return;
+    await doBotMove();
+  }
+
+  function showFeedback(ev, mv) {
+    const k = CLASSIFICATIONS[ev.kind];
+    const bad = BAD_KINDS.has(ev.kind);
+    const showText = bad || ev.kind === 'brilliant' || ev.kind === 'great';
+    const actions = [];
+    if (bad && (ev.kind === 'blunder' || ev.kind === 'mistake') && o.assist.has('takebacks')) {
+      actions.push(h('button', { class: 'btn btn-secondary btn-sm', onclick: () => takeback() }, 'Take back'));
+    }
+    setKids(feedbackEl,
+      h('div', { class: 'play-feedback-head' }, badge(ev.kind), h('span', { class: 'play-feedback-san' }, mv.san), h('span', { class: 'spacer' }),
+        actions),
+      showText ? h('div', { class: 'play-feedback-text' }, ev.explanation.text) : null,
+    );
+    feedbackEl.style.setProperty('--fb-color', k?.color || 'var(--surface)');
+    feedbackEl.hidden = false;
+  }
+
+  function reactToPlayer(ev) {
+    if (ev.kind === 'blunder' || (ev.kind === 'mistake' && ev.wpLoss > 0.15)) botSay('blunderPlayer', { prob: 0.75 });
+    else if (ev.kind === 'brilliant' || ev.kind === 'great') botSay('goodMovePlayer', { force: true });
+    else if (ev.kind === 'best' && ev.wpLoss === 0 && Math.random() < 0.12) botSay('goodMovePlayer', { prob: 1 });
+  }
+
+  /** Coach reaction to the student's move. Returns true when play pauses for a decision. */
+  function coachReact(mv, ev) {
+    const san = mv.san;
+    const kind = ev.kind;
+    if (BAD_KINDS.has(kind)) {
+      phase = 'coach';
+      renderAll();
+      refreshAnnotations();
+      const text = ev.explanation.text;
+      setBubble({
+        who: 'coach', kind, text, speak: true,
+        actions: [
+          { label: 'Take back & try again', kind: 'primary', onClick: () => { voice.stop(); takeback({ coach: true }); } },
+          { label: 'Continue', kind: 'secondary', onClick: () => { voice.stop(); continueAfterCoach(); } },
+        ],
+      });
+      return true;
+    }
+    let text = null;
+    if (kind === 'brilliant' || kind === 'great') text = ev.explanation.text;
+    else if (kind === 'book' && Math.random() < 0.3) text = fill(pick(COACH_CHAT.book), { san });
+    else if (kind === 'best' && Math.random() < 0.35) text = fill(pick(COACH_CHAT.praiseBest), { san });
+    else if ((kind === 'excellent' || kind === 'good') && Math.random() < 0.18) text = fill(pick(COACH_CHAT.praiseGood), { san });
+    if (text) {
+      coachSpokePly = plies.length;
+      setBubble({ who: 'coach', kind, text, speak: true });
+    }
+    return false;
+  }
+
+  async function continueAfterCoach() {
+    if (phase !== 'coach') return;
+    phase = 'bot';
+    setBubble({ who: 'coach', text: 'Alright, let\'s play on.' });
+    renderAll();
+    const epoch = q.epoch;
+    await thinkDelay();
+    if (destroyed || epoch !== q.epoch) return;
+    doBotMove();
+  }
+
+  async function doBotMove() {
+    if (destroyed || phase === 'over') return;
+    phase = 'bot';
+    renderStrips();
+    const fen = chess.fen();
+    const epoch = q.epoch;
+    let res;
+    try {
+      res = await q.run(() => botMove(fen, bot, { plyCount: plyOfFen(fen), history: plies.map((p) => p.san) }));
+    } catch (e) {
+      if (e?.cancelled || destroyed || epoch !== q.epoch) return;
+      console.error(e);
+      // fall back to a random legal move so the game never stalls
+      const legal = chess.moves({ verbose: true });
+      const m = pick(legal);
+      res = { from: m.from, to: m.to, promotion: m.promotion };
+    }
+    if (destroyed || epoch !== q.epoch || chess.fen() !== fen || phase === 'over') return;
+    let mv = null;
+    try { mv = chess.move({ from: res.from, to: res.to, promotion: res.promotion }); } catch { mv = null; }
+    if (!mv) return;
+    pushMove(mv, fen);
+    if (board.fen !== fen) {
+      const prev = plies[plies.length - 2];
+      board.setPosition(fen, { animate: false, lastMove: prev ? [prev.from, prev.to] : null });
+    }
+    board.playMove({ from: mv.from, to: mv.to, promotion: mv.promotion }, { animate: true });
+    sound.play(soundForMove(mv, chess.inCheck()));
+    afterMoveClock(botColor);
+    phase = 'player';
+    feedbackEl.hidden = !(o.assist.has('feedback') && lastFeedback);
+    renderAll();
+    refreshAnnotations();
+    if (checkEnd()) return;
+    if (o.coach) {
+      if (Math.random() < 0.3 && coachSpokePly !== plies.length - 1) {
+        const t = coachIntention(fen, mv, playerColor);
+        if (t) setBubble({ who: 'coach', text: t, speak: true });
+      }
+    } else if (chess.inCheck()) botSay('check', { prob: 0.5 });
+    else if (mv.captured && mv.captured !== 'p') botSay('capture', { prob: 0.45 });
+    else if (mv.captured) botSay('capture', { prob: 0.15 });
+    startLive(mv, fen);
+  }
+
+  /** Background analysis of the position the player has to move in. */
+  function startLive(botMv, fenBeforeBot) {
+    if (phase !== 'player' || destroyed) return;
+    const fen = chess.fen();
+    const epoch = q.epoch;
+    const needSecond = o.coach || o.assist.has('feedback') || o.assist.has('suggest');
+    const multipv = needSecond ? 2 : 1;
+    const plyIndex = plies.length;
+    q.run(() => q.analyse(fen, {
+      depth: 12, multipv,
+      onInfo: (info) => {
+        if (info.multipv === 1 && info.depth >= 8 && epoch === q.epoch && viewPly === plyIndex && evalVisible) bar.set(info.score);
+      },
+    })).then((res) => {
+      if (destroyed || epoch !== q.epoch || plies.length !== plyIndex) return;
+      liveRes = { fen, res };
+      const score = res.lines[0].score;
+      evals[plyIndex] = score;
+      if (viewPly === plyIndex) bar.set(score);
+      // classify the bot's move for "miss" detection on the player's next move
+      if (botMv && fenBeforeBot) {
+        const prev = q.cached(fenBeforeBot, 1, 1);
+        if (prev) {
+          prevBotKind = classify({
+            played: botMv.from + botMv.to + (botMv.promotion || ''), best: prev.lines[0].pv[0],
+            evalBefore: prev.lines[0].score, evalAfter: score, secondBestEval: prev.lines[1]?.score ?? null, fenBefore: fenBeforeBot,
+          });
+        } else prevBotKind = null;
+      }
+      moodChat(score);
+      refreshAnnotations();
+    }).catch(() => {});
+  }
+
+  function moodChat(score) {
+    if (o.coach) return;
+    const wpBot = winPct(score, botColor);
+    if (wpBot >= 85 && botMoodShown !== 'winning') { botMoodShown = 'winning'; botSay('winning', { prob: 0.8 }); }
+    else if (wpBot <= 15 && botMoodShown !== 'losing') { botMoodShown = 'losing'; botSay('losing', { prob: 0.8 }); }
+    else if (wpBot > 30 && wpBot < 70) botMoodShown = null;
+  }
+
+  // ---- assists
+  async function showHint() {
+    if (!o.assist.has('hints') || phase !== 'player' || viewPly !== plies.length) return;
+    const fen = chess.fen();
+    if (!hintState || hintState.fen !== fen) hintState = { fen, level: -1, list: null };
+    if (hintState.level >= 2) {
+      setBubble({ who: o.coach ? 'coach' : 'hint', text: hintState.list[2].text });
+      return;
+    }
+    if (!hintState.list) {
+      setBubble({ who: o.coach ? 'coach' : 'hint', text: 'Let me look at the position…' });
+      const epoch = q.epoch;
+      let res;
+      try {
+        res = await q.run(() => q.analyse(fen, { depth: 12, multipv: 1 }));
+      } catch {
+        return;
+      }
+      if (destroyed || epoch !== q.epoch || chess.fen() !== fen || !hintState || hintState.fen !== fen) return;
+      const l = res.lines[0];
+      hintState.list = hintsFor(fen, { uci: l.pv[0], pv: l.pv, san: l.san[0] });
+    }
+    hintState.level++;
+    if (hintState.level === 0) {
+      hintsUsed++;
+      if (o.coach) store.update('coach.assists', (a) => ({ ...(a || {}), hints: ((a || {}).hints || 0) + 1 }));
+    }
+    const hnt = hintState.list[hintState.level];
+    setBubble({ who: o.coach ? 'coach' : 'hint', text: hnt.text, speak: o.coach });
+    hintBubble = true;
+    btnHint.querySelector('span').textContent = hintState.level >= 2 ? 'Hint 3/3' : `Hint ${hintState.level + 2}/3`;
+    if (hintState.level === 0 && hnt.marks?.[0]) board.pulse(hnt.marks[0].square);
+    refreshAnnotations();
+  }
+
+  function canTakeback() {
+    // returns how many plies a takeback would undo (0 = none)
+    const n = chess.turn() === playerColor ? 2 : 1;
+    if (plies.length - n < presetCount) return 0;
+    const undone = plies.slice(plies.length - n);
+    return undone.some((p) => p.color === playerColor) ? n : 0;
+  }
+
+  function takeback({ coach = false } = {}) {
+    if (phase === 'over' || phase === 'loading') return;
+    if (!o.assist.has('takebacks') && !coach) return;
+    const n = canTakeback();
+    if (!n) { toast('Nothing to take back'); return; }
+    q.cancel();
+    for (let i = 0; i < n; i++) {
+      chess.undo();
+      plies.pop();
+      fens.pop();
+      evals.length = Math.min(evals.length, fens.length);
+    }
+    viewPly = plies.length;
+    resetHint();
+    lastFeedback = null;
+    liveRes = null;
+    feedbackEl.hidden = true;
+    takebacksUsed++;
+    if (o.coach) store.update('coach.assists', (a) => ({ ...(a || {}), takebacks: ((a || {}).takebacks || 0) + 1 }));
+    const p = plies[plies.length - 1];
+    board.setPosition(chess.fen(), { animate: true, lastMove: p ? [p.from, p.to] : null });
+    if (evals[plies.length]) bar.set(evals[plies.length]);
+    phase = 'player';
+    if (clock && plies.length - presetCount >= 1) startClockFor(playerColor);
+    else if (clock) { clock.running = null; renderClocks(); }
+    if (coach) setBubble({ who: 'coach', text: 'Let\'s try that again. Look at what your opponent can do before you move — ask me for a hint if you need one.', speak: true });
+    else bubbleRow.hidden = true;
+    renderAll();
+    refreshAnnotations();
+    startLive();
+  }
+
+  function coachThreat() {
+    if (phase !== 'player' || viewPly !== plies.length) return;
+    const t = threatsOf(chess.fen());
+    resetHint();
+    toolAnno = { fen: chess.fen(), arrows: t.arrows || [], marks: t.marks || [] };
+    refreshAnnotations();
+    setBubble({ who: 'coach', text: t.text, speak: true });
+    store.update('coach.assists', (a) => ({ ...(a || {}), threats: ((a || {}).threats || 0) + 1 }));
+  }
+
+  function coachExplain() {
+    if (viewPly !== plies.length) return;
+    const fen = chess.fen();
+    const score = evals[plies.length] || liveRes?.res.lines[0]?.score;
+    const d = describePosition(fen, score);
+    setBubble({ who: 'coach', text: d.text, speak: true, items: d.items });
+    store.update('coach.assists', (a) => ({ ...(a || {}), explains: ((a || {}).explains || 0) + 1 }));
+  }
+
+  // ---- options
+  function openOptions() {
+    const live = phase !== 'over' && phase !== 'loading';
+    const s = store.get('settings') || {};
+    const rows = h('div', { class: 'stack play-options' },
+      h('div', { class: 'grid-2' },
+        h('button', { class: 'btn btn-secondary', disabled: !live, onclick: () => { sh.close(); resign(); } }, icon('flag', 20), 'Resign'),
+        h('button', { class: 'btn btn-secondary', disabled: !live || phase !== 'player', onclick: () => { sh.close(); offerDraw(); } }, icon('handshake', 20), 'Offer draw')),
+      h('div', { class: 'grid-2' },
+        h('button', { class: 'btn btn-secondary', onclick: () => { sh.close(); flip(); } }, icon('flip', 20), 'Flip board'),
+        h('button', { class: 'btn btn-secondary', onclick: () => copyText(pgnOf(buildRecord(result || { result: '*', reason: '' })), 'PGN copied') }, icon('share', 20), 'Copy PGN')),
+      o.mode !== 'challenge' ? toggle('Evaluation bar', evalVisible, (v) => {
+        evalVisible = v;
+        bar.el.hidden = !v;
+        requestAnimationFrame(() => board.resize());
+        if (v && evals[viewPly]) bar.set(evals[viewPly]);
+      }) : null,
+      toggle('Sound', s.sound !== false, (v) => store.set('settings.sound', v)),
+      toggle(o.coach ? 'Coach voice' : 'Voice', s.voice !== false, (v) => { store.set('settings.voice', v); if (!v) voice.stop(); }),
+      h('div', { class: 'muted play-options-meta' }, [
+        o.coach ? `Coach at ${bot?.elo}` : `${bot?.name} (${bot?.elo})`,
+        o.mode === 'coach' ? null : o.mode[0].toUpperCase() + o.mode.slice(1),
+        o.tc ? o.tc.label : 'No clock',
+        o.from ? `From: ${o.from}` : null,
+        hintsUsed ? `${hintsUsed} hint${hintsUsed > 1 ? 's' : ''}` : null,
+        takebacksUsed ? `${takebacksUsed} takeback${takebacksUsed > 1 ? 's' : ''}` : null,
+      ].filter(Boolean).join(' · ')),
+    );
+    const sh = sheet({ title: 'Options', body: rows });
+  }
+
+  async function resign() {
+    if (phase === 'over' || phase === 'loading') return;
+    const ok = await confirmDialog('Resign this game?', { ok: 'Resign', cancel: 'Keep playing' });
+    if (!ok || phase === 'over' || destroyed) return;
+    endGame({ winner: botColor, reason: 'resignation' });
+  }
+
+  async function offerDraw() {
+    if (phase !== 'player') return;
+    const fen = chess.fen();
+    const epoch = q.epoch;
+    setBubble({ who: o.coach ? 'coach' : 'bot', text: 'Let me think about that…' });
+    let score = evals[plies.length];
+    if (!score) {
+      try {
+        score = (await q.run(() => q.analyse(fen, { depth: 10, multipv: 1 }))).lines[0].score;
+      } catch {
+        return;
+      }
+    }
+    if (destroyed || epoch !== q.epoch || chess.fen() !== fen || phase !== 'player') return;
+    const botCp = score.mate != null ? (score.mate > 0 === (botColor === 'w') ? 10000 : -10000) : (botColor === 'w' ? score.cp : -score.cp);
+    const fullmove = Number(fen.split(' ')[5]) || 1;
+    const dead = chess.isInsufficientMaterial() || !(canForceMate(fen, 'w') || canForceMate(fen, 'b'));
+    if (dead || (fullmove >= 30 && botCp <= 0)) {
+      setBubble({ who: o.coach ? 'coach' : 'bot', text: o.coach ? 'A draw seems fair. Well played.' : 'Alright, I accept the draw.' });
+      endGame({ winner: null, reason: 'agreement' });
+    } else {
+      const why = fullmove < 30 ? 'It is too early for a draw — let\'s play on.' : 'I think I still have chances here. Let\'s play on.';
+      setBubble({ who: o.coach ? 'coach' : 'bot', text: o.coach ? `I'll decline. ${why}` : `No thanks. ${why}` });
+    }
+  }
+
+  async function leave() {
+    if (phase !== 'over' && phase !== 'loading' && plies.length - presetCount >= 1 && plies.some((p, i) => i >= presetCount && p.color === playerColor)) {
+      const ok = await confirmDialog('Leave this game? It will count as a resignation.', { ok: 'Resign & leave', cancel: 'Stay' });
+      if (!ok || destroyed) return;
+      endGame({ winner: botColor, reason: 'resignation', silent: true });
+    }
+    back(o.coach ? '/coach' : '/bots');
+  }
+
+  // ---- end of game
+  function buildRecord({ result: res, reason }) {
+    const rec = {
+      id: record?.id || `g${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
+      ms: record?.ms || Date.now(),
+      mode: o.recordMode || (o.coach ? 'coach' : o.from ? 'opening' : 'bot'),
+      opp: { id: bot?.id, name: bot?.name, elo: bot?.elo },
+      color: colorName(playerColor),
+      result: res,
+      reason,
+      moves: plies.map((p) => p.san),
+      tc: o.tc ? o.tc.label : 'none',
+    };
+    if (o.startFen !== START_FEN) rec.startFen = o.startFen;
+    if (o.from) rec.from = o.from;
+    if (o.mode && o.mode !== 'coach') rec.assistMode = o.mode;
+    if (hintsUsed) rec.hints = hintsUsed;
+    if (takebacksUsed) rec.takebacks = takebacksUsed;
+    if (hintsUsed || takebacksUsed) rec.assisted = true;
+    return rec;
+  }
+
+  function saveRecord(rec) {
+    store.update('games', (g) => [rec, ...(g || []).filter((x) => x.id !== rec.id)].slice(0, 500));
+  }
+
+  function endGame({ winner, reason, silent = false }) {
+    if (phase === 'over' || destroyed) return;
+    phase = 'over';
+    q.cancel();
+    if (clock) clock.running = null;
+    clearInterval(clockTimer);
+    clockTimer = null;
+    const res = winner === 'w' ? '1-0' : winner === 'b' ? '0-1' : '1/2-1/2';
+    const outcome = winner == null ? 'draw' : winner === playerColor ? 'win' : 'loss';
+    result = { result: res, reason, winner, outcome };
+    record = buildRecord(result);
+    saveRecord(record);
+    // bot record
+    if (bot?.id && !o.coach) {
+      store.update(`bots.${bot.id}`, (r) => {
+        const x = { w: 0, l: 0, d: 0, ...(r || {}) };
+        x[outcome === 'win' ? 'w' : outcome === 'loss' ? 'l' : 'd']++;
+        x.last = Date.now();
+        return x;
+      });
+    }
+    if (o.coach) {
+      const delta = outcome === 'win' ? 50 : outcome === 'draw' ? 10 : -40;
+      store.update('coach', (c) => {
+        const cur = { playRating: 800, games: 0, ...(c || {}) };
+        return { ...cur, playRating: Math.max(250, Math.min(2800, (cur.playRating || 800) + delta)), games: (cur.games || 0) + 1 };
+      });
+    }
+    sound.play('end');
+    updateInteractive();
+    renderAll();
+    refreshAnnotations();
+    feedbackEl.hidden = true;
+    const endText = endLine(outcome);
+    if (o.coach) setBubble({ who: 'coach', text: endText, speak: !silent });
+    else if (endText) setBubble({ who: 'bot', text: endText });
+    if (typeof o.onEnd === 'function') {
+      try { o.onEnd(record); } catch (e) { console.error(e); }
+    }
+    if (silent) return;
+    showOverPanel();
+    later(() => showOverSheet(), 450);
+    runQuickReview();
+  }
+
+  function endLine(outcome) {
+    if (o.coach) {
+      const delta = outcome === 'win' ? '+50' : outcome === 'draw' ? '+10' : '−40';
+      const r = store.get('coach.playRating');
+      return `${pick(COACH_CHAT[outcome])} (Coach level ${delta} → ${r})`;
+    }
+    const key = outcome === 'win' ? 'loss' : outcome === 'loss' ? 'win' : 'draw'; // from the bot's view
+    return pick(bot?.chat?.[key]) || '';
+  }
+
+  function resultTitle() {
+    if (!result) return '';
+    return result.outcome === 'win' ? 'You Won!' : result.outcome === 'loss' ? `${bot?.name || 'Opponent'} Won` : 'Draw';
+  }
+  function reasonText() {
+    const r = result.reason;
+    const map = {
+      checkmate: 'by checkmate', resignation: 'by resignation', timeout: 'on time', stalemate: 'by stalemate',
+      repetition: 'by repetition', 'insufficient material': 'by insufficient material', '50-move rule': 'by the 50-move rule',
+      agreement: 'by agreement', 'timeout vs insufficient material': 'timeout vs insufficient material',
+    };
+    return map[r] || r;
+  }
+
+  function reviewPath(narrate) {
+    return buildPath('/review', { game: record.id, narrate: narrate ? 1 : null });
+  }
+  function analysisPath() {
+    return buildPath('/analysis', { fen: o.startFen !== START_FEN ? o.startFen : null, moves: plies.map((p) => p.san).join(' '), orient: colorName(playerColor) });
+  }
+  function doRematch() {
+    const next = { ...rawOpts };
+    if (o.colorChoice === 'random') next.color = 'random';
+    else next.color = o.color === 'white' ? 'black' : 'white';
+    if (o.coach) next.coach = true;
+    rematch(next);
+  }
+
+  function overButtons(sh) {
+    const close = () => sh && sh.close();
+    return [
+      h('button', { class: 'btn btn-primary btn-block', onclick: () => { close(); navigate(reviewPath(o.coach)); } }, icon('star', 20), o.coach ? 'Review with Coach' : 'Game Review'),
+      h('div', { class: 'grid-2' },
+        h('button', { class: 'btn btn-secondary', onclick: () => { close(); doRematch(); } }, icon('refresh', 20), 'Rematch'),
+        o.coach
+          ? h('button', { class: 'btn btn-secondary', onclick: () => { close(); navigate(reviewPath(false)); } }, icon('analysis', 20), 'Review')
+          : h('button', { class: 'btn btn-secondary', onclick: () => { close(); navigate(buildPath('/bots', { bot: bot?.id })); } }, icon('bot', 20), 'New bot')),
+      h('div', { class: 'grid-2' },
+        h('button', { class: 'btn btn-secondary', onclick: () => { close(); navigate(analysisPath()); } }, icon('analysis', 20), 'Analysis'),
+        h('button', { class: 'btn btn-secondary', onclick: () => copyText(pgnOf(record), 'PGN copied') }, icon('share', 20), 'Copy PGN')),
+    ];
+  }
+
+  function showOverPanel() {
+    const panel = h('div', { class: 'play-over-inline' },
+      h('div', { class: 'play-over-inline-title' }, resultTitle(), h('span', { class: 'muted' }, ` ${reasonText()}`)),
+      h('div', { class: 'play-over-inline-btns' },
+        h('button', { class: 'btn btn-primary', onclick: () => navigate(reviewPath(o.coach)) }, o.coach ? 'Review with Coach' : 'Game Review'),
+        h('button', { class: 'btn btn-secondary', onclick: () => doRematch() }, 'Rematch'),
+        h('button', { class: 'btn btn-secondary', onclick: () => showOverSheet() }, 'More')));
+    feedbackEl.replaceChildren(panel);
+    feedbackEl.style.setProperty('--fb-color', 'var(--green)');
+    feedbackEl.hidden = false;
+    coachTools.hidden = true;
+  }
+
+  const accEl = h('div', { class: 'play-over-acc' });
+  function renderAcc() {
+    if (!quickReview) {
+      if (quickState === 'running') accEl.replaceChildren(h('div', { class: 'play-over-acc-wait' }, h('span', { class: 'spinner' }), 'Calculating accuracy…'));
+      else accEl.replaceChildren();
+      return;
+    }
+    const mine = quickReview.accuracy[colorName(playerColor)];
+    const theirs = quickReview.accuracy[colorName(botColor)];
+    accEl.replaceChildren(
+      h('div', { class: 'play-over-acc-box' }, avatar(null, 30), h('div', h('div', { class: 'v' }, mine.toFixed(1)), h('div', { class: 'l' }, 'Your accuracy'))),
+      h('div', { class: 'play-over-acc-box' }, avatar(bot?.avatar, 30), h('div', h('div', { class: 'v' }, theirs.toFixed(1)), h('div', { class: 'l' }, bot?.name || 'Opponent'))));
+  }
+
+  function showOverSheet() {
+    if (destroyed || !result) return;
+    if (overSheet) overSheet.close();
+    renderAcc();
+    const body = h('div', { class: 'play-over' },
+      h('div', { class: `play-over-head ${result.outcome}` },
+        h('div', { class: 'play-over-title' }, resultTitle()),
+        h('div', { class: 'play-over-reason' }, reasonText()),
+        h('div', { class: 'play-over-avatars' },
+          h('div', { class: `play-over-player${result.outcome === 'win' ? ' won' : ''}` }, avatar(null, 56), h('span', store.get('profile.name') || 'You')),
+          h('span', { class: 'play-over-score' }, result.result.replace('1/2', '½').replace('1/2', '½')),
+          h('div', { class: `play-over-player${result.outcome === 'loss' ? ' won' : ''}` }, avatar(bot?.avatar, 56), h('span', bot?.name || '')))),
+      o.coach ? h('div', { class: 'play-over-note' }, `Coach level is now ${store.get('coach.playRating')}.`) : null,
+      accEl,
+      h('div', { class: 'stack', style: { gap: '10px' } }),
+    );
+    const sh = sheet({ title: 'Game over', body });
+    body.lastChild.append(...overButtons(sh));
+    overSheet = sh;
+  }
+
+  let quickState = 'none';
+  async function runQuickReview() {
+    if (plies.length - presetCount < 2) return;
+    quickState = 'running';
+    const ctrl = new AbortController();
+    reviewAbort = ctrl;
+    try {
+      const rv = await q.run(() => reviewGame({ moves: plies.map((p) => p.san), startFen: o.startFen, depth: 8, signal: ctrl.signal }));
+      if (destroyed || ctrl.signal.aborted) return;
+      quickReview = rv;
+      renderAcc();
+      // Store the quick summary so lists can show accuracy; /review upgrades it at depth 12.
+      const games = store.get('games') || [];
+      const g = games.find((x) => x.id === record.id);
+      if (g && !(g.review && g.review.depth >= 12)) {
+        store.update('games', (list) => list.map((x) => (x.id === record.id ? { ...x, review: { accuracy: rv.accuracy, counts: rv.counts, rating: rv.rating, depth: 8 } } : x)));
+      }
+    } catch {
+      quickState = 'failed';
+      if (!destroyed) renderAcc();
+    }
+  }
+
+  // ---- coach tools
+  if (o.coach) {
+    coachTools.append(
+      h('button', { class: 'chip play-tool', onclick: () => coachThreat() }, icon('search', 16), "What's the threat?"),
+      h('button', { class: 'chip play-tool', onclick: () => coachExplain() }, icon('coach', 16), 'Explain position'));
+  } else coachTools.hidden = true;
+
+  // ---- boot
+  (async () => {
+    const data = await getJSON('/data/bots.json');
+    if (destroyed) return;
+    if (o.coach) {
+      const rating = store.get('coach.playRating') || 800;
+      bot = coachBotFor(rating, data?.coach);
+    } else {
+      const id = typeof o.bot === 'object' && o.bot ? o.bot.id : o.bot;
+      bot = (typeof o.bot === 'object' && o.bot) || data?.bots?.find((b) => b.id === id) || null;
+      if (!bot) {
+        toast('Pick a bot to play', { kind: 'info' });
+        navigate('/bots', { replace: true });
+        return;
+      }
+    }
+    titleEl.textContent = o.coach ? 'Play Coach' : `vs ${bot.name}`;
+    subEl.textContent = [o.coach ? `Coach Elias · ${bot.elo}` : `${bot.elo}`, o.mode !== 'coach' ? o.mode[0].toUpperCase() + o.mode.slice(1) : null, o.tc ? o.tc.label : null, o.from || null].filter(Boolean).join(' · ');
+    phase = chess.turn() === playerColor ? 'player' : 'bot';
+    renderAll();
+    sound.play('start');
+    if (o.coach) {
+      setBubble({ who: 'coach', text: fill(pick(COACH_CHAT.intro), { r: bot.elo }) + (o.from ? ` We're starting from the ${o.from}.` : ''), speak: true });
+    } else {
+      lastChatPly = plies.length;
+      setBubble({ who: 'bot', text: pick(bot.chat?.intro) || `Hi, I'm ${bot.name}. Good luck!` });
+    }
+    Engine.shared().newGame();
+    if (phase === 'bot') {
+      await sleep(700);
+      doBotMove();
+    } else startLive();
+  })();
+
+  return {
+    destroy() {
+      if (destroyed) return;
+      // Leaving mid-game without the in-app confirm (e.g. browser back): keep the game as unfinished.
+      if (phase !== 'over' && phase !== 'loading' && plies.slice(presetCount).some((p) => p.color === playerColor) && !record) {
+        saveRecord(buildRecord({ result: '*', reason: 'abandoned' }));
+      }
+      destroyed = true;
+      q.cancel();
+      if (reviewAbort) reviewAbort.abort();
+      for (const t of timers) clearTimeout(t);
+      timers.clear();
+      clearInterval(clockTimer);
+      document.removeEventListener('visibilitychange', onVis);
+      voice.stop();
+      if (overSheet) overSheet.close();
+      board.destroy();
+    },
+  };
+}
+
+export const routes = [
+  {
+    path: '/play', tab: 'bots', title: 'Play', hideTabbar: true,
+    render(root, params, query) {
+      return mountGame(root, { ...query });
+    },
+  },
+];

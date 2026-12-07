@@ -1,0 +1,13 @@
+{
+  "name": "chess-lab",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "validate": "node scripts/validate_content.mjs",
+    "test:js": "node --test \"tests/js/**/*.test.mjs\""
+  },
+  "devDependencies": {
+    "chess.js": "1.4.0",
+    "stockfish": "19.0.1"
+  }
+}

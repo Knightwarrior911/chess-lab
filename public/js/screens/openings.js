@@ -1,0 +1,1407 @@
+// Openings: course library, course pages, Learn (guided line playback), Practice / Review (SM-2 spaced
+// repetition per line), master-games Explorer and the full named-opening Catalog.
+import { h, icon, toast, sheet, segmented, avatar, progressRing } from '/js/ui.js';
+import { Board, START_FEN } from '/js/board.js';
+import { Chess } from '/js/vendor/chess.js';
+import { store } from '/js/store.js';
+import { voice } from '/js/voice.js';
+import { sound, soundForMove } from '/js/sound.js';
+import { navigate, frame, headerButton, buildPath } from '/js/router.js';
+import { miniBoard } from '/js/mini.js';
+import { getJSON, estimateStrength } from '/js/screens/home.js';
+import { spokenSan } from '/js/explain.js';
+import { loadCatalog, identify, search as searchCatalog } from '/js/catalog.js';
+import { lookup } from '/js/explorer.js';
+
+const DAY = 86400000;
+const DUE_SLACK = 2 * 3600000; // a line reviewed at 9pm is due again by 7pm the next day
+
+const FAMILIES = [
+  { id: 'e4-e5', label: '1.e4 e5' },
+  { id: 'sicilian', label: 'Sicilian' },
+  { id: 'french', label: 'French' },
+  { id: 'caro-kann', label: 'Caro-Kann' },
+  { id: 'e4-other', label: 'Other 1.e4' },
+  { id: 'd4-d5', label: '1.d4 d5' },
+  { id: 'indian', label: 'Indian' },
+  { id: 'd4-other', label: 'Other 1.d4' },
+  { id: 'flank', label: 'Flank' },
+];
+const LEVELS = ['beginner', 'novice', 'intermediate', 'advanced', 'expert'];
+const VOLUMES = [
+  { id: 'A', name: 'Flank openings' },
+  { id: 'B', name: 'Semi-open games' },
+  { id: 'C', name: 'Open games & French' },
+  { id: 'D', name: 'Closed games' },
+  { id: 'E', name: 'Indian defences' },
+];
+
+// Session-scoped UI state so returning to a list keeps its filters.
+const ui = {
+  home: { q: '', side: 'all', family: 'all', level: 'all' },
+  catalog: { q: '', volume: 'A', open: new Set() },
+  learnMuted: false,
+};
+
+// ----------------------------------------------------------------- data ----
+
+const loadIndex = async () => (await getJSON('/data/openings/courses/index.json')) || [];
+const loadCourse = (id) => getJSON(`/data/openings/courses/${encodeURIComponent(id)}.json`);
+
+async function coachAvatar() {
+  return (await getJSON('/data/bots.json'))?.coach?.avatar || '/img/coach.svg';
+}
+
+/** Replays SAN moves from the start → [{fen, mv, check}] (index 0 = start position). */
+function replay(sans) {
+  const c = new Chess();
+  const out = [{ fen: c.fen(), mv: null, check: false }];
+  for (const san of sans) {
+    let mv = null;
+    try { mv = c.move(san); } catch { mv = null; }
+    if (!mv) break;
+    out.push({ fen: c.fen(), mv, check: c.inCheck() });
+  }
+  return out;
+}
+
+const fenCache = new Map();
+function finalFen(sans) {
+  const key = sans.join(' ');
+  if (!fenCache.has(key)) {
+    const steps = replay(sans);
+    const last = steps[steps.length - 1];
+    fenCache.set(key, { fen: last.fen, lastMove: last.mv ? [last.mv.from, last.mv.to] : null });
+  }
+  return fenCache.get(key);
+}
+
+const normSan = (s) => String(s || '').replace(/[+#!?]+$/g, '');
+const sideName = (c) => (c === 'w' || c === 'white' ? 'White' : 'Black');
+const shuffle = (arr) => {
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+};
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+function moveText(sans, from = 0, to = sans.length) {
+  const parts = [];
+  for (let i = from; i < to; i++) {
+    if (i % 2 === 0) parts.push(`${i / 2 + 1}.${sans[i]}`);
+    else parts.push(i === from ? `${Math.floor(i / 2) + 1}...${sans[i]}` : sans[i]);
+  }
+  return parts.join(' ');
+}
+
+function fmtCount(n) {
+  if (n >= 1e6) return `${(n / 1e6).toFixed(n >= 1e7 ? 0 : 1)}M`;
+  if (n >= 1e4) return `${Math.round(n / 1e3)}k`;
+  if (n >= 1e3) return `${(n / 1e3).toFixed(1)}k`;
+  return String(n);
+}
+
+function fmtDue(ms, now = Date.now()) {
+  const diff = ms - now;
+  if (diff <= 0) return 'now';
+  if (diff < 3600000) return `in ${Math.max(1, Math.round(diff / 60000))} min`;
+  if (diff < 20 * 3600000) return `in ${Math.round(diff / 3600000)} h`;
+  const days = Math.round(diff / DAY);
+  if (days <= 1) return 'tomorrow';
+  if (days < 45) return `in ${days} days`;
+  return `in ${Math.round(days / 30)} months`;
+}
+
+function slugify(s) {
+  return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/['\u2019]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+}
+
+function settings() {
+  return store.get('settings') || {};
+}
+
+function makeBoard(el, opts) {
+  const s = settings();
+  return new Board(el, { showCoords: s.coords !== false, showLegal: s.legal !== false, autoQueen: !!s.autoQueen, ...opts });
+}
+
+function playSound(step) {
+  if (step?.mv) sound.play(soundForMove(step.mv, step.check));
+}
+
+// ------------------------------------------------------------- progress ----
+
+const linePath = (cid, lid) => `openings.${cid}.lines.${lid}`;
+const lineRec = (cid, lid) => store.get(linePath(cid, lid)) || null;
+
+/** 'new' | 'seen' | 'learning' | 'due' | 'learned' */
+function lineState(rec, now = Date.now()) {
+  if (rec?.srs) {
+    if (rec.srs.due <= now) return 'due';
+    return rec.srs.reps >= 1 ? 'learned' : 'learning';
+  }
+  return rec?.seen ? 'seen' : 'new';
+}
+const STATE_LABEL = { new: 'New', seen: 'Seen', learning: 'Learning', due: 'Due', learned: 'Learned' };
+
+function markSeen(cid, lid) {
+  const rec = lineRec(cid, lid);
+  if (rec?.seen) return;
+  store.set(linePath(cid, lid), { ...(rec || {}), seen: true });
+}
+
+/** SM-2 update. q: 5 perfect, 3 one error, 1 two+ errors. Intervals 1d, 3d, then ×ease. */
+function nextSrs(prev, q, now = Date.now()) {
+  const s = prev ? { ...prev } : { reps: 0, ease: 2.5, interval: 0, due: 0 };
+  const early = prev && prev.reps >= 1 && prev.due > now;
+  if (q < 3) {
+    s.reps = 0;
+    s.interval = 1;
+  } else if (early) {
+    // Practising a line ahead of schedule keeps its interval: no inflated gaps from cramming.
+    return { ...s, ease: Math.max(1.3, s.ease + (q === 5 ? 0 : -0.14) * 0.5) };
+  } else {
+    s.reps += 1;
+    s.interval = s.reps === 1 ? 1 : s.reps === 2 ? 3 : Math.max(s.interval + 1, Math.round(s.interval * s.ease));
+  }
+  s.ease = Math.max(1.3, s.ease + (0.1 - (5 - q) * (0.08 + (5 - q) * 0.02)));
+  s.due = now + s.interval * DAY - DUE_SLACK;
+  return s;
+}
+
+function recordLine(cid, lid, q) {
+  const rec = lineRec(cid, lid) || {};
+  const srs = nextSrs(rec.srs, q);
+  store.set(linePath(cid, lid), { ...rec, seen: true, srs });
+  return srs;
+}
+
+function courseProgress(cid, total, lineIds = null) {
+  const lines = store.get(`openings.${cid}.lines`) || {};
+  const now = Date.now();
+  let learned = 0;
+  let due = 0;
+  let seen = 0;
+  for (const [lid, rec] of Object.entries(lines)) {
+    if (lineIds && !lineIds.has(lid)) continue;
+    if (rec.seen || rec.srs) seen++;
+    if (rec.srs?.reps >= 1) learned++;
+    if (rec.srs?.due && rec.srs.due <= now) due++;
+  }
+  return { learned: Math.min(learned, total), due, seen, total, pct: total ? Math.round((Math.min(learned, total) / total) * 100) : 0 };
+}
+
+function allDue() {
+  const now = Date.now();
+  const out = [];
+  let next = Infinity;
+  for (const [cid, c] of Object.entries(store.get('openings') || {})) {
+    for (const [lid, rec] of Object.entries(c?.lines || {})) {
+      const due = rec?.srs?.due;
+      if (!due) continue;
+      if (due <= now) out.push({ cid, lid });
+      else next = Math.min(next, due);
+    }
+  }
+  return { due: out, next: next === Infinity ? null : next };
+}
+
+// --------------------------------------------------------- shared widgets ---
+
+function stars(n, size = 12) {
+  return h('span', { class: 'op-stars', 'aria-label': `Popularity ${n} of 5` },
+    [1, 2, 3, 4, 5].map((i) => h('span', { class: i <= n ? 'on' : '' }, icon('star', size))));
+}
+
+function sideBadge(side) {
+  return h('span', { class: `op-side op-side-${side}` }, h('span', { class: 'op-side-dot' }), side === 'white' ? 'White' : 'Black');
+}
+
+function progressBar(pct) {
+  return h('div', { class: 'op-progress' }, h('div', { class: 'op-progress-fill', style: { width: `${pct}%` } }));
+}
+
+function levelLabel(l) {
+  return l ? l[0].toUpperCase() + l.slice(1) : '';
+}
+
+/** Mini board that starts on the index's first moves and upgrades to the main line's final position when visible. */
+function courseThumb(c, size, observer) {
+  const wrap = h('div', { class: 'op-thumb', style: { width: `${size}px`, height: `${size}px` } });
+  const set = (sans) => {
+    const { fen, lastMove } = finalFen(sans);
+    wrap.replaceChildren(miniBoard(fen, { orientation: c.side, size, lastMove }));
+  };
+  set((c.first || '').split(' ').filter(Boolean));
+  wrap._upgrade = async () => {
+    const course = await loadCourse(c.id);
+    if (course?.lines?.[0]?.moves) set(course.lines[0].moves);
+  };
+  if (observer) observer.observe(wrap);
+  else wrap._upgrade();
+  return wrap;
+}
+
+function lazyThumbObserver() {
+  if (typeof IntersectionObserver === 'undefined') return null;
+  const io = new IntersectionObserver((entries) => {
+    for (const e of entries) {
+      if (!e.isIntersecting) continue;
+      io.unobserve(e.target);
+      e.target._upgrade?.();
+    }
+  }, { rootMargin: '200px' });
+  return io;
+}
+
+/** Opening-puzzle slug for a course (manifest of puzzledb), or null. */
+async function puzzleSlug(course) {
+  const manifest = await getJSON('/data/puzzles/manifest.json');
+  const slugs = (manifest?.openings || []).map((o) => o.slug);
+  if (!slugs.length) return null;
+  const cands = [slugify(course.name)];
+  const main = course.lines?.[0]?.moves || (course.first || '').split(' ');
+  const id = await identify(main.slice(0, 12));
+  if (id) cands.push(slugify(id.name));
+  const short = await identify(main.slice(0, 6));
+  if (short) cands.push(slugify(short.name));
+  let best = null;
+  for (const s of slugs) {
+    if (cands.some((c) => c === s || c.startsWith(`${s}-`)) && (!best || s.length > best.length)) best = s;
+  }
+  return best;
+}
+
+function coachBubble(avatarSrc) {
+  const text = h('div', { class: 'op-bubble-text' });
+  const kicker = h('div', { class: 'op-bubble-kicker' });
+  const body = h('div', { class: 'op-bubble-body' });
+  text.append(kicker, body);
+  const el = h('div', { class: 'op-bubble' }, avatar(avatarSrc, 40), text);
+  return {
+    el,
+    set(k, t, kind = '') {
+      kicker.textContent = k || '';
+      kicker.hidden = !k;
+      body.textContent = t || '';
+      text.className = `op-bubble-text ${kind}`;
+    },
+    get text() { return body.textContent; },
+  };
+}
+
+// ================================================================== HOME ====
+
+async function renderHome(root) {
+  const f = frame(root, { title: 'Openings', back: false, bodyClass: 'op-home' });
+  const index = await loadIndex();
+  const observer = lazyThumbObserver();
+  const st = ui.home;
+
+  const input = h('input', {
+    class: 'text-input op-search-input', type: 'search', placeholder: 'Search courses and 3,000+ openings',
+    value: st.q, autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', enterkeyhint: 'search',
+  });
+  const clearBtn = h('button', { class: 'op-search-clear', 'aria-label': 'Clear search', hidden: !st.q }, icon('close', 18));
+  const searchBar = h('div', { class: 'op-search' }, icon('search', 18), input, clearBtn);
+  const results = h('div', { class: 'op-results' });
+  const main = h('div', { class: 'op-home-main' });
+  f.body.append(searchBar, results, main);
+
+  // ---- main content
+  const { due, next } = allDue();
+  const started = index.filter((c) => {
+    const o = store.get(`openings.${c.id}`);
+    return o && (o.fav || Object.keys(o.lines || {}).length);
+  });
+
+  if (started.length || due.length) {
+    main.append(h('a', { class: `card op-due ${due.length ? 'has-due' : ''}`, href: due.length ? '#/openings/review' : null },
+      h('div', { class: 'op-due-icon' }, icon('refresh', 26)),
+      h('div', { class: 'op-due-main' },
+        h('div', { class: 'home-card-kicker' }, 'Due for review'),
+        h('div', { class: 'op-due-title' }, due.length ? `${due.length} line${due.length === 1 ? '' : 's'} ready` : 'All caught up'),
+        h('div', { class: 'home-card-sub' }, due.length ? 'Spaced repetition keeps your repertoire sharp' : next ? `Next review ${fmtDue(next)}` : 'Practise a line to schedule reviews')),
+      due.length ? h('span', { class: 'btn btn-primary op-due-btn' }, 'Review') : null));
+  }
+
+  if (started.length) {
+    main.append(h('div', { class: 'section-title' }, 'My openings'),
+      h('div', { class: 'op-my' }, started
+        .map((c) => ({ c, p: courseProgress(c.id, c.lines) }))
+        .sort((a, b) => b.p.due - a.p.due || b.p.pct - a.p.pct)
+        .map(({ c, p }) => h('a', { class: 'op-my-card', href: `#/openings/course/${c.id}` },
+          courseThumb(c, 120, observer),
+          h('div', { class: 'op-my-name' }, c.name),
+          progressBar(p.pct),
+          h('div', { class: 'op-my-sub' }, `${p.learned}/${p.total} learned`, p.due ? h('span', { class: 'op-due-dot' }, `${p.due} due`) : null)))));
+  }
+
+  main.append(h('div', { class: 'op-links' },
+    h('a', { class: 'op-link', href: '#/openings/explorer' }, h('span', { class: 'op-link-icon' }, icon('analysis', 22)), h('span', 'Explorer'), h('small', 'Master moves')),
+    h('a', { class: 'op-link', href: '#/openings/catalog' }, h('span', { class: 'op-link-icon' }, icon('book', 22)), h('span', 'Catalog'), h('small', 'ECO A–E')),
+    h('a', { class: 'op-link', href: '#/puzzles/custom?opening=' }, h('span', { class: 'op-link-icon' }, icon('puzzle', 22)), h('span', 'Puzzles'), h('small', 'By opening'))));
+
+  // ---- filters
+  const listTitle = h('div', { class: 'section-title' });
+  const list = h('div', { class: 'op-courses' });
+  const familyRow = h('div', { class: 'chip-row op-chips' });
+  const levelRow = h('div', { class: 'chip-row op-chips' });
+  const chipSet = (row, items, key) => {
+    row.replaceChildren(...items.map((it) => h('button', {
+      class: `chip${st[key] === it.id ? ' active' : ''}`,
+      onclick: () => { st[key] = it.id; chipSet(row, items, key); renderList(); },
+    }, it.label)));
+  };
+  chipSet(familyRow, [{ id: 'all', label: 'All families' }, ...FAMILIES], 'family');
+  chipSet(levelRow, [{ id: 'all', label: 'All levels' }, ...LEVELS.filter((l) => index.some((c) => c.level === l)).map((l) => ({ id: l, label: levelLabel(l) }))], 'level');
+  main.append(
+    h('div', { class: 'section-title' }, 'Courses'),
+    segmented([{ value: 'all', label: 'All' }, { value: 'white', label: 'For White' }, { value: 'black', label: 'For Black' }], st.side, (v) => { st.side = v; renderList(); }),
+    familyRow, levelRow, listTitle, list);
+
+  function courseCard(c) {
+    const p = courseProgress(c.id, c.lines);
+    return h('a', { class: 'card op-course', href: `#/openings/course/${c.id}` },
+      courseThumb(c, 84, observer),
+      h('div', { class: 'op-course-main' },
+        h('div', { class: 'op-course-name' }, c.name),
+        h('div', { class: 'op-course-meta' }, sideBadge(c.side), h('span', { class: 'op-eco' }, c.eco), stars(c.popularity || 0)),
+        h('div', { class: 'op-course-sub' }, `${levelLabel(c.level)} · ${c.lines} lines${c.traps ? ` · ${c.traps} trap${c.traps === 1 ? '' : 's'}` : ''}`),
+        p.seen ? h('div', { class: 'op-course-prog' }, progressBar(p.pct), h('span', `${p.learned}/${p.total}`), p.due ? h('span', { class: 'op-due-dot' }, `${p.due} due`) : null) : null));
+  }
+
+  function renderList() {
+    const rows = index
+      .filter((c) => (st.side === 'all' || c.side === st.side) && (st.family === 'all' || c.family === st.family) && (st.level === 'all' || c.level === st.level))
+      .sort((a, b) => (b.popularity || 0) - (a.popularity || 0) || a.name.localeCompare(b.name));
+    listTitle.textContent = `${rows.length} course${rows.length === 1 ? '' : 's'}`;
+    list.replaceChildren(...(rows.length ? rows.map(courseCard) : [h('div', { class: 'card empty-state op-empty' },
+      h('div', { class: 'muted' }, 'No courses match these filters.'),
+      h('button', { class: 'btn btn-secondary', onclick: () => { st.side = 'all'; st.family = 'all'; st.level = 'all'; navigate('/openings'); } }, 'Clear filters'))]));
+  }
+  renderList();
+
+  // ---- search
+  let searchSeq = 0;
+  async function runSearch() {
+    const q = input.value.trim();
+    st.q = input.value;
+    clearBtn.hidden = !q;
+    main.hidden = !!q;
+    if (!q) { results.replaceChildren(); return; }
+    const seq = ++searchSeq;
+    const ql = q.toLowerCase();
+    const rank = (c) => {
+      const name = c.name.toLowerCase();
+      if (name.startsWith(ql)) return 4;
+      if (name.includes(ql)) return 3;
+      if (c.eco.toLowerCase().includes(ql) || c.family.includes(ql)) return 2;
+      return String(c.summary || '').toLowerCase().includes(ql) ? 1 : 0;
+    };
+    const courses = index.map((c) => [c, rank(c)]).filter(([, r]) => r > 0)
+      .sort((a, b) => b[1] - a[1] || (b[0].popularity || 0) - (a[0].popularity || 0)).map(([c]) => c);
+    const cat = await searchCatalog(q);
+    if (seq !== searchSeq) return;
+    const total = cat.length;
+    const shown = cat.slice(0, 60);
+    results.replaceChildren(
+      h('div', { class: 'section-title' }, `Courses (${courses.length})`),
+      courses.length ? h('div', { class: 'op-courses' }, courses.map(courseCard)) : h('div', { class: 'muted op-none' }, 'No course matches — try the catalog results below.'),
+      h('div', { class: 'section-title' }, `All named openings (${total})`),
+      total ? h('div', { class: 'list' }, shown.map(catalogRow)) : h('div', { class: 'muted op-none' }, 'No named opening matches.'),
+      total > shown.length ? h('a', { class: 'btn btn-ghost btn-block', href: `#${buildPath('/openings/catalog', { q })}` }, `See all ${total} in the catalog`) : null);
+  }
+  let deb = 0;
+  input.addEventListener('input', () => { clearTimeout(deb); deb = setTimeout(runSearch, 160); });
+  input.addEventListener('keydown', (e) => { if (e.key === 'Enter') input.blur(); });
+  clearBtn.addEventListener('click', () => { input.value = ''; runSearch(); input.focus(); });
+  if (st.q) runSearch();
+
+  return () => { clearTimeout(deb); observer?.disconnect(); };
+}
+
+function catalogRow(e) {
+  const [fam, ...rest] = e.name.split(':');
+  return h('a', { class: 'list-item op-cat-row', href: `#${buildPath('/openings/explorer', { moves: e.moves.join(' ') })}` },
+    h('span', { class: 'op-eco-tag' }, e.eco),
+    h('div', { style: { minWidth: 0, flex: 1 } },
+      h('div', { class: 'list-item-title' }, rest.length ? rest.join(':').trim() : fam),
+      h('div', { class: 'list-item-sub op-ellipsis' }, rest.length ? `${fam} · ${moveText(e.moves)}` : moveText(e.moves))),
+    h('span', { class: 'list-item-chevron' }, icon('chevron', 18)));
+}
+
+// ================================================================ COURSE ====
+
+async function renderCourse(root, params) {
+  const course = await loadCourse(params.id);
+  if (!course) return notFound(root, 'Course not found');
+  const cid = course.id;
+  const favBtn = headerButton('star', () => {
+    const fav = !store.get(`openings.${cid}.fav`);
+    store.set(`openings.${cid}.fav`, fav);
+    favBtn.classList.toggle('op-fav-on', fav);
+    toast(fav ? 'Added to My openings' : 'Removed from My openings');
+  }, 'Favourite');
+  favBtn.classList.toggle('op-fav-on', !!store.get(`openings.${cid}.fav`));
+  const f = frame(root, { title: course.name, back: '/openings', right: [favBtn], bodyClass: 'op-course-page' });
+  const lines = course.lines || [];
+  const traps = course.traps || [];
+  const lineIds = new Set(lines.map((l) => l.id));
+  const main = lines[0];
+  const prog = courseProgress(cid, lines.length, lineIds);
+  const cleanups = [];
+
+  // ---- hero
+  const mf = finalFen(main?.moves || []);
+  f.body.append(h('div', { class: 'op-hero' },
+    miniBoard(mf.fen, { orientation: course.side, size: 112, lastMove: mf.lastMove }),
+    h('div', { class: 'op-hero-main' },
+      h('div', { class: 'op-hero-name' }, course.name),
+      h('div', { class: 'op-course-meta' }, sideBadge(course.side), h('span', { class: 'op-eco' }, course.eco)),
+      h('div', { class: 'op-course-meta' }, h('span', { class: 'pill' }, levelLabel(course.level)), stars(course.popularity || 0, 13)),
+      h('div', { class: 'op-hero-prog' }, progressBar(prog.pct), h('span', `${prog.learned}/${prog.total} lines learned`)))));
+
+  // ---- primary actions
+  const firstLine = lines.find((l) => lineState(lineRec(cid, l.id)) === 'new') || lines.find((l) => lineState(lineRec(cid, l.id)) === 'seen') || main;
+  f.body.append(h('div', { class: 'grid-2 op-actions-main' },
+    h('button', { class: 'btn btn-primary', onclick: () => firstLine && navigate(`/openings/learn/${cid}/${firstLine.id}`) }, icon('book', 20), 'Learn'),
+    h('button', { class: 'btn btn-primary', onclick: () => navigate(`/openings/practice/${cid}`) }, icon('refresh', 20), prog.due ? `Practice (${prog.due})` : 'Practice')));
+
+  const puzzleItem = h('a', { class: 'list-item', href: '#/puzzles/custom?opening=' },
+    h('span', { class: 'op-li-icon' }, icon('puzzle', 20)),
+    h('div', h('div', { class: 'list-item-title' }, 'Opening puzzles'), h('div', { class: 'list-item-sub' }, 'Tactics from games in this opening')),
+    h('span', { class: 'list-item-chevron' }, icon('chevron', 18)));
+  puzzleSlug(course).then((slug) => {
+    if (slug) puzzleItem.setAttribute('href', `#/puzzles/custom?opening=${encodeURIComponent(slug)}`);
+    else puzzleItem.querySelector('.list-item-sub').textContent = 'Browse puzzles by opening';
+  }).catch(() => {});
+
+  const gamesSection = h('div');
+  f.body.append(h('div', { class: 'list op-actions-list' },
+    h('button', { class: 'list-item op-li-btn', onclick: () => playVsBotSheet(course) },
+      h('span', { class: 'op-li-icon' }, icon('bot', 20)),
+      h('div', h('div', { class: 'list-item-title' }, 'Play from here vs a bot'), h('div', { class: 'list-item-sub' }, 'Start a game after the opening moves')),
+      h('span', { class: 'list-item-chevron' }, icon('chevron', 18))),
+    h('button', { class: 'list-item op-li-btn', onclick: () => { showModelGames(); gamesSection.scrollIntoView({ behavior: 'smooth', block: 'start' }); } },
+      h('span', { class: 'op-li-icon' }, icon('trophy', 20)),
+      h('div', h('div', { class: 'list-item-title' }, 'Model games'), h('div', { class: 'list-item-sub' }, 'Master games in this opening')),
+      h('span', { class: 'list-item-chevron' }, icon('chevron', 18))),
+    puzzleItem,
+    h('a', { class: 'list-item', href: `#${buildPath('/openings/explorer', { moves: (main?.moves || []).slice(0, 8).join(' ') })}` },
+      h('span', { class: 'op-li-icon' }, icon('analysis', 20)),
+      h('div', h('div', { class: 'list-item-title' }, 'Open in Explorer'), h('div', { class: 'list-item-sub' }, 'What masters play in this position')),
+      h('span', { class: 'list-item-chevron' }, icon('chevron', 18)))));
+
+  // ---- about
+  f.body.append(h('div', { class: 'section-title' }, 'About'), h('div', { class: 'card op-prose' }, h('p', course.summary)));
+  if (course.history) {
+    const hist = h('p', { class: 'op-clamp' }, course.history);
+    const more = h('button', { class: 'op-more', onclick: () => { const open = hist.classList.toggle('op-clamp'); more.textContent = open ? 'Read more' : 'Show less'; } }, 'Read more');
+    f.body.append(h('div', { class: 'section-title' }, 'History'), h('div', { class: 'card op-prose' }, hist, more));
+  }
+
+  // ---- ideas
+  if (course.ideas) {
+    const ideaList = h('ul', { class: 'op-bullets' });
+    const showIdeas = (side) => ideaList.replaceChildren(...(course.ideas[side] || []).map((t) => h('li', t)));
+    showIdeas(course.side);
+    f.body.append(h('div', { class: 'section-title' }, 'Key ideas'), h('div', { class: 'card op-prose' },
+      segmented([{ value: 'white', label: 'White' }, { value: 'black', label: 'Black' }], course.side, showIdeas), ideaList));
+  }
+
+  // ---- structure + key squares
+  if (course.structure || course.keySquares?.length) {
+    const boardEl = h('div', { class: 'op-struct-board' });
+    const keys = course.keySquares || [];
+    const card = h('div', { class: 'card op-prose op-struct' }, boardEl,
+      keys.length ? h('div', { class: 'op-keys' }, h('span', { class: 'muted' }, 'Key squares'), keys.map((sq) => h('button', { class: 'chip op-key', onclick: () => board.pulse(sq) }, sq))) : null,
+      course.structure ? h('p', course.structure) : null);
+    f.body.append(h('div', { class: 'section-title' }, 'Structure'), card);
+    const board = makeBoard(boardEl, { fen: mf.fen, orientation: course.side, interactive: 'none' });
+    board.setMarks(keys.map((square) => ({ square, color: 'y' })));
+    if (mf.lastMove) board.setLastMove(...mf.lastMove);
+    cleanups.push(() => board.destroy());
+  }
+
+  // ---- lines
+  const now = Date.now();
+  function lineSnippet(l, all) {
+    // Show where this line departs from the others rather than the shared opening moves.
+    let div = 0;
+    for (const o of all) {
+      if (o === l) continue;
+      let k = 0;
+      while (k < l.moves.length && k < o.moves.length && l.moves[k] === o.moves[k]) k++;
+      div = Math.max(div, k);
+    }
+    const from = Math.max(0, Math.min(div, l.moves.length - 1) - 1);
+    const to = Math.min(l.moves.length, from + 8);
+    return `${from ? '… ' : ''}${moveText(l.moves, from, to)}${to < l.moves.length ? ' …' : ''}`;
+  }
+  f.body.append(h('div', { class: 'section-title' }, `Lines (${lines.length})`), h('div', { class: 'list' }, lines.map((l, i) => {
+    const rec = lineRec(cid, l.id);
+    const state = lineState(rec, now);
+    const sub = state === 'learned' || state === 'learning' ? `Next review ${fmtDue(rec.srs.due, now)}` : lineSnippet(l, lines);
+    return h('div', { class: 'list-item op-line' },
+      h('a', { class: 'op-line-main', href: `#/openings/learn/${cid}/${l.id}` },
+        h('span', { class: 'op-line-num' }, String(i + 1)),
+        h('div', { style: { minWidth: 0 } },
+          h('div', { class: 'list-item-title' }, l.name),
+          h('div', { class: 'list-item-sub op-ellipsis' }, sub)),
+        h('span', { class: `op-state op-state-${state}` }, STATE_LABEL[state])),
+      h('button', { class: 'op-line-drill', 'aria-label': `Practice ${l.name}`, onclick: () => navigate(`/openings/practice/${cid}?line=${encodeURIComponent(l.id)}`) }, icon('refresh', 18)));
+  })));
+
+  // ---- traps
+  if (traps.length) {
+    f.body.append(h('div', { class: 'section-title' }, `Traps (${traps.length})`), h('div', { class: 'list' }, traps.map((t) => h('a', { class: 'list-item', href: `#/openings/learn/${cid}/${t.id}` },
+      h('span', { class: 'op-li-icon op-trap-icon' }, icon('flag', 18)),
+      h('div', { style: { minWidth: 0, flex: 1 } },
+        h('div', { class: 'list-item-title' }, t.name),
+        h('div', { class: 'list-item-sub op-clamp2' }, t.explain || moveText(t.moves))),
+      h('span', { class: 'list-item-chevron' }, icon('chevron', 18))))));
+  }
+
+  // ---- plans
+  if (course.plans && (course.plans.white?.length || course.plans.black?.length)) {
+    const sides = course.side === 'white' ? ['white', 'black'] : ['black', 'white'];
+    f.body.append(h('div', { class: 'section-title' }, 'Plans'), h('div', { class: 'card op-prose' }, sides.filter((s) => course.plans[s]?.length).map((s) => [
+      h('div', { class: 'op-sub-title' }, sideBadge(s), s === course.side ? h('span', { class: 'muted' }, 'your side') : null),
+      h('ul', { class: 'op-bullets' }, course.plans[s].map((t) => h('li', t))),
+    ])));
+  }
+
+  // ---- mistakes
+  if (course.mistakes?.length) {
+    f.body.append(h('div', { class: 'section-title' }, 'Common mistakes'), h('div', { class: 'card op-prose' },
+      h('ul', { class: 'op-bullets op-bullets-warn' }, course.mistakes.map((t) => h('li', t)))));
+  }
+
+  // ---- model games
+  f.body.append(h('div', { class: 'section-title' }, 'Model games'), gamesSection);
+  let gamesLoaded = false;
+  const loadBtn = h('button', { class: 'btn btn-secondary btn-block', onclick: () => showModelGames() }, 'Find master games');
+  gamesSection.append(loadBtn);
+  async function showModelGames() {
+    if (gamesLoaded) return;
+    gamesLoaded = true;
+    gamesSection.replaceChildren(h('div', { class: 'card muted op-loading' }, 'Searching master games…'));
+    const games = await findModelGames(course);
+    if (!gamesSection.isConnected) return;
+    if (!games.length) {
+      gamesSection.replaceChildren(h('div', { class: 'card muted' }, 'No master games in the library match this opening yet.'));
+      return;
+    }
+    let shown = 0;
+    const listEl = h('div', { class: 'list' });
+    const moreBtn = h('button', { class: 'btn btn-ghost btn-block', onclick: () => more() });
+    const more = () => {
+      listEl.append(...games.slice(shown, shown + 15).map(modelGameRow));
+      shown = Math.min(games.length, shown + 15);
+      moreBtn.hidden = shown >= games.length;
+      moreBtn.textContent = `Show more (${games.length - shown})`;
+    };
+    gamesSection.replaceChildren(h('div', { class: 'op-games-note muted' }, `${games.length} game${games.length === 1 ? '' : 's'} — tap to guess the master's moves`), listEl, moreBtn);
+    more();
+  }
+
+  f.body.append(h('div', { class: 'op-bottom-pad' }));
+  return () => cleanups.forEach((fn) => fn());
+}
+
+function ecoInRange(eco, range) {
+  if (!eco || !range) return false;
+  return String(range).split(/[,;]\s*/).some((part) => {
+    const [a, b = a] = part.split(/[-\u2013]/).map((s) => s.trim());
+    return eco >= a && eco <= b;
+  });
+}
+
+async function findModelGames(course) {
+  const idx = (await getJSON('/data/masters/index.json')) || [];
+  const files = await Promise.all(idx.map(async (col) => ({ col, games: (await getJSON(`/data/masters/${col.file}`)) || [] })));
+  const prefixes = [...(course.lines || []), ...(course.traps || [])].map((l) => l.moves.slice(0, Math.min(l.moves.length, 8)).join(' '));
+  const first4 = (course.lines?.[0]?.moves || (course.first || '').split(' ')).slice(0, 4).join(' ');
+  const nameKey = course.name.split(':')[0].toLowerCase();
+  const seen = new Set();
+  const out = [];
+  for (const { col, games } of files) {
+    for (const g of games) {
+      if (!g?.moves) continue;
+      const mv = g.moves;
+      let score = 0;
+      for (const p of prefixes) if (p && (mv === p || mv.startsWith(`${p} `))) score = Math.max(score, 3);
+      if (!score && ecoInRange(g.eco, course.eco) && (mv === first4 || mv.startsWith(`${first4} `))) score = 2;
+      if (!score && g.opening && g.opening.toLowerCase().startsWith(nameKey) && ecoInRange(g.eco, course.eco)) score = 1;
+      if (!score) continue;
+      const key = `${g.white}|${g.black}|${g.year}|${mv.slice(0, 80)}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push({ ...g, col: col.id, score });
+    }
+  }
+  return out.sort((a, b) => b.score - a.score || (b.year || 0) - (a.year || 0));
+}
+
+function shortName(n) {
+  return String(n || '?').split(',')[0].trim();
+}
+
+function modelGameRow(g) {
+  return h('div', { class: 'list-item op-game' },
+    h('a', { class: 'op-game-main', href: `#/masters/${encodeURIComponent(g.col)}/${encodeURIComponent(g.id)}` },
+      h('span', { class: 'op-game-result' }, g.result === '1/2-1/2' ? '½' : g.result || '*'),
+      h('div', { style: { minWidth: 0 } },
+        h('div', { class: 'list-item-title op-ellipsis' }, `${shortName(g.white)} – ${shortName(g.black)}`),
+        h('div', { class: 'list-item-sub op-ellipsis' }, [g.event, g.year, g.eco].filter(Boolean).join(' · ')))),
+    h('a', { class: 'op-line-drill', 'aria-label': 'Open in analysis', href: `#${buildPath('/analysis', { moves: g.moves })}` }, icon('analysis', 18)));
+}
+
+async function playVsBotSheet(course) {
+  const data = await getJSON('/data/bots.json');
+  const bots = (data?.bots || []).filter((b) => b.category !== 'legends').sort((a, b) => a.elo - b.elo);
+  if (!bots.length) { toast('Bots are unavailable', { kind: 'bad' }); return; }
+  const cats = Object.fromEntries((data.categories || []).map((c) => [c.id, c.name]));
+  const target = estimateStrength() || store.get('coach.playRating') || 800;
+  let bi = bots.reduce((best, b, i) => (Math.abs(b.elo - target) < Math.abs(bots[best].elo - target) ? i : best), 0);
+  const lines = course.lines || [];
+  let line = lines[0];
+  let plies = Math.min(line.moves.length, 12);
+
+  const botView = h('div', { class: 'op-bot' });
+  const range = h('input', { class: 'range', type: 'range', min: 0, max: bots.length - 1, step: 1, value: bi });
+  const renderBot = () => {
+    const b = bots[bi];
+    botView.replaceChildren(avatar(b.avatar, 52), h('div', { style: { flex: 1, minWidth: 0 } },
+      h('div', { class: 'op-bot-name' }, `${b.name} `, h('span', { class: 'muted' }, `(${b.elo})`)),
+      h('div', { class: 'list-item-sub' }, `${cats[b.category] || b.category}${b.style ? ` · ${b.style}` : ''}`)));
+    range.value = bi;
+  };
+  range.addEventListener('input', () => { bi = Number(range.value); renderBot(); });
+  const step = (d) => { bi = Math.max(0, Math.min(bots.length - 1, bi + d)); renderBot(); };
+
+  const lineChips = h('div', { class: 'chip-row op-chips' });
+  const pliesRange = h('input', { class: 'range', type: 'range', min: 1, step: 1 });
+  const pliesLabel = h('div', { class: 'op-plies-label' });
+  const renderLine = () => {
+    lineChips.replaceChildren(...lines.map((l) => h('button', { class: `chip${l === line ? ' active' : ''}`, onclick: () => { line = l; plies = Math.min(l.moves.length, 12); renderLine(); } }, l.name)));
+    pliesRange.max = line.moves.length;
+    pliesRange.value = plies;
+    pliesLabel.textContent = moveText(line.moves, 0, plies);
+  };
+  pliesRange.addEventListener('input', () => { plies = Number(pliesRange.value); pliesLabel.textContent = moveText(line.moves, 0, plies); });
+  renderBot();
+  renderLine();
+
+  const s = sheet({
+    title: 'Play from here',
+    body: h('div', { class: 'stack op-sheet' },
+      h('div', { class: 'field-label' }, 'Opponent'),
+      botView,
+      h('div', { class: 'row' }, h('button', { class: 'btn btn-secondary op-step', onclick: () => step(-1) }, '−'), range, h('button', { class: 'btn btn-secondary op-step', onclick: () => step(1) }, '+')),
+      h('div', { class: 'field-label' }, 'Line'),
+      lineChips,
+      h('div', { class: 'field-label' }, 'Start after'),
+      pliesRange,
+      pliesLabel,
+      h('div', { class: 'muted op-small' }, `You play ${sideName(course.side)}.`)),
+    actions: [{
+      label: 'Play', kind: 'primary', onClick: () => {
+        s.close();
+        navigate(buildPath('/play', { bot: bots[bi].id, moves: line.moves.slice(0, plies).join(' '), from: course.name, color: course.side }));
+      },
+    }],
+  });
+}
+
+function notFound(root, text) {
+  const f = frame(root, { title: 'Openings', back: '/openings' });
+  f.body.append(h('div', { class: 'empty-state op-empty-page' }, h('h2', text), h('a', { class: 'btn btn-primary', href: '#/openings' }, 'All openings')));
+}
+
+// ================================================================= LEARN ====
+
+function findLine(course, id) {
+  const l = (course.lines || []).find((x) => x.id === id);
+  if (l) return { ...l, kind: 'line' };
+  const t = (course.traps || []).find((x) => x.id === id);
+  return t ? { ...t, kind: 'trap' } : null;
+}
+
+function boardScreen(root, { title, back, right = [] }) {
+  const f = frame(root, { title, back, right, bodyClass: 'op-play' });
+  const boardEl = h('div', { class: 'op-board' });
+  const strip = h('div', { class: 'op-strip' });
+  const panel = h('div', { class: 'op-panel' });
+  const controls = h('div', { class: 'op-controls' });
+  f.body.append(h('div', { class: 'op-board-wrap' }, boardEl), strip, panel, controls);
+  return { f, boardEl, strip, panel, controls };
+}
+
+function renderStrip(strip, sans, ply, onJump) {
+  strip.replaceChildren(...sans.flatMap((san, i) => [
+    i % 2 === 0 ? h('span', { class: 'op-strip-num' }, `${i / 2 + 1}.`) : null,
+    h('button', { class: `op-strip-move${i === ply - 1 ? ' active' : ''}${i >= ply ? ' future' : ''}`, onclick: onJump ? () => onJump(i + 1) : null }, san),
+  ].filter(Boolean)));
+  const active = strip.querySelector('.active');
+  if (active) strip.scrollLeft = Math.max(0, active.offsetLeft - strip.clientWidth / 2 + active.offsetWidth / 2);
+  else strip.scrollLeft = 0;
+}
+
+async function renderLearn(root, params) {
+  const course = await loadCourse(params.id);
+  if (!course) return notFound(root, 'Course not found');
+  const line = findLine(course, params.line);
+  if (!line) return notFound(root, 'Line not found');
+  const cid = course.id;
+  const steps = replay(line.moves);
+  const n = steps.length - 1;
+  const sans = steps.slice(1).map((s) => s.mv.san);
+  const coach = await coachAvatar();
+  const studentColor = course.side === 'white' ? 'w' : 'b';
+
+  const muteBtn = headerButton(ui.learnMuted ? 'volume-off' : 'volume', () => {
+    ui.learnMuted = !ui.learnMuted;
+    muteBtn.replaceChildren(icon(ui.learnMuted ? 'volume-off' : 'volume'));
+    if (ui.learnMuted) voice.stop(); else speak(bubble.text);
+  }, 'Coach voice');
+  const flipBtn = headerButton('flip', () => board.flip(), 'Flip board');
+  const scr = boardScreen(root, { title: line.name, back: `/openings/course/${cid}`, right: [flipBtn, muteBtn] });
+  const board = makeBoard(scr.boardEl, { orientation: course.side, interactive: 'none' });
+  const bubble = coachBubble(coach);
+  const endActions = h('div', { class: 'op-end-actions' });
+  const summaryEl = h('div');
+  scr.panel.append(bubble.el, endActions, summaryEl);
+
+  let ply = 0;
+  let token = 0;
+  let playing = false;
+  let timer = 0;
+  let finished = false;
+
+  const playBtn = h('button', { class: 'op-ctl op-ctl-main', 'aria-label': 'Autoplay', onclick: () => (playing ? pause() : play()) }, icon('play'));
+  const btn = (name, label, fn) => h('button', { class: 'op-ctl', 'aria-label': label, onclick: fn }, icon(name));
+  scr.controls.append(
+    btn('first', 'Start', () => jump(0)),
+    btn('prev', 'Previous move', () => jump(ply - 1)),
+    playBtn,
+    btn('next', 'Next move', () => { pause(); forward(); }),
+    btn('last', 'End', () => jump(n)));
+
+  function speak(text) {
+    if (ui.learnMuted || !text) return Promise.resolve();
+    const est = 1500 + text.length * 75; // fallback if the speech engine never reports the end
+    return Promise.race([voice.speak(text), sleep(est)]);
+  }
+
+  function noteFor(p) {
+    // p = number of plies played; the note keyed by ply index p-1 belongs to the move just made.
+    if (p === 0) {
+      return { k: line.kind === 'trap' ? 'Trap' : `${sideName(course.side)} repertoire`, t: line.kind === 'trap' ? `Watch how the ${line.name} unfolds. ${line.moves.length} moves.` : line.idea || `Let's learn the ${line.name}.`, speakIt: true };
+    }
+    const san = sans[p - 1];
+    const color = (p - 1) % 2 === 0 ? 'w' : 'b';
+    const label = `${Math.floor((p - 1) / 2) + 1}${color === 'w' ? '.' : '...'} ${san}`;
+    const note = line.notes?.[String(p - 1)];
+    if (note) return { k: label, t: note, speakIt: true };
+    return { k: label, t: `${sideName(color)} plays ${spokenSan(san, color)}.`, speakIt: true, generic: true };
+  }
+
+  function show(p, { say = false } = {}) {
+    const nt = noteFor(p);
+    bubble.set(nt.k, nt.t, nt.generic ? 'op-generic' : '');
+    renderStrip(scr.strip, sans, p, (to) => jump(to));
+    endActions.replaceChildren();
+    summaryEl.replaceChildren();
+    const wrap = p === n ? showEnd() : '';
+    return say ? speak(wrap ? `${nt.t} ${wrap}` : nt.t) : Promise.resolve();
+  }
+
+  /** End-of-line card + actions; returns the wrap-up text to speak. */
+  function showEnd() {
+    if (!finished) {
+      finished = true;
+      if (line.kind === 'line') markSeen(cid, line.id);
+    }
+    const list = line.kind === 'line' ? course.lines || [] : course.traps || [];
+    const nextItem = list[list.findIndex((x) => x.id === line.id) + 1];
+    const wrap = line.kind === 'trap' ? line.explain : line.idea;
+    if (wrap) summaryEl.append(h('div', { class: 'op-summary-card' }, h('div', { class: 'op-bubble-kicker' }, line.kind === 'trap' ? 'Why it works' : 'The idea'), wrap));
+    endActions.append(
+      line.kind === 'line'
+        ? h('button', { class: 'btn btn-primary', onclick: () => navigate(`/openings/practice/${cid}?line=${encodeURIComponent(line.id)}`) }, 'Practice this line')
+        : h('button', { class: 'btn btn-primary', onclick: () => jump(0) }, 'Watch again'),
+      nextItem
+        ? h('button', { class: 'btn btn-secondary', onclick: () => navigate(`/openings/learn/${cid}/${nextItem.id}`, { replace: true }) }, line.kind === 'line' ? 'Next line' : 'Next trap')
+        : h('button', { class: 'btn btn-secondary', onclick: () => navigate(`/openings/course/${cid}`) }, 'Course'));
+    return wrap || '';
+  }
+
+  async function forward() {
+    if (ply >= n) return false;
+    const tk = ++token;
+    const step = steps[ply + 1];
+    const mine = step.mv.color === studentColor;
+    board.setArrows([{ from: step.mv.from, to: step.mv.to, color: mine ? 'g' : 'b' }]);
+    await sleep(playing ? 650 : 450);
+    if (tk !== token) return false;
+    board.setArrows([]);
+    board.playMove({ from: step.mv.from, to: step.mv.to, promotion: step.mv.promotion });
+    playSound(step);
+    ply++;
+    const spoken = show(ply, { say: true });
+    if (playing) {
+      await spoken;
+      if (tk !== token || !playing) return true;
+      if (ply >= n) { pause(); return true; }
+      timer = setTimeout(() => { if (tk === token && playing) forward(); }, 450);
+    }
+    return true;
+  }
+
+  function jump(to) {
+    pause();
+    to = Math.max(0, Math.min(n, to));
+    ++token;
+    voice.stop();
+    board.setArrows([]);
+    const step = steps[to];
+    board.setPosition(step.fen, { animate: Math.abs(to - ply) === 1, lastMove: step.mv ? [step.mv.from, step.mv.to] : null });
+    if (to === ply + 1) playSound(step);
+    ply = to;
+    show(ply);
+  }
+
+  function play() {
+    if (ply >= n) jump(0);
+    playing = true;
+    playBtn.replaceChildren(icon('pause'));
+    voice.stop();
+    forward();
+  }
+  function pause() {
+    playing = false;
+    clearTimeout(timer);
+    playBtn.replaceChildren(icon('play'));
+  }
+
+  // Speak the intro, then autoplay the line (chess.com lesson style); any control tap takes over.
+  const introToken = token;
+  show(0, { say: true }).then(() => sleep(400)).then(() => {
+    if (introToken === token && ply === 0 && !playing) play();
+  });
+
+  return () => {
+    ++token;
+    pause();
+    voice.stop();
+    board.destroy();
+  };
+}
+
+// ======================================================= PRACTICE ENGINE ====
+
+/**
+ * Drill a queue of lines. items: [{course, line}] — student plays course.side from memory.
+ * Returns cleanup.
+ */
+async function practiceSession(root, { title, back, items: initialItems }) {
+  const coach = await coachAvatar();
+  const scr = boardScreen(root, { title, back, right: [] });
+  const board = makeBoard(scr.boardEl, { interactive: 'none', onMove: (m) => onMove(m) });
+  const status = h('div', { class: 'op-status' });
+  scr.strip.replaceWith(status);
+  const bubble = coachBubble(coach);
+  const actions = h('div', { class: 'op-end-actions' });
+  scr.panel.append(bubble.el, actions);
+  const hintBtn = h('button', { class: 'op-ctl op-ctl-wide', onclick: () => hint() }, icon('lightbulb', 20), h('span', 'Hint'));
+  const restartBtn = h('button', { class: 'op-ctl op-ctl-wide', onclick: () => startItem(cur) }, icon('refresh', 20), h('span', 'Restart'));
+  const skipBtn = h('button', { class: 'op-ctl op-ctl-wide', onclick: () => skip() }, icon('next', 20), h('span', 'Skip'));
+  scr.controls.append(hintBtn, restartBtn, skipBtn);
+
+  let items = initialItems;
+  let cur = 0;
+  let steps = [];
+  let idx = 0;
+  let errors = 0;
+  let hintLevel = 0;
+  let errorAtIdx = false;
+  let busy = false;
+  let doneLine = false;
+  let item = null;
+  let sColor = 'w';
+  const results = [];
+  const timers = new Set();
+  const later = (fn, ms) => { const t = setTimeout(() => { timers.delete(t); fn(); }, ms); timers.add(t); };
+  const clearTimers = () => { for (const t of timers) clearTimeout(t); timers.clear(); };
+
+  const isStudentPly = (i) => (i % 2 === 0) === (sColor === 'w');
+  const expected = () => steps[idx + 1]?.mv;
+
+  function updateStatus() {
+    const studentTotal = steps.slice(1).filter((s, i) => isStudentPly(i)).length;
+    const studentDone = steps.slice(1, idx + 1).filter((s, i) => isStudentPly(i)).length;
+    status.replaceChildren(
+      h('div', { class: 'op-status-main' },
+        h('div', { class: 'op-status-title op-ellipsis' }, item.line.name),
+        h('div', { class: 'op-status-sub op-ellipsis' }, items.length > 1 ? `${item.course.name} · line ${cur + 1} of ${items.length}` : item.course.name)),
+      h('div', { class: 'op-status-count' }, h('span', { class: 'op-dots' }, Array.from({ length: studentTotal }, (_, i) => h('i', { class: i < studentDone ? 'on' : '' }))),
+        h('span', { class: `op-errs${errors ? ' bad' : ''}` }, errors ? `${errors} ✕` : '')));
+  }
+
+  function noteAt(i) {
+    return item.line.notes?.[String(i)] || null;
+  }
+
+  function startItem(k) {
+    clearTimers();
+    voice.stop();
+    cur = k;
+    item = items[k];
+    sColor = item.course.side === 'white' ? 'w' : 'b';
+    steps = replay(item.line.moves);
+    idx = 0;
+    errors = 0;
+    hintLevel = 0;
+    errorAtIdx = false;
+    busy = false;
+    doneLine = false;
+    actions.replaceChildren();
+    board.clearAnnotations();
+    board.setInteractive('none');
+    board.setOrientation(item.course.side);
+    board.setPosition(START_FEN, { animate: false });
+    hintBtn.disabled = false;
+    restartBtn.disabled = false;
+    skipBtn.disabled = false;
+    const yours = steps.slice(1).filter((s, i) => isStudentPly(i)).length;
+    bubble.set(item.line.name, `Play the ${sideName(sColor)} moves from memory — ${yours} move${yours === 1 ? '' : 's'}.`);
+    updateStatus();
+    later(advance, 550);
+  }
+
+  function advance() {
+    if (idx >= steps.length - 1) { complete(); return; }
+    if (!isStudentPly(idx)) {
+      const step = steps[idx + 1];
+      board.playMove({ from: step.mv.from, to: step.mv.to, promotion: step.mv.promotion });
+      playSound(step);
+      idx++;
+      const note = noteAt(idx - 1);
+      if (note) bubble.set(`${Math.floor((idx - 1) / 2) + 1}${step.mv.color === 'w' ? '.' : '...'} ${step.mv.san}`, note);
+      updateStatus();
+      later(advance, idx >= steps.length - 1 ? 350 : 380);
+      return;
+    }
+    hintLevel = 0;
+    errorAtIdx = false;
+    board.setInteractive(item.course.side);
+    if (!noteAt(idx - 1) || idx === 0) bubble.set('Your move', idx === 0 ? `Play the first move of the ${item.line.name}.` : `${sideName(sColor)} to play. What's the book move?`);
+    else bubble.el.querySelector('.op-bubble-kicker').textContent += ' — your move';
+  }
+
+  function onMove({ from, to, promotion }) {
+    if (busy || doneLine) return false;
+    const exp = expected();
+    if (!exp) return false;
+    const c = new Chess(steps[idx].fen);
+    let mv = null;
+    try { mv = c.move({ from, to, promotion }); } catch { mv = null; }
+    if (!mv) return false;
+    board.setInteractive('none');
+    if (normSan(mv.san) === normSan(exp.san)) {
+      busy = true;
+      const step = steps[idx + 1];
+      later(() => {
+        board.clearAnnotations();
+        if (!errorAtIdx) board.setBadge(step.mv.to, 'best');
+        playSound(step);
+        idx++;
+        const note = noteAt(idx - 1);
+        bubble.set(errorAtIdx ? 'Got it' : 'Correct', note || (errorAtIdx ? `${mv.san} is the move. Keep going.` : `${mv.san} — that's the book move.`), errorAtIdx ? '' : 'op-good');
+        updateStatus();
+        later(() => { busy = false; board.setBadge(null); advance(); }, 420);
+      }, 10);
+      return true;
+    }
+    // Wrong move: let it land, mark it, then take it back and show the right move.
+    busy = true;
+    const alt = altLine(mv.san);
+    if (!alt) { errors++; errorAtIdx = true; }
+    later(() => {
+      board.setBadge(to, alt ? 'book' : 'miss');
+      board.setMarks([{ square: to, color: alt ? 'y' : 'r' }]);
+      sound.play(alt ? 'notify' : 'wrong');
+      updateStatus();
+      if (alt) bubble.set('Also in this course', `${mv.san} is the ${alt.name}, but here we're practising the ${item.line.name}. Play ${exp.san}.`);
+      else {
+        bubble.set('Not quite', `${mv.san} isn't the move here. The book move is ${exp.san} — play it to continue.`, 'op-bad');
+        voice.speak(`Not quite. The move is ${spokenSan(exp.san, sColor)}.`);
+      }
+    }, 10);
+    later(() => {
+      const prev = steps[idx];
+      board.setBadge(null);
+      board.setMarks([]);
+      board.setPosition(prev.fen, { animate: true, lastMove: prev.mv ? [prev.mv.from, prev.mv.to] : null });
+      board.setArrows([{ from: exp.from, to: exp.to, color: 'g' }]);
+      busy = false;
+      board.setInteractive(item.course.side);
+    }, 900);
+    return true;
+  }
+
+  /** Another line of the same course reaching this position via the same moves and continuing with san. */
+  function altLine(san) {
+    const prefix = item.line.moves.slice(0, idx).map(normSan).join(' ');
+    return (item.course.lines || []).find((l) => l.id !== item.line.id && l.moves.length > idx
+      && l.moves.slice(0, idx).map(normSan).join(' ') === prefix && normSan(l.moves[idx]) === normSan(san)) || null;
+  }
+
+  function hint() {
+    if (busy || doneLine || !isStudentPly(idx)) return;
+    const exp = expected();
+    if (!exp) return;
+    if (!errorAtIdx) { errors++; errorAtIdx = true; updateStatus(); }
+    hintLevel++;
+    if (hintLevel === 1) {
+      board.setMarks([{ square: exp.from, color: 'b' }]);
+      board.pulse(exp.from);
+      const piece = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' }[exp.piece] || 'piece';
+      bubble.set('Hint', exp.flags.includes('k') || exp.flags.includes('q') ? 'Think about your king\u2019s safety.' : `Move your ${piece} on ${exp.from}.`);
+    } else {
+      board.setArrows([{ from: exp.from, to: exp.to, color: 'g' }]);
+      bubble.set('Hint', `Play ${exp.san}.`);
+    }
+  }
+
+  function complete() {
+    doneLine = true;
+    board.setInteractive('none');
+    hintBtn.disabled = true;
+    skipBtn.disabled = true;
+    const q = errors === 0 ? 5 : errors === 1 ? 3 : 1;
+    const srs = recordLine(item.course.id, item.line.id, q);
+    results.push({ item, errors, q, due: srs.due, skipped: false, moves: steps.slice(1).filter((s, i) => isStudentPly(i)).length });
+    const title = q === 5 ? 'Perfect!' : q === 3 ? 'Line complete' : 'Keep practising';
+    const text = `${q === 5 ? 'You played every move from memory.' : `${errors} mistake${errors === 1 ? '' : 's'} this time.`} Next review ${fmtDue(srs.due)}.`;
+    bubble.set(title, text, q === 5 ? 'op-good' : q === 1 ? 'op-bad' : '');
+    sound.play(q === 5 ? 'correct' : 'notify');
+    voice.speak(`${title} ${q === 5 ? '' : `${errors} mistake${errors === 1 ? '' : 's'}.`}`);
+    const last = cur >= items.length - 1;
+    actions.replaceChildren(
+      h('button', { class: 'btn btn-primary', onclick: () => (last ? summary() : startItem(cur + 1)) }, last ? 'Finish' : 'Next line'),
+      q < 5 ? h('button', { class: 'btn btn-secondary', onclick: () => navigate(`/openings/learn/${item.course.id}/${item.line.id}`) }, 'Learn it') : h('button', { class: 'btn btn-secondary', onclick: () => startItem(cur) }, 'Again'));
+  }
+
+  function skip() {
+    if (doneLine) return;
+    results.push({ item, errors, q: null, skipped: true });
+    if (cur >= items.length - 1) summary(); else startItem(cur + 1);
+  }
+
+  function summary() {
+    clearTimers();
+    voice.stop();
+    board.setInteractive('none');
+    const done = results.filter((r) => !r.skipped);
+    const perfect = done.filter((r) => r.q === 5).length;
+    const moves = done.reduce((a, r) => a + r.moves, 0);
+    const errs = done.reduce((a, r) => a + r.errors, 0);
+    const acc = moves ? (moves / (moves + errs)) * 100 : 0;
+    const overlay = h('div', { class: 'op-summary' },
+      h('div', { class: 'card op-sum-hero' },
+        h('div', { class: 'op-sum-ring' }, progressRing(acc, 74), h('span', 'accuracy')),
+        h('div', null,
+          h('div', { class: 'home-card-kicker' }, 'Session complete'),
+          h('div', { class: 'op-sum-title' }, `${done.length} line${done.length === 1 ? '' : 's'} practised`),
+          h('div', { class: 'home-card-sub' }, `${perfect} perfect · ${done.length - perfect} with mistakes${results.length - done.length ? ` · ${results.length - done.length} skipped` : ''}`))),
+      h('div', { class: 'section-title' }, 'Lines'),
+      h('div', { class: 'list' }, results.map((r) => h('a', { class: 'list-item', href: `#/openings/learn/${r.item.course.id}/${r.item.line.id}` },
+        h('span', { class: `op-res op-res-${r.skipped ? 'skip' : r.q}` }, r.skipped ? '–' : r.q === 5 ? '✓' : String(r.errors)),
+        h('div', { style: { minWidth: 0, flex: 1 } },
+          h('div', { class: 'list-item-title op-ellipsis' }, r.item.line.name),
+          h('div', { class: 'list-item-sub op-ellipsis' }, r.skipped ? `${r.item.course.name} · skipped` : `${r.item.course.name} · ${r.q === 5 ? 'perfect' : `${r.errors} mistake${r.errors === 1 ? '' : 's'}`} · next ${fmtDue(r.due)}`)),
+        h('span', { class: 'list-item-chevron' }, icon('chevron', 18))))),
+      h('div', { class: 'stack op-sum-actions' },
+        h('button', { class: 'btn btn-primary btn-block', onclick: () => {
+          overlay.remove();
+          items = shuffle(results.map((r) => r.item));
+          results.length = 0;
+          startItem(0);
+        } }, 'Practise again'),
+        h('a', { class: 'btn btn-secondary btn-block', href: `#${back}` }, 'Done')));
+    scr.f.body.append(overlay);
+  }
+
+  startItem(0);
+
+  return () => {
+    clearTimers();
+    voice.stop();
+    board.destroy();
+  };
+}
+
+// ================================================================ PRACTICE ==
+
+async function renderPractice(root, params, query) {
+  const course = await loadCourse(params.id);
+  if (!course) return notFound(root, 'Course not found');
+  const lines = course.lines || [];
+  let picked;
+  if (query.line) {
+    const l = lines.find((x) => x.id === query.line);
+    if (!l) return notFound(root, 'Line not found');
+    picked = [l];
+  } else {
+    const now = Date.now();
+    const due = [];
+    const fresh = [];
+    for (const l of lines) {
+      const st = lineState(lineRec(course.id, l.id), now);
+      if (st === 'due') due.push(l);
+      else if (st === 'new' || st === 'seen') fresh.push(l);
+    }
+    picked = [...shuffle(due), ...shuffle(fresh)];
+    if (!picked.length) {
+      picked = shuffle(lines);
+      toast('Everything is learned — extra practice round');
+    }
+  }
+  return practiceSession(root, {
+    title: query.line ? 'Practice line' : `Practice · ${course.name}`,
+    back: `/openings/course/${course.id}`,
+    items: picked.map((line) => ({ course, line })),
+  });
+}
+
+async function renderReview(root) {
+  const { due, next } = allDue();
+  const byCourse = new Map();
+  for (const d of due) {
+    if (!byCourse.has(d.cid)) byCourse.set(d.cid, []);
+    byCourse.get(d.cid).push(d.lid);
+  }
+  const items = [];
+  await Promise.all([...byCourse.keys()].map(async (cid) => {
+    const course = await loadCourse(cid);
+    if (!course) return;
+    for (const lid of byCourse.get(cid)) {
+      const line = (course.lines || []).find((l) => l.id === lid);
+      if (line) items.push({ course, line });
+    }
+  }));
+  if (!items.length) {
+    const f = frame(root, { title: 'Review', back: '/openings' });
+    f.body.append(h('div', { class: 'empty-state op-empty-page' },
+      h('div', { class: 'op-big-icon' }, icon('check', 40)),
+      h('h2', 'Nothing due'),
+      h('p', { class: 'muted' }, next ? `Your next review is ${fmtDue(next)}.` : 'Practise lines in a course and they will come back here on a spaced-repetition schedule.'),
+      h('a', { class: 'btn btn-primary', href: '#/openings' }, 'Browse courses')));
+    return undefined;
+  }
+  return practiceSession(root, { title: `Review · ${items.length} due`, back: '/openings', items: shuffle(items) });
+}
+
+// ================================================================ EXPLORER ==
+
+async function renderExplorer(root, params, query) {
+  const initial = (query.moves || '').split(/\s+/).filter(Boolean);
+  let line = [];
+  {
+    const c = new Chess();
+    for (const san of initial) {
+      try { line.push(c.move(san).san); } catch { break; }
+    }
+  }
+  let pos = line.length;
+  const flipBtn = headerButton('flip', () => { board.flip(); refresh(); }, 'Flip board');
+  const f = frame(root, { title: 'Explorer', back: '/openings', right: [flipBtn], bodyClass: 'op-explorer' });
+  const boardEl = h('div', { class: 'op-board' });
+  const nameEl = h('div', { class: 'op-ex-name' });
+  const strip = h('div', { class: 'op-strip' });
+  const table = h('div', { class: 'op-ex-table' });
+  const analyse = h('a', { class: 'op-ctl op-ctl-wide', href: '#/analysis' }, icon('analysis', 20), h('span', 'Analyse'));
+  const ctl = h('div', { class: 'op-controls op-ex-controls' },
+    h('button', { class: 'op-ctl', 'aria-label': 'Reset', onclick: () => go(0) }, icon('refresh')),
+    h('button', { class: 'op-ctl', 'aria-label': 'Back', onclick: () => go(pos - 1) }, icon('prev')),
+    h('button', { class: 'op-ctl', 'aria-label': 'Forward', onclick: () => go(pos + 1) }, icon('next')),
+    analyse);
+  f.body.append(h('div', { class: 'op-board-wrap' }, boardEl), nameEl, strip, ctl, table);
+  const board = makeBoard(boardEl, { interactive: 'both', onMove: (m) => onMove(m) });
+
+  const fenAt = (p) => {
+    const c = new Chess();
+    let last = null;
+    for (let i = 0; i < p; i++) last = c.move(line[i]);
+    return { fen: c.fen(), last, check: c.inCheck() };
+  };
+
+  let seq = 0;
+  async function refresh() {
+    const s = ++seq;
+    const cur = fenAt(pos);
+    renderStrip(strip, line, pos, (to) => go(to));
+    analyse.setAttribute('href', `#${buildPath('/analysis', { moves: line.slice(0, pos).join(' '), orient: board.orientation })}`);
+    table.replaceChildren(h('div', { class: 'op-ex-loading muted' }, 'Loading master games…'));
+    const [rows, id] = await Promise.all([lookup(cur.fen).catch(() => null), pos ? identify(line.slice(0, pos)).catch(() => null) : null]);
+    if (s !== seq) return;
+    nameEl.replaceChildren(...(pos === 0
+      ? [h('span', { class: 'muted' }, 'Starting position — make a move or tap one below')]
+      : id ? [h('span', { class: 'op-eco-tag' }, id.eco), h('span', { class: 'op-ex-title' }, id.name), id.ply < pos ? h('span', { class: 'muted op-small' }, `+${pos - id.ply}`) : null].filter(Boolean)
+        : [h('span', { class: 'muted' }, 'Unnamed position')]));
+    if (!rows) {
+      table.replaceChildren(h('div', { class: 'op-ex-empty' },
+        h('div', 'No master games reached this position.'),
+        pos ? h('button', { class: 'btn btn-ghost', onclick: () => go(pos - 1) }, 'Step back') : null));
+      return;
+    }
+    const total = rows.reduce((a, r) => a + r.n, 0);
+    table.replaceChildren(
+      h('div', { class: 'op-ex-head' }, h('span', 'Move'), h('span', 'Games'), h('span', 'White / Draw / Black')),
+      ...rows.map((r) => {
+        const sum = r.w + r.d + r.b || 1;
+        const pw = (r.w / sum) * 100;
+        const pd = (r.d / sum) * 100;
+        const pb = 100 - pw - pd;
+        const seg = (cls, p) => h('span', { class: cls, style: { width: `${p}%` } }, p >= 14 ? `${Math.round(p)}%` : '');
+        return h('button', { class: 'op-ex-row', onclick: () => playSan(r.san) },
+          h('span', { class: 'op-ex-san' }, r.san),
+          h('span', { class: 'op-ex-n' }, fmtCount(r.n), h('small', `${Math.round((r.n / total) * 100)}%`)),
+          h('span', { class: 'op-wdb' }, seg('w', pw), seg('d', pd), seg('b', pb)));
+      }),
+      h('div', { class: 'op-ex-foot muted' }, `${fmtCount(total)} master games`));
+  }
+
+  function onMove({ from, to, promotion }) {
+    const c = new Chess(fenAt(pos).fen);
+    let mv;
+    try { mv = c.move({ from, to, promotion }); } catch { return false; }
+    if (line[pos] !== mv.san) line = line.slice(0, pos).concat(mv.san);
+    pos++;
+    sound.play(soundForMove(mv, c.inCheck()));
+    setTimeout(refresh, 0);
+    return true;
+  }
+
+  function playSan(san) {
+    const c = new Chess(fenAt(pos).fen);
+    let mv;
+    try { mv = c.move(san); } catch { return; }
+    if (line[pos] !== mv.san) line = line.slice(0, pos).concat(mv.san);
+    pos++;
+    board.playMove({ from: mv.from, to: mv.to, promotion: mv.promotion });
+    sound.play(soundForMove(mv, c.inCheck()));
+    refresh();
+  }
+
+  function go(p) {
+    p = Math.max(0, Math.min(line.length, p));
+    if (p === pos) return;
+    const cur = fenAt(p);
+    board.setPosition(cur.fen, { animate: Math.abs(p - pos) === 1, lastMove: cur.last ? [cur.last.from, cur.last.to] : null });
+    if (p === pos + 1 && cur.last) sound.play(soundForMove(cur.last, cur.check));
+    pos = p;
+    refresh();
+  }
+
+  const start = fenAt(pos);
+  board.setPosition(start.fen, { animate: false, lastMove: start.last ? [start.last.from, start.last.to] : null });
+  refresh();
+  return () => { ++seq; board.destroy(); };
+}
+
+// ================================================================= CATALOG ==
+
+async function renderCatalog(root, params, query) {
+  const st = ui.catalog;
+  if (query.q != null) st.q = query.q;
+  const f = frame(root, { title: 'Opening catalog', back: '/openings', bodyClass: 'op-catalog' });
+  const input = h('input', { class: 'text-input op-search-input', type: 'search', placeholder: 'Search by name, ECO or moves', value: st.q, autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', enterkeyhint: 'search' });
+  const clearBtn = h('button', { class: 'op-search-clear', 'aria-label': 'Clear search', hidden: !st.q }, icon('close', 18));
+  const volRow = h('div', { class: 'chip-row op-chips' });
+  const content = h('div');
+  f.body.append(h('div', { class: 'op-search' }, icon('search', 18), input, clearBtn), volRow, content);
+  content.append(h('div', { class: 'muted op-loading' }, 'Loading catalog…'));
+  const all = await loadCatalog();
+  if (!content.isConnected) return undefined;
+
+  // volume → family → entries
+  const volumes = {};
+  for (const e of all) {
+    const v = e.eco[0];
+    const fam = e.name.split(':')[0].trim();
+    ((volumes[v] ||= new Map()).get(fam) || volumes[v].set(fam, []).get(fam)).push(e);
+  }
+
+  const renderVolRow = () => volRow.replaceChildren(...VOLUMES.map((v) => h('button', {
+    class: `chip${st.volume === v.id && !st.q.trim() ? ' active' : ''}`,
+    onclick: () => { st.volume = v.id; if (st.q) { st.q = ''; input.value = ''; clearBtn.hidden = true; } render(); },
+  }, `${v.id} · ${v.name}`)));
+
+  function familyBlock(fam, entries) {
+    const key = `${entries[0].eco[0]}|${fam}`;
+    const open = st.open.has(key);
+    const ecos = entries.map((e) => e.eco).sort();
+    const body = h('div', { class: 'op-fam-body' });
+    const head = h('button', { class: `op-fam-head${open ? ' open' : ''}`, onclick: () => {
+      if (st.open.has(key)) st.open.delete(key); else st.open.add(key);
+      head.classList.toggle('open');
+      fill();
+    } },
+    h('div', { style: { minWidth: 0, flex: 1 } },
+      h('div', { class: 'op-fam-name' }, fam),
+      h('div', { class: 'list-item-sub' }, `${ecos[0] === ecos[ecos.length - 1] ? ecos[0] : `${ecos[0]}–${ecos[ecos.length - 1]}`} · ${entries.length} line${entries.length === 1 ? '' : 's'}`)),
+    h('span', { class: 'op-fam-chev' }, icon('chevron', 18)));
+    const fill = () => body.replaceChildren(...(st.open.has(key) ? entries.map(catalogRow) : []));
+    fill();
+    return h('div', { class: 'op-fam' }, head, body);
+  }
+
+  function render() {
+    renderVolRow();
+    const q = st.q.trim().toLowerCase();
+    if (q) {
+      const hits = all.filter((e) => e.name.toLowerCase().includes(q) || e.eco.toLowerCase().startsWith(q) || moveText(e.moves).toLowerCase().includes(q) || e.moves.join(' ').toLowerCase().startsWith(q));
+      const shown = hits.slice(0, 150);
+      content.replaceChildren(
+        h('div', { class: 'section-title' }, `${hits.length} result${hits.length === 1 ? '' : 's'}`),
+        hits.length ? h('div', { class: 'list' }, shown.map(catalogRow)) : h('div', { class: 'muted op-none' }, 'No named opening matches.'),
+        hits.length > shown.length ? h('div', { class: 'muted op-none' }, `Showing the first ${shown.length} — refine the search to see more.`) : null);
+      return;
+    }
+    const vol = VOLUMES.find((v) => v.id === st.volume) || VOLUMES[0];
+    const fams = [...(volumes[vol.id] || new Map()).entries()].sort((a, b) => a[1][0].eco.localeCompare(b[1][0].eco) || a[0].localeCompare(b[0]));
+    content.replaceChildren(
+      h('div', { class: 'section-title' }, `Volume ${vol.id} — ${vol.name} · ${fams.length} families`),
+      h('div', { class: 'op-fams' }, fams.map(([fam, entries]) => familyBlock(fam, entries))));
+  }
+
+  let deb = 0;
+  input.addEventListener('input', () => {
+    clearTimeout(deb);
+    deb = setTimeout(() => { st.q = input.value; clearBtn.hidden = !st.q; render(); }, 160);
+  });
+  input.addEventListener('keydown', (e) => { if (e.key === 'Enter') input.blur(); });
+  clearBtn.addEventListener('click', () => { input.value = ''; st.q = ''; clearBtn.hidden = true; render(); });
+  render();
+  return () => clearTimeout(deb);
+}
+
+// ================================================================== ROUTES ==
+
+export const routes = [
+  { path: '/openings', tab: 'openings', title: 'Openings', render: renderHome },
+  { path: '/openings/course/:id', tab: 'openings', title: 'Opening course', render: renderCourse },
+  { path: '/openings/learn/:id/:line', tab: 'openings', title: 'Learn', render: renderLearn, hideTabbar: true },
+  { path: '/openings/practice/:id', tab: 'openings', title: 'Practice', render: renderPractice, hideTabbar: true },
+  { path: '/openings/review', tab: 'openings', title: 'Review', render: renderReview, hideTabbar: true },
+  { path: '/openings/explorer', tab: 'openings', title: 'Explorer', render: renderExplorer },
+  { path: '/openings/catalog', tab: 'openings', title: 'Opening catalog', render: renderCatalog },
+];

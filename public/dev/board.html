@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Board Dev Harness</title>
+<link rel="stylesheet" href="/css/app.css">
+<style>
+  html, body { height: auto; overflow-y: auto; overflow-x: hidden; }
+  body { padding: 0; }
+  .dev-page { max-width: 390px; margin: 0 auto; padding: 12px 12px calc(40px + env(safe-area-inset-bottom)); }
+  .dev-header { border-radius: 10px; margin-bottom: 10px; padding: 12px 14px; }
+  .dev-section { margin-top: 18px; }
+  .dev-section h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin-bottom: 8px; font-weight: 700; }
+  .dev-btn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .dev-btn-grid .btn { font-size: 13px; padding: 10px 10px 8px; }
+  .dev-board-wrap { display: flex; gap: 8px; align-items: stretch; }
+  #evalBarWrap { width: 16px; flex-shrink: 0; display: flex; }
+  #boardHost { flex: 1; min-width: 0; }
+  #log { font-size: 11.5px; color: var(--text-2); white-space: pre-wrap; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px; max-height: 130px; overflow-y: auto; }
+</style>
+</head>
+<body>
+<div class="dev-page">
+  <div class="screen-header dev-header">
+    <div class="screen-header-title">Board Dev Harness</div>
+  </div>
+
+  <div id="playerTop"></div>
+  <div class="dev-board-wrap">
+    <div id="evalBarWrap">
+      <div class="eval-bar" id="evalBar"><div class="eval-bar-fill" id="evalBarFill"></div></div>
+    </div>
+    <div id="boardHost"></div>
+  </div>
+  <div id="playerBottom"></div>
+
+  <div id="moveListHost" class="dev-section"></div>
+  <div id="coachBubbleHost" class="dev-section"></div>
+
+  <div class="dev-section">
+    <h2>Playback &amp; animation</h2>
+    <div class="dev-btn-grid">
+      <button class="btn btn-primary" id="btnRandomGame">Random game</button>
+      <button class="btn btn-secondary" id="btnStopGame">Stop</button>
+      <button class="btn btn-secondary" id="btnFlip">Flip board</button>
+      <button class="btn btn-secondary" id="btnReset">Reset position</button>
+      <button class="btn btn-secondary" id="btnPulse">Pulse e4</button>
+      <button class="btn btn-secondary" id="btnEnPassant">En passant setup</button>
+      <button class="btn btn-secondary" id="btnCastle">Castling setup</button>
+    </div>
+  </div>
+
+  <div class="dev-section">
+    <h2>Annotations</h2>
+    <div class="dev-btn-grid">
+      <button class="btn btn-secondary" id="btnArrows">Arrows (+ knight)</button>
+      <button class="btn btn-secondary" id="btnMarks">Marks (all colors)</button>
+      <button class="btn btn-secondary" id="btnBadge">Next classification badge</button>
+      <button class="btn btn-secondary" id="btnClearAnn">Clear annotations</button>
+    </div>
+  </div>
+
+  <div class="dev-section">
+    <h2>Input modes</h2>
+    <div class="dev-btn-grid">
+      <button class="btn btn-secondary" id="btnPromo">Promotion setup (e7 pawn)</button>
+      <button class="btn btn-secondary" id="btnAutoQueen">autoQueen: off</button>
+      <button class="btn btn-secondary" id="btnInteractiveBoth">Interactive: both</button>
+      <button class="btn btn-secondary" id="btnInteractiveWhite">Interactive: white</button>
+    </div>
+  </div>
+
+  <div class="dev-section">
+    <h2>UI components</h2>
+    <div class="dev-btn-grid">
+      <button class="btn btn-secondary" id="btnToastInfo">Toast info</button>
+      <button class="btn btn-secondary" id="btnToastGood">Toast good</button>
+      <button class="btn btn-secondary" id="btnToastBad">Toast bad</button>
+      <button class="btn btn-secondary" id="btnSheet">Open sheet</button>
+      <button class="btn btn-secondary" id="btnConfirm">Confirm dialog</button>
+      <button class="btn btn-secondary" id="btnEval">Cycle eval bar</button>
+    </div>
+  </div>
+
+  <div class="dev-section">
+    <h2>Sound</h2>
+    <div class="dev-btn-grid" id="soundGrid"></div>
+  </div>
+
+  <div class="dev-section">
+    <h2>Log</h2>
+    <div id="log"></div>
+  </div>
+</div>
+<script type="module" src="/dev/board-dev.js"></script>
+</body>
+</html>

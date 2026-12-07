@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+<rect width="128" height="128" fill="#54402e"/>
+<ellipse cx="79.6" cy="93.5" rx="5" ry="2.5" fill="#c9a24b" transform="rotate(-40 79.6 93.5)"/><ellipse cx="48.4" cy="93.5" rx="5" ry="2.5" fill="#c9a24b" transform="rotate(40 48.4 93.5)"/><ellipse cx="85.7" cy="90.5" rx="5" ry="2.5" fill="#c9a24b" transform="rotate(-22 85.7 90.5)"/><ellipse cx="42.3" cy="90.5" rx="5" ry="2.5" fill="#c9a24b" transform="rotate(22 42.3 90.5)"/><ellipse cx="91.3" cy="86.6" rx="5" ry="2.5" fill="#c9a24b" transform="rotate(-4 91.3 86.6)"/><ellipse cx="36.7" cy="86.6" rx="5" ry="2.5" fill="#c9a24b" transform="rotate(4 36.7 86.6)"/><ellipse cx="96.1" cy="81.8" rx="5" ry="2.5" fill="#c9a24b" transform="rotate(14 96.1 81.8)"/><ellipse cx="31.9" cy="81.8" rx="5" ry="2.5" fill="#c9a24b" transform="rotate(-14 31.9 81.8)"/><ellipse cx="100.1" cy="76.4" rx="5" ry="2.5" fill="#c9a24b" transform="rotate(32 100.1 76.4)"/><ellipse cx="27.9" cy="76.4" rx="5" ry="2.5" fill="#c9a24b" transform="rotate(-32 27.9 76.4)"/>
+<path d="M -4 128 L -4 93.10000000000001 Q -4 82.9 30 82.9 L 98 82.9 Q 132 82.9 132 93.10000000000001 L 132 128 Z" fill="#dd7a52"/>
+<circle cx="64" cy="54" r="34" fill="#c68642"/>
+<path d="M 29.32 51.28 A 34.68 34.68 0 0 1 98.68 51.28 L 95.28 35.3 A 31.28 31.28 0 0 0 32.72 35.3 Z" fill="#1a1a1a"/><circle cx="32.4" cy="35.0" r="6.8" fill="#1a1a1a"/><circle cx="54.9" cy="16.4" r="6.8" fill="#1a1a1a"/><circle cx="84.6" cy="21.6" r="6.8" fill="#1a1a1a"/><circle cx="98.0" cy="46.5" r="6.8" fill="#1a1a1a"/><circle cx="84.6" cy="71.4" r="6.8" fill="#1a1a1a"/><circle cx="54.9" cy="76.6" r="6.8" fill="#1a1a1a"/><circle cx="32.4" cy="58.0" r="6.8" fill="#1a1a1a"/>
+<circle cx="51.08" cy="52.3" r="3.06" fill="#2a2016"/><circle cx="76.92" cy="52.3" r="3.06" fill="#2a2016"/>
+<path d="M 48.7 68.28 Q 64 80.18 79.3 68.28" stroke="#7a3b2e" stroke-width="2.72" fill="none" stroke-linecap="round"/>
+<g fill="none" stroke="#222" stroke-width="1.7000000000000002"><circle cx="51.08" cy="52.3" r="7.48"/><circle cx="76.92" cy="52.3" r="7.48"/><line x1="58.56" y1="52.3" x2="69.44" y2="52.3"/></g>
+</svg>

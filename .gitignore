@@ -1,0 +1,12 @@
+.venv/
+node_modules/
+__pycache__/
+*.pyc
+data/
+.env*
+.vercel/
+scripts/data_cache/
+
+.vercel
+.env*
+.scratch/

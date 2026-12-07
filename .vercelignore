@@ -1,0 +1,12 @@
+data/
+.env*
+.venv/
+node_modules/
+scripts/data_cache/
+tests/
+.git/
+__pycache__/
+**/__pycache__/
+*.pyc
+test_*.py
+docs/

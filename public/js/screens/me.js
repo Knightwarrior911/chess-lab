@@ -1,0 +1,261 @@
+// Profile & stats, game archive, settings & cloud sync.
+import { h, icon, toast, toggle, segmented, confirmDialog, sheet } from '/js/ui.js';
+import { store } from '/js/store.js';
+import { voice } from '/js/voice.js';
+import { sound } from '/js/sound.js';
+import { frame, headerButton, navigate } from '/js/router.js';
+import { lineChart } from '/js/mini.js';
+import { estimateStrength, gameRow, gameOutcome, getJSON } from '/js/screens/home.js';
+
+function pgnOf(g) {
+  const tags = [
+    ['Event', g.mode === 'coach' ? 'Game with Coach' : 'Chess Lab'],
+    ['Date', new Date(g.ms).toISOString().slice(0, 10).replaceAll('-', '.')],
+    ['White', g.color === 'white' ? (store.get('profile.name') || 'You') : g.opp?.name || '?'],
+    ['Black', g.color === 'black' ? (store.get('profile.name') || 'You') : g.opp?.name || '?'],
+    ['Result', g.result],
+  ];
+  if (g.startFen) tags.push(['SetUp', '1'], ['FEN', g.startFen]);
+  const head = tags.map(([k, v]) => `[${k} "${v}"]`).join('\n');
+  const startBlack = g.startFen && g.startFen.split(' ')[1] === 'b';
+  let num = g.startFen ? Number(g.startFen.split(' ')[5]) || 1 : 1;
+  const parts = [];
+  (g.moves || []).forEach((san, i) => {
+    const whiteMove = startBlack ? i % 2 === 1 : i % 2 === 0;
+    if (whiteMove) parts.push(`${num}.`);
+    else if (i === 0) parts.push(`${num}...`);
+    parts.push(san);
+    if (!whiteMove) num++;
+  });
+  return `${head}\n\n${parts.join(' ')} ${g.result}\n`;
+}
+export { pgnOf };
+
+async function copy(text, label = 'Copied') {
+  try { await navigator.clipboard.writeText(text); toast(label, { kind: 'good' }); } catch { toast('Copy failed', { kind: 'bad' }); }
+}
+
+function achievementsFor(state, bots) {
+  const games = state.games || [];
+  const beaten = new Set();
+  for (const g of games) if (g.mode === 'bot' && gameOutcome(g) === 'win') beaten.add(g.opp?.id);
+  const catBeaten = (cat) => bots?.bots.some((b) => b.category === cat && beaten.has(b.id));
+  const p = state.puzzles || {};
+  const solved = Object.values(p.log || {}).filter((x) => x.ok).length;
+  const lessonsDone = Object.values(state.lessons || {}).filter((x) => x.done).length;
+  const linesLearned = Object.values(state.openings || {}).reduce((n, c) => n + Object.values(c.lines || {}).filter((l) => (l.srs?.reps || 0) >= 2).length, 0);
+  return [
+    ['First win', games.some((g) => gameOutcome(g) === 'win')],
+    ['Beginner bots', catBeaten('beginner')],
+    ['Intermediate', catBeaten('intermediate')],
+    ['Advanced', catBeaten('advanced')],
+    ['Expert', catBeaten('expert')],
+    ['Master', catBeaten('master')],
+    ['Legend slayer', catBeaten('legends')],
+    ['Beat an engine', catBeaten('engine')],
+    ['100 puzzles', solved >= 100],
+    ['1,000 puzzles', solved >= 1000],
+    ['1500 puzzles', (p.rating?.r || 0) >= 1500],
+    ['2000 puzzles', (p.rating?.r || 0) >= 2000],
+    ['7-day streak', (p.streak?.best || 0) >= 7],
+    ['30-day streak', (p.streak?.best || 0) >= 30],
+    ['Rush 20', Math.max(p.rush?.['3'] || 0, p.rush?.['5'] || 0) >= 20],
+    ['10 lessons', lessonsDone >= 10],
+    ['50 lessons', lessonsDone >= 50],
+    ['All lessons', lessonsDone >= 200],
+    ['10 lines', linesLearned >= 10],
+    ['50 lines', linesLearned >= 50],
+  ];
+}
+
+async function renderMe(root) {
+  const { body } = frame(root, { title: 'Profile', back: '/', right: [headerButton('settings', () => navigate('/settings'), 'Settings')] });
+  const state = { games: store.get('games'), puzzles: store.get('puzzles'), lessons: store.get('lessons'), openings: store.get('openings'), coach: store.get('coach') };
+  const games = state.games || [];
+  const p = state.puzzles || {};
+  const strength = estimateStrength();
+  const nameInput = h('input', { class: 'me-name-input', value: store.get('profile.name') || 'You', maxlength: 30, 'aria-label': 'Your name' });
+  nameInput.addEventListener('change', () => store.set('profile.name', nameInput.value.trim() || 'You'));
+  const wins = games.filter((g) => gameOutcome(g) === 'win').length;
+  const losses = games.filter((g) => gameOutcome(g) === 'loss').length;
+  const draws = games.length - wins - losses;
+  const solved = Object.values(p.log || {});
+  const solvedOk = solved.filter((x) => x.ok).length;
+  const lessonsDone = Object.values(state.lessons || {}).filter((x) => x.done).length;
+  const lines = Object.values(state.openings || {}).reduce((n, c) => n + Object.values(c.lines || {}).filter((l) => l.seen).length, 0);
+
+  body.append(
+    h('div', { class: 'card me-hero' }, h('img', { src: '/icons/icon-192.png', width: 64, height: 64, style: { borderRadius: '14px' }, alt: '' }), h('div', { style: { flex: 1 } }, nameInput, h('div', { class: 'muted', style: { marginTop: '6px', fontSize: '13px' } }, `Training since ${new Date(store.get('profile.createdAt') || Date.now()).toLocaleDateString()}`))),
+    h('div', { class: 'section-title' }, 'Ratings'),
+    h('div', { class: 'stat-grid' },
+      statCard('Puzzle rating', Math.round(p.rating?.r || 800), `±${Math.round(p.rating?.rd || 350)}`),
+      statCard('Playing strength', strength || '—', strength ? 'performance, last 20' : 'play 3 rated games'),
+      statCard('Coach level', state.coach?.playRating || 800, `${state.coach?.games || 0} coach games`),
+      statCard('Puzzle Rush', `${p.rush?.['3'] || 0} / ${p.rush?.['5'] || 0}`, `3 min / 5 min · survival ${p.rush?.survival || 0}`)),
+    h('div', { class: 'section-title' }, 'Puzzle rating history'),
+    h('div', { class: 'card' }, lineChart((p.history || []).map((x, i) => [i, x[1]]))),
+    h('div', { class: 'section-title' }, 'Totals'),
+    h('div', { class: 'stat-grid' },
+      statCard('Games', games.length, `${wins}W ${losses}L ${draws}D`),
+      statCard('Puzzles solved', solvedOk, `${solved.length ? Math.round((solvedOk / solved.length) * 100) : 0}% success`),
+      statCard('Lessons done', lessonsDone, 'Coach curriculum'),
+      statCard('Opening lines', lines, 'studied')),
+  );
+
+  const bots = await getJSON('/data/bots.json');
+  if (bots) {
+    const rows = bots.categories.map((cat) => {
+      const ids = new Set(bots.bots.filter((b) => b.category === cat.id).map((b) => b.id));
+      const gs = games.filter((g) => g.mode === 'bot' && ids.has(g.opp?.id));
+      const w = gs.filter((g) => gameOutcome(g) === 'win').length;
+      const l = gs.filter((g) => gameOutcome(g) === 'loss').length;
+      return h('div', { class: 'list-item' }, h('div', null, h('div', { class: 'list-item-title' }, cat.name), h('div', { class: 'list-item-sub' }, cat.range ? `${cat.range[0]}–${cat.range[1]}` : '')), h('span', { class: 'spacer' }), h('span', { class: 'pill' }, `${w}W ${l}L ${gs.length - w - l}D`));
+    });
+    body.append(h('div', { class: 'section-title' }, 'Bots by category'), h('div', { class: 'list' }, rows));
+  }
+  const ach = achievementsFor({ ...state, games }, bots);
+  body.append(h('div', { class: 'section-title' }, `Achievements · ${ach.filter((a) => a[1]).length}/${ach.length}`),
+    h('div', { class: 'achievements' }, ach.map(([label, on]) => h('div', { class: `achievement${on ? ' on' : ''}` }, h('div', { class: 'medal' }, icon(on ? 'trophy' : 'lock', 22)), label))));
+  body.append(h('div', { class: 'section-title' }, 'Games'), h('a', { class: 'list' , href: '#/me/games' }, h('div', { class: 'list-item' }, icon('clock', 20), h('div', { class: 'list-item-title' }, 'Game archive'), h('span', { class: 'list-item-chevron' }, icon('chevron', 18)))));
+}
+
+function statCard(label, value, sub) {
+  return h('div', { class: 'card stat' }, h('span', { class: 'stat-value' }, String(value)), h('span', { class: 'stat-label' }, label), sub ? h('span', { class: 'stat-label' }, sub) : null);
+}
+
+function renderGames(root) {
+  const { body } = frame(root, { title: 'Game archive', back: '/me' });
+  let filter = 'all';
+  const list = h('div', { class: 'list' });
+  const draw = () => {
+    const games = (store.get('games') || []).filter((g) => filter === 'all' || g.mode === filter);
+    list.replaceChildren(...(games.length ? games.map((g) => {
+      const row = gameRow(g);
+      const more = h('button', { class: 'screen-header-btn', 'aria-label': 'More', onclick: (e) => { e.preventDefault(); e.stopPropagation(); actions(g); } }, icon('share', 18));
+      row.querySelector('.list-item-chevron')?.replaceWith(more);
+      return row;
+    }) : [h('div', { class: 'list-item muted' }, 'No games yet.')]));
+  };
+  const actions = (g) => {
+    const s = sheet({
+      title: `${g.opp?.name || 'Game'} · ${new Date(g.ms).toLocaleString()}`,
+      body: h('div', { class: 'stack' }, h('div', { class: 'muted' }, `${g.moves?.length || 0} plies · ${g.result} ${g.reason || ''}`)),
+      actions: [
+        { label: 'Copy PGN', kind: 'secondary', onClick: () => { copy(pgnOf(g), 'PGN copied'); s.close(); } },
+        { label: 'Analyse', kind: 'secondary', onClick: () => { s.close(); navigate(`/analysis?moves=${encodeURIComponent((g.moves || []).join(' '))}${g.startFen ? `&fen=${encodeURIComponent(g.startFen)}` : ''}&orient=${g.color}`); } },
+        { label: 'Delete', kind: 'danger', onClick: async () => { s.close(); if (await confirmDialog('Delete this game?', { ok: 'Delete' })) { store.update('games', (gs) => gs.filter((x) => x.id !== g.id)); draw(); } } },
+      ],
+    });
+  };
+  body.append(h('div', { class: 'filter-row' }, segmented([
+    { value: 'all', label: 'All' }, { value: 'bot', label: 'Bots' }, { value: 'coach', label: 'Coach' }, { value: 'opening', label: 'Openings' }, { value: 'drill', label: 'Drills' },
+  ], filter, (v) => { filter = v; draw(); })), list);
+  draw();
+}
+
+function renderSettings(root) {
+  const { body } = frame(root, { title: 'Settings', back: '/' });
+  const S = (k) => store.get(`settings.${k}`);
+  const set = (k) => (v) => store.set(`settings.${k}`, v);
+
+  const voiceSelect = h('select', { class: 'select', 'aria-label': 'Coach voice' });
+  const fillVoices = () => {
+    const list = voice.voices();
+    const current = S('voiceName') || '';
+    voiceSelect.replaceChildren(h('option', { value: '' }, 'Automatic (best available)'),
+      ...list.map((v) => h('option', { value: v.name, selected: v.name === current }, `${v.name} · ${v.lang}${v.quality ? ` · ${v.quality}` : ''}`)));
+  };
+  fillVoices();
+  setTimeout(fillVoices, 600);
+  voiceSelect.addEventListener('change', () => { store.set('settings.voiceName', voiceSelect.value || null); voice.setVoice(voiceSelect.value || null); });
+  const rate = h('input', { type: 'range', class: 'range', min: 0.7, max: 1.4, step: 0.05, value: S('voiceRate') || 1, 'aria-label': 'Speech rate' });
+  rate.addEventListener('change', () => store.set('settings.voiceRate', Number(rate.value)));
+
+  body.append(
+    h('div', { class: 'section-title' }, 'Coach voice'),
+    h('div', { class: 'card stack' },
+      toggle('Speak coach comments', S('voice') !== false, set('voice')),
+      h('div', { class: 'field-label' }, 'Voice'), voiceSelect,
+      h('div', { class: 'field-label' }, 'Speaking speed'), rate,
+      h('button', { class: 'btn btn-secondary', onclick: () => { voice.unlock(); voice.speak('Hi, I am Coach Elias. Knight to f3 is a flexible developing move, and castles kingside keeps your king safe.'); } }, icon('volume', 20), 'Test voice'),
+      h('div', { class: 'muted', style: { fontSize: '12.5px' } }, 'Tip: on iPhone, download an Enhanced or Premium English voice in Settings → Accessibility → Spoken Content → Voices for a more natural coach.')),
+    h('div', { class: 'section-title' }, 'Board'),
+    h('div', { class: 'card stack' },
+      h('div', { class: 'field-label' }, 'Board theme'),
+      segmented([{ value: 'green', label: 'Green' }, { value: 'brown', label: 'Brown' }, { value: 'blue', label: 'Blue' }, { value: 'grey', label: 'Grey' }, { value: 'purple', label: 'Purple' }], S('boardTheme') || 'green', set('boardTheme')),
+      toggle('Show coordinates', S('coords') !== false, set('coords')),
+      toggle('Show legal moves', S('legal') !== false, set('legal')),
+      toggle('Always promote to queen', !!S('autoQueen'), set('autoQueen')),
+      toggle('Sound effects', S('sound') !== false, (v) => { set('sound')(v); sound.setEnabled(v); if (v) sound.play('move'); })),
+    h('div', { class: 'section-title' }, 'Game assists (defaults)'),
+    h('div', { class: 'card stack' },
+      toggle('Evaluation bar', S('evalBar') !== false, set('evalBar')),
+      toggle('Move feedback (classification after each move)', S('moveFeedback') !== false, set('moveFeedback'))),
+    syncCard(),
+    h('div', { class: 'section-title' }, 'Data'),
+    h('div', { class: 'card stack' },
+      h('button', { class: 'btn btn-secondary', onclick: () => copy(store.exportJSON(), 'Progress copied as JSON') }, 'Copy progress (JSON)'),
+      h('button', { class: 'btn btn-secondary', onclick: importSheet }, 'Import progress'),
+      h('button', { class: 'btn btn-danger', onclick: resetSheet }, 'Reset progress…')),
+    h('div', { class: 'muted', style: { textAlign: 'center', fontSize: '12px', margin: '18px 0 6px' } }, 'Chess Lab · Stockfish 19 (GPLv3) · Puzzles & openings: Lichess open data (CC0)'),
+  );
+}
+
+function syncCard() {
+  const card = h('div', { class: 'card stack' });
+  const draw = () => {
+    const status = store.syncStatus();
+    if (store.signedIn()) {
+      card.replaceChildren(
+        h('div', { class: 'row' }, h('span', { class: `sync-dot ${status}` }), h('div', { class: 'list-item-title' }, status === 'error' ? 'Sync error — will retry' : status === 'syncing' ? 'Syncing…' : 'Progress backed up to your private cloud')),
+        h('div', { class: 'row' },
+          h('button', { class: 'btn btn-secondary', style: { flex: 1 }, onclick: async () => { await store.syncNow(); draw(); toast('Synced', { kind: 'good' }); } }, icon('refresh', 18), 'Sync now'),
+          h('button', { class: 'btn btn-ghost', onclick: () => { store.signOut(); draw(); } }, 'Sign out')));
+    } else {
+      const input = h('input', { class: 'text-input', type: 'password', placeholder: 'Owner access code', autocomplete: 'current-password' });
+      card.replaceChildren(
+        h('div', { class: 'muted', style: { fontSize: '13.5px' } }, 'Progress is saved on this device. Sign in with your access code to back it up and use it on other devices.'),
+        input,
+        h('button', { class: 'btn btn-primary', onclick: async () => {
+          const ok = await store.signIn(input.value.trim());
+          toast(ok ? 'Signed in — progress synced' : 'That access code was not recognised', { kind: ok ? 'good' : 'bad' });
+          draw();
+        } }, 'Sign in'));
+    }
+  };
+  draw();
+  return h('div', null, h('div', { class: 'section-title' }, 'Cloud backup'), card);
+}
+
+function importSheet() {
+  const ta = h('textarea', { class: 'text-input', rows: 6, placeholder: 'Paste exported JSON' });
+  const s = sheet({
+    title: 'Import progress', body: ta,
+    actions: [{ label: 'Import', kind: 'primary', onClick: () => {
+      try { store.importJSON(ta.value); toast('Progress imported', { kind: 'good' }); s.close(); } catch { toast('That is not valid exported progress', { kind: 'bad' }); }
+    } }],
+  });
+}
+
+function resetSheet() {
+  const sections = [['puzzles', 'Puzzles'], ['games', 'Games'], ['bots', 'Bot records'], ['lessons', 'Lessons'], ['openings', 'Openings'], ['masters', 'Master games'], ['coach', 'Coach level']];
+  const picked = new Set();
+  const s = sheet({
+    title: 'Reset progress',
+    body: h('div', { class: 'stack' }, sections.map(([k, label]) => toggle(label, false, (v) => (v ? picked.add(k) : picked.delete(k))))),
+    actions: [{ label: 'Reset selected', kind: 'danger', onClick: async () => {
+      if (!picked.size) return;
+      if (!(await confirmDialog(`Erase ${[...picked].join(', ')}? This cannot be undone.`, { ok: 'Erase' }))) return;
+      const defaults = { puzzles: { rating: { r: 800, rd: 350, vol: 0.06 }, history: [], log: {}, failed: [], themes: {}, daily: {}, streak: { cur: 0, best: 0, last: null }, rush: { '3': 0, '5': 0, survival: 0 }, rushHistory: [] }, games: [], bots: {}, lessons: {}, openings: {}, masters: {}, coach: { playRating: 800, games: 0, lastLesson: null, assists: {} } };
+      for (const k of picked) store.set(k, defaults[k]);
+      toast('Reset done');
+      s.close();
+    } }],
+  });
+}
+
+export const routes = [
+  { path: '/me', tab: 'home', title: 'Profile', render: renderMe },
+  { path: '/me/games', tab: 'home', title: 'Game archive', render: renderGames },
+  { path: '/settings', tab: 'home', title: 'Settings', render: renderSettings },
+];
