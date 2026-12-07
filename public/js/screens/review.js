@@ -630,12 +630,20 @@ async function render(root, params, query) {
         if (!alive()) return;
       }
       const keySet = new Set(rv.keyMoments || []);
+      const notablePlies = [];
+      for (let i = Math.max(1, from + (from === 0 ? 0 : 1)); i <= n; i++) {
+        const m = moves[i - 1];
+        if (keySet.has(i) || (m.color === me && (BAD.has(m.kind) || m.kind === 'brilliant' || m.kind === 'great'))) notablePlies.push(i);
+      }
+      if (notablePlies[0]) voice.prefetch(describe(notablePlies[0]).text);
       for (let i = Math.max(1, from + (from === 0 ? 0 : 1)); i <= n; i++) {
         if (!alive()) return;
         go(i);
         const m = moves[i - 1];
         const notable = keySet.has(i) || (m.color === me && (BAD.has(m.kind) || m.kind === 'brilliant' || m.kind === 'great'));
         if (notable) {
+          const nextNotable = notablePlies.find((p) => p > i);
+          if (nextNotable) voice.prefetch(describe(nextNotable).text);
           const d = describe(i);
           await sleep(450);
           if (!alive()) return;

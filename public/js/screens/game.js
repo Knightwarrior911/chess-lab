@@ -473,7 +473,10 @@ function createGame(root, rawOpts, { rematch }) {
     av?.classList.toggle('speaking', st.speaking && st.text === currentBubbleText);
   });
   const bubbleRow = h('div', { class: 'play-bubble-row', hidden: true, dataset: { coachInline: '1' } }, bubbleAvatar, h('div', { class: 'play-bubble' }, bubblePill.el, bubbleText, bubbleActions));
-  const chatArea = h('div', { class: 'play-chat' }, coachTools, feedbackEl, bubbleRow);
+  const coachDock = o.coach ? h('div', { class: 'play-coach-dock' }, bubbleRow) : null;
+  const chatArea = o.coach
+    ? h('div', { class: 'play-chat play-chat-coach' }, coachTools, feedbackEl)
+    : h('div', { class: 'play-chat' }, coachTools, feedbackEl, bubbleRow);
 
   const barBtn = (ic, label, fn) => {
     const b = h('button', { class: 'play-bar-btn', onclick: fn }, icon(ic), h('span', label));
@@ -489,8 +492,10 @@ function createGame(root, rawOpts, { rematch }) {
     o.assist.has('takebacks') ? btnTakeback : null,
     btnPrev, btnNext);
 
-  const screen = h('div', { class: `screen play-screen${o.embedded ? ' embedded' : ''}` },
+  if (o.coach) topStrip.el.classList.add('play-strip-compact');
+  const screen = h('div', { class: `screen play-screen${o.coach ? ' is-coach' : ''}${o.embedded ? ' embedded' : ''}` },
     header,
+    coachDock,
     h('div', { class: 'play-main' }, topStrip.el, boardRow, bottomStrip.el, moveList),
     chatArea,
     bottomBar);
@@ -539,6 +544,7 @@ function createGame(root, rawOpts, { rematch }) {
     void bubbleRow.offsetWidth;
     bubbleRow.classList.add('pop');
     chatArea.scrollTop = 0;
+    if (coachDock) requestAnimationFrame(() => board.resize());
     if (speak) voice.speak(text, { inline: true });
   }
 
@@ -725,6 +731,7 @@ function createGame(root, rawOpts, { rematch }) {
 
   function onUserMove({ from, to, promotion }) {
     if (phase !== 'player' || viewPly !== plies.length || destroyed) return false;
+    voice.unlock();
     const fenBefore = chess.fen();
     let mv = null;
     try { mv = chess.move({ from, to, promotion }); } catch { mv = null; }
@@ -768,7 +775,7 @@ function createGame(root, rawOpts, { rematch }) {
     const uci = mv.from + mv.to + (mv.promotion || '');
     const plyIndex = plies.length;
     const wantFeedback = o.coach || o.assist.has('feedback');
-    const depth = wantFeedback ? 12 : 8;
+    const depth = o.coach ? 10 : wantFeedback ? 11 : 8;
     let ev = null;
     try {
       ev = await q.run(() => evaluateWith(q, fenBefore, uci, { depth, ply: plyOfFen(fenBefore) + 1, prevOpponentClass: prevBotKind }));
@@ -953,6 +960,7 @@ function createGame(root, rawOpts, { rematch }) {
   // ---- assists
   async function showHint() {
     if (!o.assist.has('hints') || phase !== 'player' || viewPly !== plies.length) return;
+    voice.unlock();
     const fen = chess.fen();
     if (!hintState || hintState.fen !== fen) hintState = { fen, level: -1, list: null };
     if (hintState.level >= 2) {

@@ -132,17 +132,24 @@ class AppTests(unittest.TestCase):
             self.assertEqual(r1.status_code, 200)
             self.assertEqual(r1.mimetype, "audio/mpeg")
             self.assertEqual(r1.data, b"ID3\x04fake-mp3-bytes")
-            self.assertIn("max-age=86400", r1.headers.get("Cache-Control", ""))
+            self.assertIn("max-age=604800", r1.headers.get("Cache-Control", ""))
             self.assertEqual(calls, [("Knight to f3.", "en-GB-RyanNeural", "+15%")])
-            # Repeat hits cache
-            r2 = self.client.post(
-                "/api/tts",
-                json={"text": "Knight to f3.", "voice": "en-GB-RyanNeural", "rate": 1.15},
-                headers=HEADERS,
+            # Repeat hits cache (both POST and GET streaming endpoint!)
+            r2 = self.client.get(
+                "/api/tts?t=Knight+to+f3.&v=en-GB-RyanNeural&r=1.15",
+                headers={"Sec-Fetch-Site": "same-origin"},
                 base_url=ORIGIN,
             )
             self.assertEqual(r2.status_code, 200)
+            self.assertEqual(r2.data, b"ID3\x04fake-mp3-bytes")
             self.assertEqual(len(calls), 1)
+            # Cross-site GET rejected
+            cross = self.client.get(
+                "/api/tts?t=Hello",
+                headers={"Sec-Fetch-Site": "cross-site"},
+                base_url=ORIGIN,
+            )
+            self.assertEqual(cross.status_code, 403)
             # Unknown voice falls back safely to default
             r3 = self.client.post(
                 "/api/tts",

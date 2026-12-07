@@ -45,12 +45,12 @@ test('readPause waits a cancellable reading duration when muted', async () => {
   assert.ok(Date.now() - t1 < 400, 'stop() should cancel reading pause');
 });
 
-test('voices() lists curated neural voices first', async () => {
+test('voices() lists curated fast neural voices first', async () => {
   const { voice } = await freshVoice();
   const list = voice.voices();
-  assert.ok(list.length >= 6);
+  assert.ok(list.length >= 5);
   assert.equal(list[0].quality, 'neural');
-  assert.equal(list[0].id, 'en-US-AndrewMultilingualNeural');
+  assert.equal(list[0].id, 'en-GB-RyanNeural');
 });
 
 test('scoreDeviceVoice keeps gender consistent with Coach Elias on offline fallback', async () => {

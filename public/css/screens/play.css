@@ -27,7 +27,21 @@
 .play-title-main { font-size: 16px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .play-title-sub { font-size: 11.5px; color: var(--muted); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .play-main { flex-shrink: 0; display: flex; flex-direction: column; }
-.play-strip { padding: 7px 12px; min-height: 50px; border-radius: 0; transition: background .2s ease; }
+.play-strip { padding: 6px 12px; min-height: 46px; border-radius: 0; transition: background .2s ease; }
+.play-strip.play-strip-compact { padding: 4px 12px; min-height: 30px; }
+.play-strip.play-strip-compact .play-strip-avatar { display: none; }
+.play-strip.play-strip-compact .play-strip-info { flex-direction: row; align-items: center; gap: 8px; }
+.play-strip.play-strip-compact .player-strip-captured { margin-top: 0; }
+.play-coach-dock {
+  flex-shrink: 0;
+  padding: 8px 12px 6px;
+  background: var(--bg);
+  border-bottom: 1px solid var(--line);
+}
+.play-coach-dock .play-bubble { padding: 9px 12px; font-size: 14px; line-height: 1.42; }
+.play-coach-dock .play-bubble-actions:not(:empty) { margin-top: 8px; }
+.play-screen.is-coach .play-board-row { width: min(100%, calc(100dvh - 385px)); }
+.play-chat-coach { padding: 6px 12px; flex: 0 1 auto; }
 .play-strip.to-move .play-strip-avatar .avatar { box-shadow: 0 0 0 2px var(--green), 0 0 12px rgba(129, 182, 76, .35); }
 .play-strip-avatar { flex-shrink: 0; }
 .play-strip-avatar .avatar { border-radius: 10px; }

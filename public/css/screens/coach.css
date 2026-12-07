@@ -133,7 +133,7 @@
 .lesson-progress-fill { height: 100%; width: 0; background: var(--green); border-radius: 4px; transition: width .35s ease; }
 .lesson-progress-text { font-size: 12px; font-weight: 800; color: var(--muted); min-width: 40px; text-align: right; font-variant-numeric: tabular-nums; }
 .lesson-board-wrap { flex-shrink: 0; display: flex; justify-content: center; }
-.lesson-board { width: min(100vw, calc(100dvh - 400px - env(safe-area-inset-top) - env(safe-area-inset-bottom))); min-width: 240px; }
+.lesson-board { width: min(100%, calc(100dvh - 375px - env(safe-area-inset-top) - env(safe-area-inset-bottom))); min-width: 240px; }
 .lesson-panel { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; display: flex; flex-direction: column; gap: 10px; padding: 12px 14px calc(12px + env(safe-area-inset-bottom)); }
 .lesson-coach { display: flex; align-items: flex-start; gap: 10px; }
 .lesson-coach .avatar { border: 2px solid var(--green); }

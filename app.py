@@ -12,9 +12,11 @@ import hmac
 import mimetypes
 import os
 from pathlib import Path
+import queue
+import threading
 from urllib.parse import urlparse
 
-from flask import Flask, Response, abort, jsonify, request, send_from_directory, session
+from flask import Flask, Response, abort, jsonify, request, send_from_directory, session, stream_with_context
 from werkzeug.exceptions import HTTPException
 
 import state
@@ -30,17 +32,23 @@ LOCAL_HTTP = os.environ.get("CHESS_LOCAL_HTTP") == "1" and not os.environ.get("V
 STATE_BODY_LIMIT = 5 * 1024 * 1024
 SMALL_BODY_LIMIT = 8 * 1024
 OPEN_PATHS = {"/api/health", "/api/login", "/api/session", "/api/logout", "/api/tts"}
-DEFAULT_TTS_VOICE = "en-US-AndrewMultilingualNeural"
+DEFAULT_TTS_VOICE = "en-GB-RyanNeural"
 ALLOWED_TTS_VOICES = {
-    "en-US-AndrewMultilingualNeural",
     "en-GB-RyanNeural",
-    "en-US-BrianMultilingualNeural",
+    "en-US-GuyNeural",
+    "en-US-ChristopherNeural",
+    "en-US-JennyNeural",
     "en-GB-SoniaNeural",
-    "en-US-EmmaMultilingualNeural",
-    "en-AU-WilliamNeural",
+}
+# Map legacy slower multilingual voices to fast single-language neural voices.
+LEGACY_VOICE_MAP = {
+    "en-US-AndrewMultilingualNeural": "en-US-GuyNeural",
+    "en-US-BrianMultilingualNeural": "en-US-ChristopherNeural",
+    "en-US-EmmaMultilingualNeural": "en-US-JennyNeural",
+    "en-AU-WilliamNeural": "en-GB-RyanNeural",
 }
 TTS_MAX_CHARS = 900
-TTS_CACHE_MAX = 64
+TTS_CACHE_MAX = 96
 _tts_cache: "OrderedDict[tuple[str, str, str], bytes]" = OrderedDict()
 MIME_OVERRIDES = {
     ".wasm": "application/wasm",
@@ -206,6 +214,31 @@ def put_state():
 
 # ---- neural coach voice (TTS) -------------------------------------------
 
+def _normalize_tts_params(raw_text, raw_voice, raw_rate):
+    if not isinstance(raw_text, str):
+        raise ValueError("text must be a string")
+    text = " ".join(raw_text.split()).strip()
+    if not text:
+        raise ValueError("text must not be empty")
+    if len(text) > TTS_MAX_CHARS:
+        text = text[:TTS_MAX_CHARS].rsplit(" ", 1)[0] or text[:TTS_MAX_CHARS]
+
+    voice_id = raw_voice or DEFAULT_TTS_VOICE
+    if isinstance(voice_id, str):
+        voice_id = LEGACY_VOICE_MAP.get(voice_id, voice_id)
+    if not isinstance(voice_id, str) or voice_id not in ALLOWED_TTS_VOICES:
+        voice_id = DEFAULT_TTS_VOICE
+
+    try:
+        rate_val = float(raw_rate if raw_rate is not None else 1.0)
+    except (TypeError, ValueError):
+        rate_val = 1.0
+    rate_val = max(0.7, min(1.4, rate_val))
+    pct = int(round((rate_val - 1.0) * 100))
+    rate_str = f"{pct:+d}%"
+    return text, voice_id, rate_str
+
+
 async def _synthesize_edge_tts(text: str, voice_id: str, rate_str: str) -> bytes:
     comm = edge_tts.Communicate(text, voice=voice_id, rate=rate_str)
     chunks = []
@@ -221,30 +254,98 @@ def synthesize_tts(text: str, voice_id: str, rate_str: str) -> bytes:
     return asyncio.run(_synthesize_edge_tts(text, voice_id, rate_str))
 
 
+def stream_tts_chunks(text: str, voice_id: str, rate_str: str):
+    """Yields MP3 chunks immediately as Edge TTS generates them (cuts time-to-first-audio ~3x)."""
+    if edge_tts is None:
+        raise RuntimeError("Neural TTS engine is not installed.")
+    q: "queue.Queue[bytes | Exception | None]" = queue.Queue()
+
+    def runner():
+        async def produce():
+            comm = edge_tts.Communicate(text, voice=voice_id, rate=rate_str)
+            async for msg in comm.stream():
+                if msg.get("type") == "audio" and msg.get("data"):
+                    q.put(msg["data"])
+
+        try:
+            asyncio.run(produce())
+        except Exception as exc:
+            q.put(exc)
+        finally:
+            q.put(None)
+
+    threading.Thread(target=runner, daemon=True).start()
+    while True:
+        item = q.get()
+        if item is None:
+            break
+        if isinstance(item, Exception):
+            raise item
+        yield item
+
+
+def _cache_put(cache_key, audio: bytes):
+    if not audio:
+        return
+    _tts_cache[cache_key] = audio
+    _tts_cache.move_to_end(cache_key)
+    while len(_tts_cache) > TTS_CACHE_MAX:
+        _tts_cache.popitem(last=False)
+
+
+@app.get("/api/tts")
+def tts_stream():
+    # Reject cross-site hotlinking while allowing same-origin iOS Safari <audio> playback.
+    sfs = request.headers.get("Sec-Fetch-Site", "")
+    if sfs and sfs not in ("same-origin", "none"):
+        return jsonify(ok=False, error="Request must come from this app."), 403
+    ref = request.headers.get("Referer", "")
+    if ref and urlparse(ref).netloc != request.host:
+        return jsonify(ok=False, error="Request must come from this app."), 403
+
+    text, voice_id, rate_str = _normalize_tts_params(
+        request.args.get("t", ""),
+        request.args.get("v") or DEFAULT_TTS_VOICE,
+        request.args.get("r", "1.0"),
+    )
+    cache_key = (voice_id, rate_str, text)
+    cached = _tts_cache.get(cache_key)
+    if cached is not None:
+        _tts_cache.move_to_end(cache_key)
+        resp = Response(cached, mimetype="audio/mpeg")
+        resp.headers["Cache-Control"] = "private, max-age=604800"
+        return resp
+
+    # Wait for the first chunk before committing HTTP 200 so errors return 503 cleanly.
+    gen = stream_tts_chunks(text, voice_id, rate_str)
+    try:
+        first = next(gen)
+    except Exception:
+        return jsonify(ok=False, error="Neural voice is temporarily unavailable."), 503
+
+    def generate():
+        collected = [first]
+        yield first
+        try:
+            for chunk in gen:
+                collected.append(chunk)
+                yield chunk
+        finally:
+            _cache_put(cache_key, b"".join(collected))
+
+    resp = Response(stream_with_context(generate()), mimetype="audio/mpeg")
+    resp.headers["Cache-Control"] = "private, max-age=604800"
+    return resp
+
+
 @app.post("/api/tts")
 def tts():
     body = json_body()
-    raw_text = body.get("text", "")
-    if not isinstance(raw_text, str):
-        raise ValueError("text must be a string")
-    text = " ".join(raw_text.split()).strip()
-    if not text:
-        raise ValueError("text must not be empty")
-    if len(text) > TTS_MAX_CHARS:
-        text = text[:TTS_MAX_CHARS].rsplit(" ", 1)[0] or text[:TTS_MAX_CHARS]
-
-    voice_id = body.get("voice") or DEFAULT_TTS_VOICE
-    if not isinstance(voice_id, str) or voice_id not in ALLOWED_TTS_VOICES:
-        voice_id = DEFAULT_TTS_VOICE
-
-    try:
-        rate_val = float(body.get("rate", 1.0))
-    except (TypeError, ValueError):
-        rate_val = 1.0
-    rate_val = max(0.7, min(1.4, rate_val))
-    pct = int(round((rate_val - 1.0) * 100))
-    rate_str = f"{pct:+d}%"
-
+    text, voice_id, rate_str = _normalize_tts_params(
+        body.get("text", ""),
+        body.get("voice") or DEFAULT_TTS_VOICE,
+        body.get("rate", 1.0),
+    )
     cache_key = (voice_id, rate_str, text)
     audio = _tts_cache.get(cache_key)
     if audio is not None:
@@ -256,12 +357,10 @@ def tts():
             return jsonify(ok=False, error="Neural voice is temporarily unavailable."), 503
         if not audio:
             return jsonify(ok=False, error="Neural voice returned no audio."), 503
-        _tts_cache[cache_key] = audio
-        while len(_tts_cache) > TTS_CACHE_MAX:
-            _tts_cache.popitem(last=False)
+        _cache_put(cache_key, audio)
 
     resp = Response(audio, mimetype="audio/mpeg")
-    resp.headers["Cache-Control"] = "private, max-age=86400"
+    resp.headers["Cache-Control"] = "private, max-age=604800"
     return resp
 
 

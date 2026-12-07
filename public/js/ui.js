@@ -317,16 +317,20 @@ export function coachVoicePill({ voice, store, getText, label = 'Coach Elias' })
 
   const render = (st) => {
     const txt = (getText?.() || '').trim();
-    const active = (st.speaking || st.loading) && (!txt || st.text === txt);
+    const same = !txt || st.text === txt;
+    const active = (st.speaking || st.loading) && same;
+    const blocked = st.blocked && same;
     pill.classList.toggle('speaking', !!active && st.speaking);
     pill.classList.toggle('loading', !!active && st.loading);
     pill.classList.toggle('muted', !st.enabled);
     if (!st.enabled) {
       pill.replaceChildren(icon('volume-off', 13), h('span', 'Muted · Listen'));
     } else if (active && st.loading) {
-      pill.replaceChildren(h('span', { class: 'coach-dot-pulse' }), h('span', 'Voice…'));
+      pill.replaceChildren(h('span', { class: 'coach-dot-pulse' }), h('span', 'Loading…'));
     } else if (active && st.speaking) {
       pill.replaceChildren(voiceWave(), h('span', 'Speaking'));
+    } else if (blocked) {
+      pill.replaceChildren(icon('volume', 13), h('span', 'Tap to hear'));
     } else {
       pill.replaceChildren(icon('volume', 13), h('span', 'Listen'));
     }

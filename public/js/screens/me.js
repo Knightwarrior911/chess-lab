@@ -165,13 +165,16 @@ function renderSettings(root) {
     const current = S('voiceName') || '';
     const neural = list.filter((v) => v.quality === 'neural');
     const device = list.filter((v) => v.quality !== 'neural');
-    const groups = [h('option', { value: '', selected: !current }, 'Automatic — Elias (HD Neural)')];
+    const groups = [
+      h('option', { value: '', selected: !current }, 'Automatic — Elias (Fast HD Streaming)'),
+      h('option', { value: 'device:auto', selected: current === 'device:auto' }, 'Instant — On-Device (0 ms, no buffering)'),
+    ];
     if (neural.length) {
-      groups.push(h('optgroup', { label: 'Natural Neural Voices (HD)' },
+      groups.push(h('optgroup', { label: 'Fast Natural Neural Voices (HD)' },
         neural.map((v) => h('option', { value: v.id, selected: v.id === current }, `${v.name} · ${v.style}`))));
     }
     if (device.length) {
-      groups.push(h('optgroup', { label: 'On-Device Offline Voices' },
+      groups.push(h('optgroup', { label: 'Specific On-Device Voices (0 ms)' },
         device.map((v) => h('option', { value: v.id, selected: v.id === current || v.name === current }, `${v.name} · ${v.lang}`))));
     }
     voiceSelect.replaceChildren(...groups);
