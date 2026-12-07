@@ -1,6 +1,6 @@
 // Openings: course library, course pages, Learn (guided line playback), Practice / Review (SM-2 spaced
 // repetition per line), master-games Explorer and the full named-opening Catalog.
-import { h, icon, toast, sheet, segmented, avatar, progressRing } from '/js/ui.js';
+import { h, icon, toast, sheet, segmented, avatar, progressRing, formatCoachText, coachVoicePill } from '/js/ui.js';
 import { Board, START_FEN } from '/js/board.js';
 import { Chess } from '/js/vendor/chess.js';
 import { store } from '/js/store.js';
@@ -277,20 +277,26 @@ async function puzzleSlug(course) {
 }
 
 function coachBubble(avatarSrc) {
+  let rawText = '';
+  const av = avatar(avatarSrc, 40);
+  const pill = coachVoicePill({ voice, store, getText: () => rawText, label: 'Coach Elias' });
+  const unsub = voice.subscribe((st) => av.classList.toggle('speaking', st.speaking && st.text === rawText));
   const text = h('div', { class: 'op-bubble-text' });
   const kicker = h('div', { class: 'op-bubble-kicker' });
   const body = h('div', { class: 'op-bubble-body' });
-  text.append(kicker, body);
-  const el = h('div', { class: 'op-bubble' }, avatar(avatarSrc, 40), text);
+  text.append(pill.el, kicker, body);
+  const el = h('div', { class: 'op-bubble', dataset: { coachInline: '1' } }, av, text);
   return {
     el,
     set(k, t, kind = '') {
+      rawText = t || '';
       kicker.textContent = k || '';
       kicker.hidden = !k;
-      body.textContent = t || '';
+      body.replaceChildren(formatCoachText(rawText));
       text.className = `op-bubble-text ${kind}`;
     },
-    get text() { return body.textContent; },
+    destroy() { pill.destroy(); unsub(); },
+    get text() { return rawText; },
   };
 }
 
@@ -794,9 +800,9 @@ async function renderLearn(root, params) {
     btn('last', 'End', () => jump(n)));
 
   function speak(text) {
-    if (ui.learnMuted || !text) return Promise.resolve();
-    const est = 1500 + text.length * 75; // fallback if the speech engine never reports the end
-    return Promise.race([voice.speak(text), sleep(est)]);
+    if (!text) return Promise.resolve();
+    if (ui.learnMuted) return voice.readPause(text, { inline: true, minMs: 1400, msPerWord: 260, maxMs: 5500 });
+    return voice.readPause(text, { inline: true });
   }
 
   function noteFor(p) {
@@ -899,6 +905,7 @@ async function renderLearn(root, params) {
   return () => {
     ++token;
     pause();
+    bubble.destroy();
     voice.stop();
     board.destroy();
   };
@@ -1041,7 +1048,7 @@ async function practiceSession(root, { title, back, items: initialItems }) {
       if (alt) bubble.set('Also in this course', `${mv.san} is the ${alt.name}, but here we're practising the ${item.line.name}. Play ${exp.san}.`);
       else {
         bubble.set('Not quite', `${mv.san} isn't the move here. The book move is ${exp.san} — play it to continue.`, 'op-bad');
-        voice.speak(`Not quite. The move is ${spokenSan(exp.san, sColor)}.`);
+        voice.speak(`Not quite. The move is ${spokenSan(exp.san, sColor)}.`, { inline: true });
       }
     }, 10);
     later(() => {
@@ -1092,7 +1099,7 @@ async function practiceSession(root, { title, back, items: initialItems }) {
     const text = `${q === 5 ? 'You played every move from memory.' : `${errors} mistake${errors === 1 ? '' : 's'} this time.`} Next review ${fmtDue(srs.due)}.`;
     bubble.set(title, text, q === 5 ? 'op-good' : q === 1 ? 'op-bad' : '');
     sound.play(q === 5 ? 'correct' : 'notify');
-    voice.speak(`${title} ${q === 5 ? '' : `${errors} mistake${errors === 1 ? '' : 's'}.`}`);
+    voice.speak(`${title} ${q === 5 ? '' : `${errors} mistake${errors === 1 ? '' : 's'}.`}`, { inline: true });
     const last = cur >= items.length - 1;
     actions.replaceChildren(
       h('button', { class: 'btn btn-primary', onclick: () => (last ? summary() : startItem(cur + 1)) }, last ? 'Finish' : 'Next line'),
@@ -1143,6 +1150,7 @@ async function practiceSession(root, { title, back, items: initialItems }) {
 
   return () => {
     clearTimers();
+    bubble.destroy();
     voice.stop();
     board.destroy();
   };

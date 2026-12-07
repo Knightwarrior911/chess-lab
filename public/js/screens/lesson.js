@@ -1,6 +1,6 @@
 // Lesson player (/lesson/:id) plus the coach-section helpers shared by coach.js and masters.js:
 // lesson index/progress helpers and PlaySession (play a position out against Stockfish with a goal).
-import { h, icon, avatar, toast, confirmDialog } from '/js/ui.js';
+import { h, icon, avatar, toast, confirmDialog, formatCoachText, coachVoicePill } from '/js/ui.js';
 import { Board } from '/js/board.js';
 import { Chess } from '/js/vendor/chess.js';
 import { Engine, botMove, strengthFor } from '/js/engine.js';
@@ -69,11 +69,10 @@ export function boardSettings() {
   return { showCoords: s.coords !== false, showLegal: s.legal !== false, autoQueen: !!s.autoQueen };
 }
 
-/** Speak but never hang: resolves when speech ends or after a time bound proportional to the text. */
+/** Speak with safe timeout when voice is ON, or pause at a comfortable reading pace when muted. */
 export function speakBounded(text, extraMs = 0) {
   if (!text) return Promise.resolve();
-  const bound = Math.max(2500, text.split(/\s+/).length * 420) + extraMs;
-  return Promise.race([voice.speak(text), sleep(bound)]);
+  return voice.readPause(text, { inline: true, extraMs });
 }
 
 export function sanMove(fen, san) {
@@ -355,8 +354,12 @@ async function renderLesson(root, { id }, query = {}) {
   const progress = h('div', { class: 'lesson-progress' }, h('div', { class: 'lesson-progress-bar' }, progFill), progText);
   const boardEl = h('div', { class: 'lesson-board' });
   const bubbleText = h('div', { class: 'lesson-bubble-text' });
-  const bubble = h('div', { class: 'lesson-bubble' }, bubbleText);
-  const coachRow = h('div', { class: 'lesson-coach' }, avatar(coach.avatar, 44), bubble);
+  let spokenText = '';
+  const coachAv = avatar(coach.avatar, 44);
+  const voicePill = coachVoicePill({ voice, store, getText: () => spokenText, label: coach.name || 'Coach Elias' });
+  const unsubVoice = voice.subscribe((st) => coachAv.classList.toggle('speaking', st.speaking && st.text === spokenText));
+  const bubble = h('div', { class: 'lesson-bubble' }, voicePill.el, bubbleText);
+  const coachRow = h('div', { class: 'lesson-coach', dataset: { coachInline: '1' } }, coachAv, bubble);
   const extra = h('div', { class: 'lesson-extra' });
   const actions = h('div', { class: 'lesson-actions' });
   const panel = h('div', { class: 'lesson-panel' }, coachRow, extra, actions);
@@ -372,18 +375,17 @@ async function renderLesson(root, { id }, query = {}) {
   let idx = 0;
   let token = 0;
   let play = null;
-  let spokenText = '';
   let finished = false;
   const timers = new Set();
   const later = (fn, ms) => { const t = setTimeout(() => { timers.delete(t); fn(); }, ms); timers.add(t); return t; };
 
   function say(text, { speak = true, kind = '' } = {}) {
-    bubbleText.textContent = text || '';
-    bubble.className = `lesson-bubble${kind ? ' ' + kind : ''}`;
     spokenText = text || '';
-    if (speak && text) voice.speak(text);
+    bubbleText.replaceChildren(formatCoachText(spokenText));
+    bubble.className = `lesson-bubble${kind ? ' ' + kind : ''}`;
+    if (speak && spokenText) voice.speak(spokenText, { inline: true });
   }
-  function replayVoice() { if (spokenText) voice.speak(spokenText); }
+  function replayVoice() { if (spokenText) voice.speak(spokenText, { inline: true }); }
   function setActions(...btns) { actions.replaceChildren(...btns.flat().filter(Boolean)); }
   const btn = (label, onclick, kind = 'secondary', extraCls = '') => h('button', { class: `btn btn-${kind} ${extraCls}`, onclick }, label);
   const nextBtn = (label = 'Next') => btn([label, icon('chevron', 18)], () => goStep(idx + 1), 'primary', 'lesson-next');
@@ -480,6 +482,7 @@ async function renderLesson(root, { id }, query = {}) {
         const note = p > 0 ? notes[p - 1] : null;
         if (note) say(note, { speak: speakNote });
         else if (p === 0) say(step.say || '', { speak: false });
+        if (notes[p]) voice.prefetch(notes[p]);
         renderStrip();
         prevB.disabled = p === 0;
         nextB.disabled = p >= sans.length;
@@ -774,7 +777,7 @@ async function renderLesson(root, { id }, query = {}) {
     restartBtn.hidden = true;
     screen.append(view);
     spokenText = praise + (nextMeta ? ` Next up: ${nextMeta.title}.` : '');
-    voice.speak(spokenText);
+    voice.speak(spokenText, { inline: true });
   }
   const stat = (v, l) => h('div', { class: 'lesson-stat' }, h('div', { class: 'v' }, v), h('div', { class: 'l' }, l));
   function restore() {
@@ -804,6 +807,8 @@ async function renderLesson(root, { id }, query = {}) {
   goStep(startAt);
 
   return () => {
+    voicePill.destroy();
+    unsubVoice();
     teardownStep();
     board.destroy();
   };

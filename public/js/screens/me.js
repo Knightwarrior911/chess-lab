@@ -1,5 +1,5 @@
 // Profile & stats, game archive, settings & cloud sync.
-import { h, icon, toast, toggle, segmented, confirmDialog, sheet } from '/js/ui.js';
+import { h, icon, avatar, toast, toggle, segmented, confirmDialog, sheet, formatCoachText, coachVoicePill } from '/js/ui.js';
 import { store } from '/js/store.js';
 import { voice } from '/js/voice.js';
 import { sound } from '/js/sound.js';
@@ -62,7 +62,7 @@ function achievementsFor(state, bots) {
     ['Rush 20', Math.max(p.rush?.['3'] || 0, p.rush?.['5'] || 0) >= 20],
     ['10 lessons', lessonsDone >= 10],
     ['50 lessons', lessonsDone >= 50],
-    ['All lessons', lessonsDone >= 200],
+    ['All lessons', lessonsDone >= 180],
     ['10 lines', linesLearned >= 10],
     ['50 lines', linesLearned >= 50],
   ];
@@ -158,31 +158,89 @@ function renderSettings(root) {
   const S = (k) => store.get(`settings.${k}`);
   const set = (k) => (v) => store.set(`settings.${k}`, v);
 
+  const sampleText = 'Hi, I am Coach Elias. Nf3 develops smoothly toward the center, and O-O keeps your king safe.';
   const voiceSelect = h('select', { class: 'select', 'aria-label': 'Coach voice' });
   const fillVoices = () => {
     const list = voice.voices();
     const current = S('voiceName') || '';
-    voiceSelect.replaceChildren(h('option', { value: '' }, 'Automatic (best available)'),
-      ...list.map((v) => h('option', { value: v.name, selected: v.name === current }, `${v.name} · ${v.lang}${v.quality ? ` · ${v.quality}` : ''}`)));
+    const neural = list.filter((v) => v.quality === 'neural');
+    const device = list.filter((v) => v.quality !== 'neural');
+    const groups = [h('option', { value: '', selected: !current }, 'Automatic — Elias (HD Neural)')];
+    if (neural.length) {
+      groups.push(h('optgroup', { label: 'Natural Neural Voices (HD)' },
+        neural.map((v) => h('option', { value: v.id, selected: v.id === current }, `${v.name} · ${v.style}`))));
+    }
+    if (device.length) {
+      groups.push(h('optgroup', { label: 'On-Device Offline Voices' },
+        device.map((v) => h('option', { value: v.id, selected: v.id === current || v.name === current }, `${v.name} · ${v.lang}`))));
+    }
+    voiceSelect.replaceChildren(...groups);
   };
   fillVoices();
   setTimeout(fillVoices, 600);
-  voiceSelect.addEventListener('change', () => { store.set('settings.voiceName', voiceSelect.value || null); voice.setVoice(voiceSelect.value || null); });
-  const rate = h('input', { type: 'range', class: 'range', min: 0.7, max: 1.4, step: 0.05, value: S('voiceRate') || 1, 'aria-label': 'Speech rate' });
-  rate.addEventListener('change', () => store.set('settings.voiceRate', Number(rate.value)));
+  voiceSelect.addEventListener('change', () => {
+    store.set('settings.voiceName', voiceSelect.value || null);
+    voice.setVoice(voiceSelect.value || null);
+  });
+
+  const rateVal = h('span', { class: 'pill' }, `${(Number(S('voiceRate')) || 1).toFixed(2)}×`);
+  const rate = h('input', { type: 'range', class: 'range', min: 0.75, max: 1.35, step: 0.05, value: S('voiceRate') || 1, 'aria-label': 'Speech rate' });
+  rate.addEventListener('input', () => { rateVal.textContent = `${Number(rate.value).toFixed(2)}×`; });
+  rate.addEventListener('change', () => { store.set('settings.voiceRate', Number(rate.value)); voice.setRate(Number(rate.value)); });
+
+  const previewAvatar = avatar('/img/coach.svg', 42);
+  const voicePill = coachVoicePill({ voice, store, getText: () => sampleText, label: 'Coach Elias · Preview' });
+  const previewCard = h('div', { class: 'voice-preview', dataset: { coachInline: '1' } },
+    previewAvatar,
+    h('div', { class: 'voice-preview-text' }, voicePill.el, h('div', null, formatCoachText(sampleText))),
+  );
+  const unsubPreview = voice.subscribe((st) => {
+    previewAvatar.classList.toggle('speaking', st.speaking && st.text === sampleText);
+  });
+
+  const THEMES = [
+    { id: 'green', label: 'Classic', l: '#ebecd0', d: '#739552' },
+    { id: 'brown', label: 'Wood', l: '#f0d9b5', d: '#b58863' },
+    { id: 'walnut', label: 'Walnut', l: '#e8d3b3', d: '#8a5a3c' },
+    { id: 'blue', label: 'Slate', l: '#dee3e6', d: '#7d9ab0' },
+    { id: 'grey', label: 'Stone', l: '#e2e2e0', d: '#868684' },
+    { id: 'purple', label: 'Royal', l: '#f0eef7', d: '#8877b7' },
+  ];
+  const curTheme = S('boardTheme') || 'green';
+  const swatchBtns = THEMES.map((t) => h('button', {
+    class: `theme-swatch${curTheme === t.id ? ' active' : ''}`,
+    type: 'button',
+    onclick: () => {
+      set('boardTheme')(t.id);
+      swatchBtns.forEach((b, idx) => b.classList.toggle('active', THEMES[idx].id === t.id));
+    },
+  },
+  h('span', { class: 'theme-swatch-sq' },
+    h('i', { style: { background: t.l } }), h('i', { style: { background: t.d } }),
+    h('i', { style: { background: t.d } }), h('i', { style: { background: t.l } })),
+  h('span', t.label)));
 
   body.append(
-    h('div', { class: 'section-title' }, 'Coach voice'),
+    h('div', { class: 'section-title' }, 'Coach voice & visual text'),
     h('div', { class: 'card stack' },
-      toggle('Speak coach comments', S('voice') !== false, set('voice')),
+      toggle('Speak coach comments aloud', S('voice') !== false, set('voice')),
+      toggle('Show live coach captions', S('captions') !== false, set('captions')),
       h('div', { class: 'field-label' }, 'Voice'), voiceSelect,
-      h('div', { class: 'field-label' }, 'Speaking speed'), rate,
-      h('button', { class: 'btn btn-secondary', onclick: () => { voice.unlock(); voice.speak('Hi, I am Coach Elias. Knight to f3 is a flexible developing move, and castles kingside keeps your king safe.'); } }, icon('volume', 20), 'Test voice'),
-      h('div', { class: 'muted', style: { fontSize: '12.5px' } }, 'Tip: on iPhone, download an Enhanced or Premium English voice in Settings → Accessibility → Spoken Content → Voices for a more natural coach.')),
+      h('div', { class: 'field-label' }, h('span', 'Speaking speed'), rateVal), rate,
+      previewCard,
+      h('button', {
+        class: 'btn btn-secondary',
+        onclick: () => {
+          voice.unlock();
+          if (!voice.enabled) { store.set('settings.voice', true); voice.setEnabled(true); }
+          voice.speak(sampleText, { inline: true });
+        },
+      }, icon('volume', 19), 'Test coach voice'),
+      h('div', { class: 'muted', style: { fontSize: '12.5px', lineHeight: '1.42' } }, 'Uses natural neural HD voices when online (cached for instant replay) and falls back automatically to on-device speech offline. Visual text is always shown so you can train silently anytime.')),
     h('div', { class: 'section-title' }, 'Board'),
     h('div', { class: 'card stack' },
       h('div', { class: 'field-label' }, 'Board theme'),
-      segmented([{ value: 'green', label: 'Green' }, { value: 'brown', label: 'Brown' }, { value: 'blue', label: 'Blue' }, { value: 'grey', label: 'Grey' }, { value: 'purple', label: 'Purple' }], S('boardTheme') || 'green', set('boardTheme')),
+      h('div', { class: 'theme-swatches' }, swatchBtns),
       toggle('Show coordinates', S('coords') !== false, set('coords')),
       toggle('Show legal moves', S('legal') !== false, set('legal')),
       toggle('Always promote to queen', !!S('autoQueen'), set('autoQueen')),
@@ -199,6 +257,8 @@ function renderSettings(root) {
       h('button', { class: 'btn btn-danger', onclick: resetSheet }, 'Reset progress…')),
     h('div', { class: 'muted', style: { textAlign: 'center', fontSize: '12px', margin: '18px 0 6px' } }, 'Chess Lab · Stockfish 19 (GPLv3) · Puzzles & openings: Lichess open data (CC0)'),
   );
+
+  return () => { voicePill.destroy(); unsubPreview(); };
 }
 
 function syncCard() {

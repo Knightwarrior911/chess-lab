@@ -1,5 +1,5 @@
 // Master games: library (/masters), collection (/masters/:collection), guess-the-move + replay (/masters/:collection/:gameId).
-import { h, icon, avatar, badge, segmented, toggle, CLASSIFICATIONS } from '/js/ui.js';
+import { h, icon, avatar, badge, segmented, toggle, CLASSIFICATIONS, formatCoachText, coachVoicePill } from '/js/ui.js';
 import { Board } from '/js/board.js';
 import { Chess } from '/js/vendor/chess.js';
 import { Engine, formatScore } from '/js/engine.js';
@@ -247,19 +247,26 @@ async function renderGame(root, { collection, gameId }, query) {
     const top = h('div', { class: 'masters-top' });
     const boardEl = h('div', { class: 'lesson-board' });
     const bubbleText = h('div', { class: 'lesson-bubble-text' });
-    const bubble = h('div', { class: 'lesson-bubble' }, bubbleText);
+    let spoken = '';
+    const coachAv = avatar(coach.avatar, 40);
+    const pill = coachVoicePill({ voice, store, getText: () => spoken, label: coach.name || 'Coach Elias' });
+    const unsub = voice.subscribe((st) => coachAv.classList.toggle('speaking', st.speaking && st.text === spoken));
+    const bubble = h('div', { class: 'lesson-bubble' }, pill.el, bubbleText);
     const extra = h('div', { class: 'lesson-extra' });
     const actions = h('div', { class: 'lesson-actions' });
     root.append(h('div', { class: 'screen lesson-screen masters-play' }, header,
       h('div', { class: 'lesson-stage' }, top, h('div', { class: 'lesson-board-wrap' }, boardEl),
-        h('div', { class: 'lesson-panel' }, h('div', { class: 'lesson-coach' }, avatar(coach.avatar, 40), bubble), extra, actions))));
+        h('div', { class: 'lesson-panel' }, h('div', { class: 'lesson-coach', dataset: { coachInline: '1' } }, coachAv, bubble), extra, actions))));
     const board = new Board(boardEl, { fen: fens[0], interactive: 'none', ...boardSettings() });
-    let spoken = '';
     const say = (text, { kind = '', speak = true } = {}) => {
-      bubbleText.textContent = text; bubble.className = `lesson-bubble${kind ? ' ' + kind : ''}`; spoken = text;
-      if (speak) voice.speak(text);
+      spoken = text || '';
+      bubbleText.replaceChildren(formatCoachText(spoken));
+      bubble.className = `lesson-bubble${kind ? ' ' + kind : ''}`;
+      if (speak && spoken) voice.speak(spoken, { inline: true });
     };
-    return { header, top, board, say, extra, actions, replay: () => spoken && voice.speak(spoken) };
+    const origDestroy = board.destroy.bind(board);
+    board.destroy = () => { pill.destroy(); unsub(); origDestroy(); };
+    return { header, top, board, say, extra, actions, replay: () => spoken && voice.speak(spoken, { inline: true }) };
   }
 
   // ---------------- Guess the move

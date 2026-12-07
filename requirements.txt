@@ -3,3 +3,4 @@ chess==1.11.2
 zstandard==0.26.0
 requests==2.34.2
 Pillow==13.0.0
+edge-tts==7.4.2

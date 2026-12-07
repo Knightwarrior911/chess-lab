@@ -1,7 +1,8 @@
 // Analysis board (/analysis?fen=&moves=&orient=&ply=): eval bar, 3 engine lines, explorer, explain, FEN/PGN tools.
 import { Chess, validateFen } from '/js/vendor/chess.js';
 import { Board, START_FEN } from '/js/board.js';
-import { h, icon, toast, sheet, segmented, toggle } from '/js/ui.js';
+import { h, icon, toast, sheet, segmented, toggle, formatCoachText, coachVoicePill } from '/js/ui.js';
+import { store } from '/js/store.js';
 import { Engine, formatScore } from '/js/engine.js';
 import { describePosition, threats as threatsOf } from '/js/explain.js';
 import { voice } from '/js/voice.js';
@@ -79,6 +80,7 @@ async function render(root, params, query) {
   let depth = 0;
   let searchToken = 0;
   let explainCache = null;
+  let explainPill = null;
   const engine = Engine.shared();
   const fenAt = (i) => (i === 0 ? startFen : moves[i - 1].fen);
 
@@ -314,13 +316,17 @@ async function render(root, params, query) {
       explainCache = { text: `${d.text} ${side} to move: ${t.text}`, items: d.items, threat: t };
     }
     const e = explainCache;
+    explainPill?.destroy();
+    explainPill = coachVoicePill({ voice, store, getText: () => e.text, label: coach?.name || 'Coach Elias' });
     setKids(panel,
-      h('div', { class: 'rv-step-bubble an-explain' },
-        h('span', { class: 'avatar', style: { width: '40px', height: '40px', borderRadius: '8px' } }, h('img', { src: coach?.avatar || '/img/coach.svg', alt: '' })),
-        h('div', { class: 'rv-step-text' }, e.text,
+      h('div', { class: 'rv-step-bubble an-explain', dataset: { coachInline: '1' } },
+        h('span', { class: 'avatar', style: { width: '40px', height: '40px', borderRadius: '10px' } }, h('img', { src: coach?.avatar || '/img/coach.svg', alt: '' })),
+        h('div', { class: 'rv-step-text' },
+          explainPill.el,
+          h('div', null, formatCoachText(e.text)),
           h('div', { class: 'play-bubble-items' }, e.items.map((it) => h('div', { class: 'play-bubble-item' }, h('span', { class: 'muted' }, it.label), h('span', it.value)))))),
       h('div', { class: 'rv-step-actions' },
-        h('button', { class: 'btn btn-secondary btn-sm', onclick: () => voice.speak(e.text) }, icon('volume', 18), 'Read aloud'),
+        h('button', { class: 'btn btn-secondary btn-sm', onclick: () => { voice.unlock(); voice.speak(e.text, { inline: true }); } }, icon('volume', 18), 'Read aloud'),
         h('button', { class: 'btn btn-secondary btn-sm', onclick: () => { board.setArrows(e.threat.arrows || []); board.setMarks(e.threat.marks || []); } }, 'Show threats')),
     );
   }
@@ -376,6 +382,7 @@ async function render(root, params, query) {
 
   return () => {
     destroyed = true;
+    explainPill?.destroy();
     searchToken++;
     explorerToken++;
     engine.stop();

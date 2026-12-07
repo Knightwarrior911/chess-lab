@@ -4,7 +4,9 @@ this process only answers /api/*. For local development, scripts/admin.py
 serve turns on CHESS_LOCAL_HTTP so this same app also serves public/.
 """
 
+from collections import OrderedDict
 from datetime import timedelta
+import asyncio
 import hashlib
 import hmac
 import mimetypes
@@ -17,12 +19,29 @@ from werkzeug.exceptions import HTTPException
 
 import state
 
+try:
+    import edge_tts
+except ImportError:  # pragma: no cover - optional in bare environments
+    edge_tts = None
+
 ROOT = Path(__file__).resolve().parent
 PUBLIC = ROOT / "public"
 LOCAL_HTTP = os.environ.get("CHESS_LOCAL_HTTP") == "1" and not os.environ.get("VERCEL")
 STATE_BODY_LIMIT = 5 * 1024 * 1024
 SMALL_BODY_LIMIT = 8 * 1024
-OPEN_PATHS = {"/api/health", "/api/login", "/api/session", "/api/logout"}
+OPEN_PATHS = {"/api/health", "/api/login", "/api/session", "/api/logout", "/api/tts"}
+DEFAULT_TTS_VOICE = "en-US-AndrewMultilingualNeural"
+ALLOWED_TTS_VOICES = {
+    "en-US-AndrewMultilingualNeural",
+    "en-GB-RyanNeural",
+    "en-US-BrianMultilingualNeural",
+    "en-GB-SoniaNeural",
+    "en-US-EmmaMultilingualNeural",
+    "en-AU-WilliamNeural",
+}
+TTS_MAX_CHARS = 900
+TTS_CACHE_MAX = 64
+_tts_cache: "OrderedDict[tuple[str, str, str], bytes]" = OrderedDict()
 MIME_OVERRIDES = {
     ".wasm": "application/wasm",
     ".webmanifest": "application/manifest+json",
@@ -88,7 +107,8 @@ def protect():
 
 @app.after_request
 def security_headers(response):
-    response.headers["Cache-Control"] = "no-store"
+    if "Cache-Control" not in response.headers:
+        response.headers["Cache-Control"] = "no-store"
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["Referrer-Policy"] = "same-origin"
@@ -182,6 +202,67 @@ def put_state():
         current, current_etag = state.load_state()
         return jsonify(state=current, etag=current_etag), 409
     return jsonify(etag=new_etag)
+
+
+# ---- neural coach voice (TTS) -------------------------------------------
+
+async def _synthesize_edge_tts(text: str, voice_id: str, rate_str: str) -> bytes:
+    comm = edge_tts.Communicate(text, voice=voice_id, rate=rate_str)
+    chunks = []
+    async for msg in comm.stream():
+        if msg.get("type") == "audio" and msg.get("data"):
+            chunks.append(msg["data"])
+    return b"".join(chunks)
+
+
+def synthesize_tts(text: str, voice_id: str, rate_str: str) -> bytes:
+    if edge_tts is None:
+        raise RuntimeError("Neural TTS engine is not installed.")
+    return asyncio.run(_synthesize_edge_tts(text, voice_id, rate_str))
+
+
+@app.post("/api/tts")
+def tts():
+    body = json_body()
+    raw_text = body.get("text", "")
+    if not isinstance(raw_text, str):
+        raise ValueError("text must be a string")
+    text = " ".join(raw_text.split()).strip()
+    if not text:
+        raise ValueError("text must not be empty")
+    if len(text) > TTS_MAX_CHARS:
+        text = text[:TTS_MAX_CHARS].rsplit(" ", 1)[0] or text[:TTS_MAX_CHARS]
+
+    voice_id = body.get("voice") or DEFAULT_TTS_VOICE
+    if not isinstance(voice_id, str) or voice_id not in ALLOWED_TTS_VOICES:
+        voice_id = DEFAULT_TTS_VOICE
+
+    try:
+        rate_val = float(body.get("rate", 1.0))
+    except (TypeError, ValueError):
+        rate_val = 1.0
+    rate_val = max(0.7, min(1.4, rate_val))
+    pct = int(round((rate_val - 1.0) * 100))
+    rate_str = f"{pct:+d}%"
+
+    cache_key = (voice_id, rate_str, text)
+    audio = _tts_cache.get(cache_key)
+    if audio is not None:
+        _tts_cache.move_to_end(cache_key)
+    else:
+        try:
+            audio = synthesize_tts(text, voice_id, rate_str)
+        except Exception:
+            return jsonify(ok=False, error="Neural voice is temporarily unavailable."), 503
+        if not audio:
+            return jsonify(ok=False, error="Neural voice returned no audio."), 503
+        _tts_cache[cache_key] = audio
+        while len(_tts_cache) > TTS_CACHE_MAX:
+            _tts_cache.popitem(last=False)
+
+    resp = Response(audio, mimetype="audio/mpeg")
+    resp.headers["Cache-Control"] = "private, max-age=86400"
+    return resp
 
 
 # ---- local static hosting (dev only; production is served by the CDN) ----

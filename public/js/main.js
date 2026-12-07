@@ -1,5 +1,5 @@
 // App entry: loads screen modules, routes the hash, renders the tab bar, applies settings.
-import { h, icon, toast } from '/js/ui.js';
+import { h, icon, avatar, toast, formatCoachText, voiceWave } from '/js/ui.js';
 import { store } from '/js/store.js';
 import { sound } from '/js/sound.js';
 import { voice } from '/js/voice.js';
@@ -58,6 +58,7 @@ async function render(fullPath) {
   }
   cleanup = null;
   voice.stop();
+  voice.dismissCaption();
   view.replaceChildren();
   if (!found) {
     navigate('/', { replace: true });
@@ -92,8 +93,91 @@ function applySettings() {
   document.documentElement.dataset.boardTheme = s.boardTheme || 'green';
   sound.setEnabled(s.sound !== false);
   voice.setEnabled(s.voice !== false);
-  if (s.voiceName) voice.setVoice(s.voiceName);
+  voice.setCaptions(s.captions !== false);
+  voice.setVoice(s.voiceName || null);
   voice.setRate(s.voiceRate || 1);
+}
+
+/**
+ * Global floating visual Coach Caption bar: ensures that whenever Coach Elias speaks on a screen
+ * without a visible inline coach bubble (or when forced, e.g., Settings voice test), users with
+ * audio muted still see the full formatted coach commentary and can toggle audio in one tap.
+ */
+function mountLiveCaption() {
+  const statusEl = h('span', { class: 'cc-status' });
+  const textEl = h('div', { class: 'cc-text' });
+  const muteBtn = h('button', {
+    class: 'cc-btn',
+    type: 'button',
+    'aria-label': 'Toggle coach voice',
+    onclick: () => {
+      voice.unlock();
+      const next = !voice.enabled;
+      store.set('settings.voice', next);
+      voice.setEnabled(next);
+      if (next && voice.state.text) voice.speak(voice.state.text, { forceCaption: voice.state.forceCaption, inline: voice.state.inline });
+    },
+  });
+  const closeBtn = h('button', {
+    class: 'cc-btn',
+    type: 'button',
+    'aria-label': 'Dismiss caption',
+    onclick: () => { clearTimeout(hideTimer); bar.classList.remove('show'); voice.dismissCaption(); },
+  }, icon('close', 15));
+
+  const av = avatar('/img/coach.svg', 34);
+  const bar = h('aside', { class: 'coach-caption', role: 'status', 'aria-live': 'polite' },
+    av,
+    h('div', { class: 'cc-body' },
+      h('div', { class: 'cc-head' }, h('span', { class: 'cc-name' }, 'Coach Elias'), statusEl),
+      textEl,
+    ),
+    h('div', { class: 'cc-actions' }, muteBtn, closeBtn),
+  );
+  document.getElementById('app').appendChild(bar);
+
+  let hideTimer = 0;
+  let lastId = -1;
+
+  voice.subscribe((st) => {
+    const hasInline = !st.forceCaption && (st.inline || !!view.querySelector('[data-coach-inline]'));
+    const shouldShow = !!st.text && (st.forceCaption || (st.captions && !hasInline));
+
+    if (!shouldShow) {
+      clearTimeout(hideTimer);
+      bar.classList.remove('show');
+      return;
+    }
+
+    if (st.id !== lastId) {
+      lastId = st.id;
+      textEl.replaceChildren(formatCoachText(st.text));
+    }
+
+    av.classList.toggle('speaking', st.speaking);
+    muteBtn.replaceChildren(icon(st.enabled ? 'volume' : 'volume-off', 16));
+    muteBtn.classList.toggle('muted', !st.enabled);
+
+    if (!st.enabled) {
+      statusEl.replaceChildren(h('span', { class: 'cc-badge muted' }, 'Audio off · Reading'));
+    } else if (st.loading) {
+      statusEl.replaceChildren(h('span', { class: 'cc-badge' }, 'Connecting…'));
+    } else if (st.speaking) {
+      statusEl.replaceChildren(h('span', { class: 'cc-badge live' }, voiceWave(), st.source === 'neural' ? 'HD Voice' : 'Speaking'));
+    } else {
+      statusEl.replaceChildren(h('span', { class: 'cc-badge' }, 'Coach note'));
+    }
+
+    bar.classList.toggle('has-tabbar', !tabbar.hidden);
+    bar.classList.add('show');
+
+    clearTimeout(hideTimer);
+    if (!st.speaking && !st.loading) {
+      const words = st.text.split(/\s+/).length;
+      const ms = st.enabled ? 3800 : Math.max(4800, Math.min(9500, 2400 + words * 280));
+      hideTimer = setTimeout(() => bar.classList.remove('show'), ms);
+    }
+  });
 }
 
 function unlockOnce() {
@@ -109,6 +193,7 @@ async function boot() {
   applySettings();
   store.subscribe(applySettings);
   unlockOnce();
+  mountLiveCaption();
   const loaded = await Promise.allSettled(SCREENS.map((name) => import(`/js/screens/${name}.js`)));
   loaded.forEach((res, i) => {
     if (res.status === 'fulfilled') {

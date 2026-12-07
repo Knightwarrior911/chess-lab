@@ -220,7 +220,7 @@ const ICON_PATHS = {
   home: 'M4 11.5 12 4l8 7.5M6 10v9.5a.5.5 0 0 0 .5.5H10v-6h4v6h3.5a.5.5 0 0 0 .5-.5V10',
   coach: 'M12 3a4 4 0 1 1 0 8 4 4 0 0 1 0-8ZM4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1',
   bot: 'M9 7V4h6v3M5 9h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1ZM9 13v2M15 13v2M4 12H2M22 12h-2',
-  puzzle: 'M9 4h3v2.2a1.4 1.4 0 0 0 2.4 1L16 6v3h-2.2a1.4 1.4 0 0 0-1 2.4L14 13h-3v-2.2a1.4 1.4 0 0 0-2.4-1L7 11v-3h2.2a1.4 1.4 0 0 0 1-2.4L9 4Z M5 13h3v2.2a1.4 1.4 0 0 1-2.4 1L4 18v2h3v-2.2a1.4 1.4 0 0 1 2.4-1L11 18',
+  puzzle: 'M14 4a2 2 0 1 1 2 2v3h3a2 2 0 1 1 0 4h-3v5a1 1 0 0 1-1 1h-4v-2a2 2 0 1 0-4 0v2H5a1 1 0 0 1-1-1v-4h2a2 2 0 1 0 0-4H4V7a1 1 0 0 1 1-1h5V4a2 2 0 0 1 4 0Z',
   book: 'M5 4.5A1.5 1.5 0 0 1 6.5 3H19v16H6.5A1.5 1.5 0 0 0 5 20.5V4.5ZM19 19h-12a1.5 1.5 0 0 0 0 3',
   user: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4 21a8 8 0 0 1 16 0',
   back: 'M15 18l-6-6 6-6',
@@ -230,7 +230,7 @@ const ICON_PATHS = {
   redo: 'M16 7l4 4-4 4M20 11H10a6 6 0 0 0 0 12h2',
   play: 'M7 4l13 8-13 8V4Z',
   pause: 'M7 4h4v16H7zM13 4h4v16h-4z',
-  settings: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM4.6 13.5l-1.1.6 1 1.7 1.2-.4a7.9 7.9 0 0 0 1.8 1l.2 1.3h2l.2-1.3a7.9 7.9 0 0 0 1.8-1l1.2.4 1-1.7-1.1-.6a8 8 0 0 0 0-2l1.1-.6-1-1.7-1.2.4a7.9 7.9 0 0 0-1.8-1L10.9 3h-2l-.2 1.3a7.9 7.9 0 0 0-1.8 1l-1.2-.4-1 1.7 1.1.6a8 8 0 0 0 0 2Z',
+  settings: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.08a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z',
   star: 'M12 3l2.6 5.6 6.1.6-4.6 4.1 1.3 6-5.4-3.2L6.6 19.3l1.3-6-4.6-4.1 6.1-.6L12 3Z',
   flame: 'M12 3s4 3.5 4 8a4 4 0 0 1-8 0c0-1 .5-2 1-2.5 0 1.5 1 2.5 2 1.5-1-2 0-4.5 1-7ZM8 15a4 4 0 0 0 8 0c0-1.5-.5-2.5-1-3.5.3 2-1 3-2 2 1-1.5.5-3.5-1-5-1 2.5-3 3.5-4 5.5Z',
   trophy: 'M8 4h8v4a4 4 0 0 1-8 0V4ZM5 5H3v2a4 4 0 0 0 4 4M19 5h2v2a4 4 0 0 1-4 4M10 15h4v2h-4zM8 21h8M11 17h2v4h-2z',
@@ -253,16 +253,116 @@ const ICON_PATHS = {
   prev: 'M15 6l-6 6 6 6',
   next: 'M9 6l6 6-6 6',
   last: 'M17 6v12M6 6l7 6-7 6',
+  captions: 'M4 6h16a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2ZM7 11h4M13 11h4M7 14h6M15 14h2',
+  history: 'M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2',
+  sparkles: 'M12 3l1.6 4.4L18 9l-4.4 1.6L12 15l-1.6-4.4L6 9l4.4-1.6L12 3ZM19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8L19 15Z',
+  crown: 'M3 18h18M4 15l2-9 6 4 6-4 2 9H4Z',
 };
 
 export function icon(name, size = 24) {
   const d = ICON_PATHS[name];
   const s = svg('svg', {
     class: `icon icon-${name}`, width: size, height: size, viewBox: '0 0 24 24',
-    fill: 'none', stroke: 'currentColor', 'stroke-width': 1.8, 'stroke-linecap': 'round', 'stroke-linejoin': 'round',
+    fill: 'none', stroke: 'currentColor', 'stroke-width': 1.85, 'stroke-linecap': 'round', 'stroke-linejoin': 'round',
   });
   if (d) {
     for (const seg of d.split(/(?=M)/).filter(Boolean)) s.appendChild(svg('path', { d: seg }));
   }
   return s;
+}
+
+// --------------------------------------------------- coach visual text ----
+
+// Matches unambiguous SAN moves (Nf3, Qxc7+, O-O, exd5, e8=Q#) and board squares (e4, f7)
+// without falsely matching ordinary English words.
+const MOVE_CHIP_RE = /\b(O-O-O|O-O|[NBRQK][a-h]?[1-8]?x?[a-h][1-8](?:=[QRBN])?[+#]?|[a-h]x[a-h][1-8](?:=[QRBN])?[+#]?|[a-h][1-8](?:=[QRBN])?[+#]?)\b/g;
+
+/** Returns a DocumentFragment with chess moves/squares styled as subtle inline pills. */
+export function formatCoachText(text) {
+  const frag = document.createDocumentFragment();
+  if (!text) return frag;
+  const str = String(text);
+  let last = 0;
+  MOVE_CHIP_RE.lastIndex = 0;
+  let m;
+  while ((m = MOVE_CHIP_RE.exec(str)) !== null) {
+    if (m.index > last) frag.appendChild(document.createTextNode(str.slice(last, m.index)));
+    frag.appendChild(h('span', { class: 'coach-move-chip' }, m[0]));
+    last = m.index + m[0].length;
+  }
+  if (last < str.length) frag.appendChild(document.createTextNode(str.slice(last)));
+  return frag;
+}
+
+/** Small animated 3-bar speaking equalizer element. */
+export function voiceWave() {
+  return h('span', { class: 'voice-wave', 'aria-hidden': 'true' }, h('i'), h('i'), h('i'));
+}
+
+/**
+ * Live audio/reading status pill placed in coach bubbles so muted users see clear visual
+ * feedback and can toggle voice or replay with a single tap.
+ */
+export function coachVoicePill({ voice, store, getText, label = 'Coach Elias' }) {
+  const nameEl = h('span', { class: 'coach-meta-name' }, label);
+  const pill = h('button', {
+    class: 'coach-voice-pill',
+    type: 'button',
+    'aria-label': 'Toggle or replay coach voice',
+  });
+  const row = h('div', { class: 'coach-meta-row' }, nameEl, pill);
+
+  const render = (st) => {
+    const txt = (getText?.() || '').trim();
+    const active = (st.speaking || st.loading) && (!txt || st.text === txt);
+    pill.classList.toggle('speaking', !!active && st.speaking);
+    pill.classList.toggle('loading', !!active && st.loading);
+    pill.classList.toggle('muted', !st.enabled);
+    if (!st.enabled) {
+      pill.replaceChildren(icon('volume-off', 13), h('span', 'Muted · Listen'));
+    } else if (active && st.loading) {
+      pill.replaceChildren(h('span', { class: 'coach-dot-pulse' }), h('span', 'Voice…'));
+    } else if (active && st.speaking) {
+      pill.replaceChildren(voiceWave(), h('span', 'Speaking'));
+    } else {
+      pill.replaceChildren(icon('volume', 13), h('span', 'Listen'));
+    }
+  };
+
+  pill.addEventListener('click', (e) => {
+    e.stopPropagation();
+    voice.unlock();
+    const txt = (getText?.() || '').trim();
+    if (!voice.enabled) {
+      store?.set?.('settings.voice', true);
+      voice.setEnabled(true);
+      if (txt) voice.speak(txt, { inline: true });
+      return;
+    }
+    if (voice.speaking) {
+      voice.stop();
+    } else if (txt) {
+      voice.speak(txt, { inline: true });
+    }
+  });
+
+  const unsub = voice.subscribe(render);
+  return { el: row, destroy: unsub, setLabel: (t) => { nameEl.textContent = t; } };
+}
+
+/** Opens a bottom sheet showing recent things Coach Elias said. */
+export function openCoachTranscript(voice) {
+  const items = voice.history || [];
+  const body = items.length
+    ? h('div', { class: 'coach-log-list' }, items.map((it) =>
+        h('div', { class: 'coach-log-item' },
+          h('div', { class: 'coach-log-text' }, formatCoachText(it.text)),
+          h('button', {
+            class: 'screen-header-btn coach-log-play',
+            'aria-label': 'Replay',
+            onclick: () => { voice.unlock(); voice.speak(it.text, { forceCaption: true }); },
+          }, icon('volume', 16)),
+        )))
+    : h('div', { class: 'muted', style: { padding: '12px 0', textAlign: 'center' } }, 'Coach Elias has not spoken yet this session.');
+  return sheet({ title: 'Coach transcript', body });
 }

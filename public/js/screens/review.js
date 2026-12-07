@@ -1,7 +1,7 @@
 // Game Review (/review?game=<id>&narrate=1): chess.com-style summary + move-by-move step-through.
 import { Chess } from '/js/vendor/chess.js';
 import { Board, START_FEN } from '/js/board.js';
-import { h, icon, avatar, toast, CLASSIFICATIONS } from '/js/ui.js';
+import { h, icon, avatar, toast, CLASSIFICATIONS, formatCoachText, coachVoicePill, openCoachTranscript } from '/js/ui.js';
 import { formatScore } from '/js/engine.js';
 import { reviewGame, winPct, KINDS } from '/js/analysis.js';
 import { store } from '/js/store.js';
@@ -272,8 +272,13 @@ async function render(root, params, query) {
     }
 
     // coach bubble
-    const speakBtn = h('button', { class: 'rv-speak', 'aria-label': 'Read aloud', onclick: () => voice.speak(src.summary) }, icon('volume', 18));
-    body.append(h('div', { class: 'rv-coach' }, avatar(coach.avatar, 44), h('div', { class: 'rv-coach-text' }, src.summary), speakBtn));
+    const sumAv = avatar(coach.avatar, 44);
+    const sumPill = coachVoicePill({ voice, store, getText: () => src.summary, label: coach.name || 'Coach Elias' });
+    const unsubSum = voice.subscribe((st) => sumAv.classList.toggle('speaking', st.speaking && st.text === src.summary));
+    body.append(h('div', { class: 'rv-coach', dataset: { coachInline: '1' } },
+      sumAv,
+      h('div', { class: 'rv-coach-text' }, sumPill.el, h('div', null, formatCoachText(src.summary)))));
+    view = () => { sumPill.destroy(); unsubSum(); };
 
     // players / accuracy / rating
     body.append(h('div', { class: 'card rv-players' },
@@ -375,7 +380,11 @@ async function render(root, params, query) {
     const moveList = h('div', { class: 'move-list play-moves' });
     const bubbleText = h('div', { class: 'rv-step-text' });
     const actions = h('div', { class: 'rv-step-actions' });
-    const panel = h('div', { class: 'rv-step-panel' }, h('div', { class: 'rv-step-bubble' }, avatar(coach.avatar, 40), bubbleText), actions);
+    let currentStepText = '';
+    const stepAv = avatar(coach.avatar, 40);
+    const stepPill = coachVoicePill({ voice, store, getText: () => currentStepText, label: coach.name || 'Coach Elias' });
+    const unsubStep = voice.subscribe((st) => stepAv.classList.toggle('speaking', st.speaking && st.text === currentStepText));
+    const panel = h('div', { class: 'rv-step-panel' }, h('div', { class: 'rv-step-bubble', dataset: { coachInline: '1' } }, stepAv, bubbleText), actions);
     const mkBtn = (ic, label, fn) => h('button', { class: 'play-bar-btn', onclick: fn }, icon(ic), h('span', label));
     const btnSummary = mkBtn('star', 'Summary', () => { stopNarration(); showSummary(); });
     const btnPrev = mkBtn('prev', 'Back', () => { stopNarration(); go(cur - 1); });
@@ -402,16 +411,18 @@ async function render(root, params, query) {
     requestAnimationFrame(() => board.resize());
 
     function setText(head, text, { kind = null, score = null, extra = null } = {}) {
+      currentStepText = text || '';
       setKids(bubbleText,
+        stepPill.el,
         head ? h('div', { class: 'rv-step-head' }, kind ? glyph(kind, 20) : null, h('span', head),
           score ? h('span', { class: `rv-step-eval${(score.mate != null ? score.mate > 0 : score.cp >= 0) ? ' white' : ''}` }, formatScore(score)) : null) : null,
-        h('div', text),
+        h('div', null, formatCoachText(text)),
         extra);
       panel.scrollTop = 0;
     }
 
     function speak(text) {
-      if (speakOn) return voice.speak(text);
+      if (speakOn) return voice.speak(text, { inline: true });
       return Promise.resolve();
     }
 
@@ -608,12 +619,7 @@ async function render(root, params, query) {
       runNarration(cur >= n ? 0 : cur);
     }
     async function say(text) {
-      const started = Date.now();
-      await voice.speak(text);
-      // when voice is off (or unavailable) give time to read
-      const readMs = 1200 + text.length * 38;
-      const left = readMs - (Date.now() - started);
-      if (left > 0 && !voice.speaking) await sleep(Math.min(left, 9000));
+      return voice.readPause(text, { inline: true });
     }
     async function runNarration(from) {
       const token = ++narrateToken;
@@ -655,6 +661,8 @@ async function render(root, params, query) {
       runNarration(0);
     }
     view = () => {
+      stepPill.destroy();
+      unsubStep();
       narrateToken++;
       stepToken++;
       narrating = false;

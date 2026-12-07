@@ -1,5 +1,5 @@
 // Home dashboard.
-import { h, icon, avatar, progressRing } from '/js/ui.js';
+import { h, icon, avatar, progressRing, formatCoachText, coachVoicePill } from '/js/ui.js';
 import { store } from '/js/store.js';
 import { voice } from '/js/voice.js';
 import { navigate } from '/js/router.js';
@@ -135,20 +135,34 @@ async function botCard() {
     h('span', { class: 'list-item-chevron' }, icon('chevron', 18)));
 }
 
-async function tipCard() {
+async function tipCard(cleanups) {
   const tips = await getJSON('/data/tips.json');
   if (!tips?.length) return null;
   const day = Math.floor(Date.now() / 86400000);
   let i = day % tips.length;
-  const text = h('div', { class: 'tip-text' }, tips[i]);
-  return h('div', { class: 'card tip-card' },
-    h('div', { style: { flex: 1 } }, h('div', { class: 'home-card-kicker', style: { marginBottom: '6px' } }, 'Coach tip'), text),
-    h('div', { class: 'stack', style: { gap: '4px' } },
-      h('button', { class: 'screen-header-btn', 'aria-label': 'Read tip aloud', onclick: () => voice.speak(text.textContent) }, icon('volume', 20)),
-      h('button', { class: 'screen-header-btn', 'aria-label': 'Next tip', onclick: () => { i = (i + 1) % tips.length; text.textContent = tips[i]; voice.stop(); } }, icon('refresh', 20))));
+  const text = h('div', { class: 'tip-text' }, formatCoachText(tips[i]));
+  const av = avatar('/img/coach.svg', 42);
+  const pill = coachVoicePill({ voice, store, getText: () => tips[i], label: 'Coach Elias · Tip' });
+  const unsub = voice.subscribe((st) => av.classList.toggle('speaking', st.speaking && st.text === tips[i]));
+  cleanups.push(() => { pill.destroy(); unsub(); });
+  return h('div', { class: 'card tip-card', dataset: { coachInline: '1' } },
+    av,
+    h('div', { style: { flex: 1, minWidth: 0 } },
+      pill.el,
+      text,
+      h('div', { class: 'tip-actions' },
+        h('button', {
+          class: 'btn btn-ghost btn-sm',
+          onclick: () => {
+            i = (i + 1) % tips.length;
+            text.replaceChildren(formatCoachText(tips[i]));
+            voice.stop();
+          },
+        }, icon('refresh', 15), 'Next tip'))));
 }
 
 async function renderHome(root) {
+  const cleanups = [];
   const name = store.get('profile.name') || 'You';
   const hour = new Date().getHours();
   const greet = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
@@ -191,11 +205,13 @@ async function renderHome(root) {
   const games = (store.get('games') || []).slice(0, 5);
   slots.games.replaceWith(games.length
     ? h('div', null, h('div', { class: 'section-title' }, 'Recent games'), h('div', { class: 'list' }, games.map(gameRow)), h('a', { class: 'btn btn-ghost btn-block', href: '#/me/games' }, 'All games'))
-    : h('div', { class: 'card home-card' }, h('div', { class: 'home-card-main' },
-      h('div', { class: 'home-card-kicker' }, 'Get started'),
-      h('div', { class: 'home-card-title' }, 'Play your first game with Coach Elias'),
-      h('div', { class: 'home-card-sub' }, 'He explains every move as you play.')),
-      h('button', { class: 'btn btn-primary', onclick: () => navigate('/play?coach=1') }, 'Play')));
+    : h('div', { class: 'card home-card home-hero-cta' },
+      avatar('/img/coach.svg', 54),
+      h('div', { class: 'home-card-main' },
+        h('div', { class: 'home-card-kicker' }, 'Get started'),
+        h('div', { class: 'home-card-title' }, 'Play Coach Elias'),
+        h('div', { class: 'home-card-sub' }, 'Live explanations in voice & visual text.')),
+      h('button', { class: 'btn btn-primary btn-sm', onclick: () => navigate('/play?coach=1') }, 'Play')));
 
   const fill = async (key, fn) => {
     try {
@@ -206,7 +222,8 @@ async function renderHome(root) {
   fill('lesson', lessonCard);
   fill('daily', dailyCard);
   fill('bot', botCard);
-  fill('tip', tipCard);
+  fill('tip', () => tipCard(cleanups));
+  return () => { for (const fn of cleanups) fn(); };
 }
 
 export const routes = [

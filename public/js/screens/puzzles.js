@@ -1,7 +1,7 @@
 // Puzzles: home, rated (Glicko-2), Puzzle Rush, themes/custom, daily, review mistakes, practice, stats.
 // One shared solving view (Solver) with lichess semantics: moves[0] is the opponent's move, auto-played;
 // the student plays moves[1], [3], ...; any checkmating move is accepted.
-import { h, svg, icon, toast, segmented, sheet, confirmDialog } from '/js/ui.js';
+import { h, svg, icon, avatar, toast, segmented, sheet, confirmDialog, formatCoachText, coachVoicePill } from '/js/ui.js';
 import { Board } from '/js/board.js';
 import { Chess } from '/js/vendor/chess.js';
 import { store } from '/js/store.js';
@@ -344,6 +344,8 @@ class Solver {
     this.disposed = true;
     this.clearTimers();
     clearInterval(this.tick);
+    this.hintPill?.destroy();
+    this.hintPill = null;
     voice.stop();
     this.board.destroy();
   }
@@ -568,7 +570,7 @@ class Solver {
       this.hintText = texts.find((t) => t.arrows?.length)?.text || texts[texts.length - 1]?.text || 'This is the move.';
       this.hintLevel = 2;
     }
-    voice.speak(this.hintText);
+    voice.speak(this.hintText, { inline: true });
     this.renderFeedback();
     this.renderControls();
   }
@@ -652,7 +654,12 @@ class Solver {
     } else if (this.phase === 'solution') {
       f.push(h('div', { class: 'pz-banner neutral' }, h('div', { class: 'pz-banner-head' }, h('span', { class: 'pz-banner-icon' }, icon('play', 16)), h('span', { class: 'pz-banner-title' }, 'Watch the solution'), !this.replay ? deltaEl(res?.delta) : null)));
     } else if (this.hintText) {
-      f.push(h('div', { class: 'pz-hint' }, h('span', { class: 'pz-hint-icon' }, icon('lightbulb', 18)), h('span', this.hintText)));
+      this.hintPill?.destroy();
+      const txt = this.hintText;
+      this.hintPill = coachVoicePill({ voice, store, getText: () => txt, label: 'Coach Elias · Hint' });
+      f.push(h('div', { class: 'pz-hint', dataset: { coachInline: '1' } },
+        avatar('/img/coach.svg', 38),
+        h('div', { class: 'pz-hint-body' }, this.hintPill.el, h('div', null, formatCoachText(txt)))));
     } else if (res && !res.ok && !this.replay && this.cfg.hintFails) {
       f.push(h('div', { class: 'pz-note' }, deltaEl(res.delta), h('span', 'Counted as a miss — finish it for practice.')));
     } else if (!this.cfg.rush) {

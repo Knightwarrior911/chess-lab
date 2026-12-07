@@ -152,7 +152,7 @@ export const store = {
 Persists to `localStorage['chesslab:v1']` (debounced 250 ms). Every `set/update` stamps `updatedAt[topLevelSection] = Date.now()`. When signed in, debounced (3 s) `PUT /api/state` with `{state, etag}` and on app start `GET /api/state`; on 409 the server returns `{state, etag}` and the client merges (per top-level section newest `updatedAt` wins, except `puzzles.log`, `games` and `lessons` which union by id keeping the newer entry) then retries. State shape (owners may add keys under their section; never rename):
 ```js
 { v: 1, updatedAt: {section: ms},
-  settings: { sound: true, voice: true, voiceName: null, voiceRate: 1.0, coords: true, legal: true, autoQueen: false, evalBar: true, boardTheme: 'green', moveFeedback: true },
+  settings: { sound: true, voice: true, voiceName: null, voiceRate: 1.0, captions: true, coords: true, legal: true, autoQueen: false, evalBar: true, boardTheme: 'green', moveFeedback: true },
   profile: { name: 'You', createdAt },
   puzzles: { rating: {r: 800, rd: 350, vol: 0.06}, history: [[ms, r]], log: { [id]: {ms, ok: bool, r: ratingAfter, t: seconds, mode} },
              failed: [id], themes: { [theme]: [attempts, solved] }, daily: { [yyyy-mm-dd]: {id, ok} }, streak: {cur, best, last},
@@ -166,17 +166,22 @@ Persists to `localStorage['chesslab:v1']` (debounced 250 ms). Every `set/update`
 }
 ```
 
-### `/js/voice.js` (Infra) — coach voice
+### `/js/voice.js` (Infra) — coach voice & visual text events
 ```js
 export const voice = {
-  unlock(),                         // call inside the first user gesture (iOS requires it)
-  speak(text, {interrupt = true, onend}) → Promise<void>,   // no-op (resolves) when voice disabled/unavailable
-  stop(), get speaking(),
-  voices() → [{name, lang, quality}], setVoice(name), setRate(r), setEnabled(bool),
-  canListen: boolean, listen({onResult(text, final), onEnd}) → stop()     // webkitSpeechRecognition when available
+  NEURAL_VOICES,                    // curated HD neural voices served by POST /api/tts
+  unlock(),                         // call inside the first user gesture (unlocks WebAudio + speechSynthesis for iOS)
+  speak(text, {interrupt = true, onend, inline = false, forceCaption = false}) → Promise<void>,
+  readPause(text, {inline = true, minMs, msPerWord, maxMs, extraMs}) → Promise<void>, // speaks when enabled; waits reading time when muted
+  prefetch(text),                   // warms neural audio cache for upcoming steps
+  subscribe(fn) → unsubscribe,      // live {speaking, loading, enabled, captions, text, source, inline, forceCaption}
+  get state(), get history(),
+  stop(), dismissCaption(), get speaking(), get enabled(),
+  voices() → [{id, name, lang, quality, style}], setVoice(idOrName), setRate(r), setEnabled(bool), setCaptions(bool),
+  canListen: boolean, listen({onResult(text, final), onEnd}) → stop()
 }
 ```
-Picks the best English voice (prefers enhanced/premium en-GB/en-US, e.g. "Daniel", "Arthur", "Samantha"). Strips markdown/glyphs; converts SAN to speech via an internal speakable() (same rules as explain.spokenSan).
+Uses `POST /api/tts` (Microsoft Edge Neural voices via `edge-tts`, default `en-US-AndrewMultilingualNeural`) with WebAudio playback + in-memory & Cache API caching, falling back seamlessly to best English `speechSynthesis` when offline. Always emits visual text state even when muted so inline bubbles and the live caption bar keep silent readers in sync.
 
 ### `/js/catalog.js`, `/js/explorer.js`, `/js/puzzledb.js` (Data)
 ```js

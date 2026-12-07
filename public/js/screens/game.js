@@ -3,7 +3,7 @@
 // Also exports small helpers reused by review.js and analysis.js.
 import { Chess, validateFen } from '/js/vendor/chess.js';
 import { Board, START_FEN } from '/js/board.js';
-import { h, icon, toast, sheet, confirmDialog, avatar, badge, toggle, CLASSIFICATIONS } from '/js/ui.js';
+import { h, icon, toast, sheet, confirmDialog, avatar, badge, toggle, CLASSIFICATIONS, formatCoachText, coachVoicePill, openCoachTranscript } from '/js/ui.js';
 import { Engine, botMove, strengthFor, formatScore } from '/js/engine.js';
 import { classify, winPct, reviewGame } from '/js/analysis.js';
 import { explainMove, threats as threatsOf, describePosition, hints as hintsFor, hanging } from '/js/explain.js';
@@ -440,6 +440,7 @@ function createGame(root, rawOpts, { rematch }) {
     backBtn,
     h('div', { class: 'screen-header-title play-title' }, titleEl, subEl),
     h('div', { class: 'screen-header-right' },
+      o.coach ? h('button', { class: 'screen-header-btn', 'aria-label': 'Coach transcript', onclick: () => openCoachTranscript(voice) }, icon('history', 20)) : null,
       h('button', { class: 'screen-header-btn', 'aria-label': 'Flip board', onclick: () => flip() }, icon('flip'))));
 
   const mkStrip = () => {
@@ -465,7 +466,13 @@ function createGame(root, rawOpts, { rematch }) {
   const bubbleAvatar = h('div', { class: 'play-bubble-avatar' });
   const bubbleText = h('div', { class: 'play-bubble-text' });
   const bubbleActions = h('div', { class: 'play-bubble-actions' });
-  const bubbleRow = h('div', { class: 'play-bubble-row', hidden: true }, bubbleAvatar, h('div', { class: 'play-bubble' }, bubbleText, bubbleActions));
+  let currentBubbleText = '';
+  const bubblePill = coachVoicePill({ voice, store, getText: () => currentBubbleText, label: o.coach ? 'Coach Elias' : 'Coach' });
+  const unsubBubble = voice.subscribe((st) => {
+    const av = bubbleAvatar.querySelector('.avatar');
+    av?.classList.toggle('speaking', st.speaking && st.text === currentBubbleText);
+  });
+  const bubbleRow = h('div', { class: 'play-bubble-row', hidden: true, dataset: { coachInline: '1' } }, bubbleAvatar, h('div', { class: 'play-bubble' }, bubblePill.el, bubbleText, bubbleActions));
   const chatArea = h('div', { class: 'play-chat' }, coachTools, feedbackEl, bubbleRow);
 
   const barBtn = (ic, label, fn) => {
@@ -514,13 +521,17 @@ function createGame(root, rawOpts, { rematch }) {
     hintBubble = false;
     bubbleRow.hidden = !text;
     if (!text) return;
+    currentBubbleText = text;
+    const isCoachSpeaker = who === 'coach' || o.coach || who === 'hint';
+    bubblePill.el.hidden = !isCoachSpeaker;
+    bubblePill.setLabel(who === 'hint' ? 'Coach Elias · Hint' : (bot?.name || 'Coach Elias'));
     bubbleAvatar.replaceChildren(
       who === 'hint' ? h('span', { class: 'play-hint-icon' }, icon('lightbulb', 22))
         : who === 'system' ? h('span', { class: 'play-hint-icon' }, icon('flag', 20))
           : avatar(who === 'coach' || o.coach ? (bot?.avatar || '/img/coach.svg') : bot?.avatar, 38));
     setKids(bubbleText,
       kind ? h('div', { class: 'play-bubble-kind' }, badge(kind)) : null,
-      h('div', text),
+      h('div', null, formatCoachText(text)),
       items ? h('div', { class: 'play-bubble-items' }, items.map((it) => h('div', { class: 'play-bubble-item' }, h('span', { class: 'muted' }, it.label), h('span', it.value)))) : null,
     );
     bubbleActions.replaceChildren(...actions.map((a) => h('button', { class: `btn btn-${a.kind || 'secondary'} btn-sm`, onclick: a.onClick }, a.label)));
@@ -528,7 +539,7 @@ function createGame(root, rawOpts, { rematch }) {
     void bubbleRow.offsetWidth;
     bubbleRow.classList.add('pop');
     chatArea.scrollTop = 0;
-    if (speak) voice.speak(text);
+    if (speak) voice.speak(text, { inline: true });
   }
 
   function botSay(key, { force = false, prob = 1 } = {}) {
@@ -1356,6 +1367,8 @@ function createGame(root, rawOpts, { rematch }) {
       timers.clear();
       clearInterval(clockTimer);
       document.removeEventListener('visibilitychange', onVis);
+      bubblePill.destroy();
+      unsubBubble();
       voice.stop();
       if (overSheet) overSheet.close();
       board.destroy();

@@ -107,6 +107,55 @@ class AppTests(unittest.TestCase):
         self.login()
         self.assertEqual(self.put("/api/state", {"state": "not an object", "etag": None}).status_code, 400)
 
+    def test_tts_validation_caching_and_origin_guard(self):
+        # Requires Origin + X-Chess-Request header
+        no_hdr = self.client.post("/api/tts", json={"text": "Hello"}, headers={"Origin": ORIGIN}, base_url=ORIGIN)
+        self.assertEqual(no_hdr.status_code, 403)
+        # Empty text rejected
+        empty = self.client.post("/api/tts", json={"text": "   "}, headers=HEADERS, base_url=ORIGIN)
+        self.assertEqual(empty.status_code, 400)
+        # Stub synthesis so tests never touch network or audio
+        orig = chesslab.synthesize_tts
+        calls = []
+        chesslab._tts_cache.clear()
+        def fake_synth(text, voice_id, rate_str):
+            calls.append((text, voice_id, rate_str))
+            return b"ID3\x04fake-mp3-bytes"
+        chesslab.synthesize_tts = fake_synth
+        try:
+            r1 = self.client.post(
+                "/api/tts",
+                json={"text": "Knight to f3.", "voice": "en-GB-RyanNeural", "rate": 1.15},
+                headers=HEADERS,
+                base_url=ORIGIN,
+            )
+            self.assertEqual(r1.status_code, 200)
+            self.assertEqual(r1.mimetype, "audio/mpeg")
+            self.assertEqual(r1.data, b"ID3\x04fake-mp3-bytes")
+            self.assertIn("max-age=86400", r1.headers.get("Cache-Control", ""))
+            self.assertEqual(calls, [("Knight to f3.", "en-GB-RyanNeural", "+15%")])
+            # Repeat hits cache
+            r2 = self.client.post(
+                "/api/tts",
+                json={"text": "Knight to f3.", "voice": "en-GB-RyanNeural", "rate": 1.15},
+                headers=HEADERS,
+                base_url=ORIGIN,
+            )
+            self.assertEqual(r2.status_code, 200)
+            self.assertEqual(len(calls), 1)
+            # Unknown voice falls back safely to default
+            r3 = self.client.post(
+                "/api/tts",
+                json={"text": "Castles kingside.", "voice": "invalid-voice", "rate": 5.0},
+                headers=HEADERS,
+                base_url=ORIGIN,
+            )
+            self.assertEqual(r3.status_code, 200)
+            self.assertEqual(calls[-1], ("Castles kingside.", chesslab.DEFAULT_TTS_VOICE, "+40%"))
+        finally:
+            chesslab.synthesize_tts = orig
+            chesslab._tts_cache.clear()
+
 
 if __name__ == "__main__":
     unittest.main()

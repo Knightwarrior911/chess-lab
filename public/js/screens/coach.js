@@ -1,5 +1,5 @@
 // Coach section: coach home (/coach), unit detail (/coach/unit/:id) and drills (/coach/drills).
-import { h, icon, avatar, progressRing, segmented, toast } from '/js/ui.js';
+import { h, icon, avatar, progressRing, segmented, toast, formatCoachText, coachVoicePill } from '/js/ui.js';
 import { Board } from '/js/board.js';
 import { store } from '/js/store.js';
 import { voice } from '/js/voice.js';
@@ -84,16 +84,17 @@ async function renderCoach(root) {
   const text = greeting(units, next, weak, names);
 
   // Hero
-  const speak = () => voice.speak(text);
-  body.append(h('div', { class: 'coach-hero' },
+  const heroAvatar = avatar(coach.avatar, 76);
+  const heroPill = coachVoicePill({ voice, store, getText: () => text, label: 'Coach Elias' });
+  const unsubHero = voice.subscribe((st) => heroAvatar.classList.toggle('speaking', st.speaking && st.text === text));
+  body.append(h('div', { class: 'coach-hero', dataset: { coachInline: '1' } },
     h('div', { class: 'coach-hero-top' },
-      avatar(coach.avatar, 76),
+      heroAvatar,
       h('div', { class: 'coach-hero-id' },
         h('div', { class: 'coach-hero-name' }, coach.name),
-        h('div', { class: 'coach-hero-sub' }, `${doneCount} of ${all.length} lessons complete`)),
-      h('button', { class: 'screen-header-btn', 'aria-label': 'Hear greeting', onclick: speak }, icon('volume'))),
-    h('div', { class: 'coach-hero-bubble' }, text)));
-  if (!greetedThisSession) { greetedThisSession = true; voice.speak(text); }
+        h('div', { class: 'coach-hero-sub' }, `${doneCount} of ${all.length} lessons complete`))),
+    h('div', { class: 'coach-hero-bubble' }, heroPill.el, h('div', null, formatCoachText(text)))));
+  if (!greetedThisSession) { greetedThisSession = true; voice.speak(text, { inline: true }); }
 
   // Continue learning
   if (next) {
@@ -158,6 +159,7 @@ async function renderCoach(root) {
           looksLocked ? h('span', { class: 'coach-unit-lock' }, icon('lock', 18)) : h('span', { class: 'list-item-chevron' }, icon('chevron', 18)));
       }))));
   }
+  return () => { heroPill.destroy(); unsubHero(); };
 }
 
 // ----------------------------------------------------------------- /coach/unit/:id ---
@@ -343,19 +345,28 @@ function renderDrillPlay(root, drills, key) {
   const info = h('div', { class: 'lesson-play-info' });
   const boardEl = h('div', { class: 'lesson-board' });
   const bubbleText = h('div', { class: 'lesson-bubble-text' });
-  const bubble = h('div', { class: 'lesson-bubble' }, bubbleText);
+  let currentText = '';
+  const drillPill = coachVoicePill({ voice, store, getText: () => currentText, label: 'Coach Elias' });
+  const bubble = h('div', { class: 'lesson-bubble' }, drillPill.el, bubbleText);
   const actions = h('div', { class: 'lesson-actions' });
-  const coachRow = h('div', { class: 'lesson-coach' });
+  const coachRow = h('div', { class: 'lesson-coach', dataset: { coachInline: '1' } });
+  let drillAv = null;
+  const unsubDrill = voice.subscribe((st) => drillAv?.classList.toggle('speaking', st.speaking && st.text === currentText));
   root.append(h('div', { class: 'screen lesson-screen drill-screen' }, header,
     h('div', { class: 'lesson-stage' },
       h('div', { class: 'drill-goal' }, h('span', { class: `pill goal-${d.goal}` }, GOAL_LABEL[d.goal] || d.goal), h('span', { class: 'drill-goal-text' }, d.description || '')),
       h('div', { class: 'lesson-board-wrap' }, boardEl),
       h('div', { class: 'lesson-panel' }, coachRow, info, actions))));
-  getCoach().then((c) => coachRow.prepend(avatar(c.avatar, 44)));
+  getCoach().then((c) => { drillAv = avatar(c.avatar, 44); coachRow.prepend(drillAv); });
   coachRow.append(bubble);
 
   const board = new Board(boardEl, { fen: d.fen, interactive: 'none', ...boardSettings() });
-  const say = (text, kind = '', speak = true) => { bubbleText.textContent = text; bubble.className = `lesson-bubble${kind ? ' ' + kind : ''}`; if (speak) voice.speak(text); };
+  const say = (text, kind = '', speak = true) => {
+    currentText = text || '';
+    bubbleText.replaceChildren(formatCoachText(currentText));
+    bubble.className = `lesson-bubble${kind ? ' ' + kind : ''}`;
+    if (speak) voice.speak(currentText, { inline: true });
+  };
   const btn = (label, onclick, kind = 'secondary') => h('button', { class: `btn btn-${kind}`, onclick }, label);
   const intro = d.tip || (d.source === 'classic' ? `${GOAL_LABEL[d.goal]} — ${d.description}` : d.description) || `${GOAL_LABEL[d.goal]}.`;
 
@@ -383,6 +394,8 @@ function renderDrillPlay(root, drills, key) {
   begin();
 
   return () => {
+    drillPill.destroy();
+    unsubDrill();
     session.destroy();
     board.destroy();
     voice.stop();
