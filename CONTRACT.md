@@ -96,14 +96,18 @@ All scores are **from White's perspective**: `{cp: number}` or `{mate: number}` 
 export class Engine {
   static shared()                              // app-wide singleton (lazy init)
   async ready()
-  async analyse(fen, {depth = 14, movetime, multipv = 1, onInfo}) → { bestmove: uci, lines: [{multipv, depth, score, pv: [uci], san: [san]}] }
-     // a new analyse() call cancels any in-flight one (rejects it with {cancelled:true})
+  async analyse(fen, {depth, movetime, multipv = 1, onInfo}) → { bestmove: uci, lines: [{multipv, depth, score, pv: [uci], san: [san]}] }
+     // depth and movetime combine (stops at the first); neither → depth 14.
+     // a new analyse() call cancels any in-flight one (rejects it with {cancelled:true});
+     // impossible FENs reject with {invalid:true, message}; a dead/stalled worker rejects with {crashed:true} and is rebuilt
   stop()
   newGame()
 }
 export function scoreToWin(score) → 0..100   // White win% (lichess formula 50+50*(2/(1+exp(-0.00368208*cp))-1); mate → 100/0)
 export function formatScore(score) → '+1.3' | '-0.4' | 'M3' | '-M2'
 export async function botMove(fen, bot, {plyCount, history /* SAN[] */}) → {uci, san, from, to, promotion, source:'book'|'engine'|'random'}
+export function fenProblem(fen) → string | null   // why Stockfish cannot search this FEN (validateFen + side not to move in check, touching kings, piece counts)
+export function searchBudget(kind /* 'live'|'move'|'review'|'hint'|'analysis' */, level /* 'fast'|'strong'|'deep' */) → {depth, movetime?}
 ```
 `bot` is a bots.json bot object. `bot.engine` params semantics:
 - `uciElo` (1320–3190): use `UCI_LimitStrength true` + `UCI_Elo`, search `movetime` (default 400 ms).
@@ -152,14 +156,14 @@ export const store = {
 Persists to `localStorage['chesslab:v1']` (debounced 250 ms). Every `set/update` stamps `updatedAt[topLevelSection] = Date.now()`. When signed in, debounced (3 s) `PUT /api/state` with `{state, etag}` and on app start `GET /api/state`; on 409 the server returns `{state, etag}` and the client merges (per top-level section newest `updatedAt` wins, except `puzzles.log`, `games` and `lessons` which union by id keeping the newer entry) then retries. State shape (owners may add keys under their section; never rename):
 ```js
 { v: 1, updatedAt: {section: ms},
-  settings: { sound: true, voice: true, voiceName: null, voiceRate: 1.0, captions: true, coords: true, legal: true, autoQueen: false, evalBar: true, boardTheme: 'green', moveFeedback: true },
+  settings: { sound: true, voice: true, voiceName: null, voiceRate: 1.0, captions: true, coords: true, legal: true, autoQueen: false, evalBar: true, boardTheme: 'green', moveFeedback: true, analysis: 'strong' /* fast|strong|deep */ },
   profile: { name: 'You', createdAt },
   puzzles: { rating: {r: 800, rd: 350, vol: 0.06}, history: [[ms, r]], log: { [id]: {ms, ok: bool, r: ratingAfter, t: seconds, mode} },
              failed: [id], themes: { [theme]: [attempts, solved] }, daily: { [yyyy-mm-dd]: {id, ok} }, streak: {cur, best, last},
              rush: { '3': best, '5': best, survival: best }, rushHistory: [[ms, mode, score]] },
   games: [ { id, ms, mode: 'bot'|'coach'|'opening'|'drill', opp: {id, name, elo}, color, result: '1-0'|'0-1'|'1/2-1/2'|'*', reason, startFen?, moves: [SAN], tc?, review?: {accuracy: {white, black}, counts, rating} } ],   // newest first, cap 500
   bots: { [botId]: { w, l, d, last } },
-  coach: { playRating: 800, games: 0, lastLesson: null, assists: {...} },
+  coach: { playRating: 800 /* 250–3200 */, games: 0, lastLesson: null, assists: {...} },
   lessons: { [lessonId]: { done: bool, ms, step, best } },
   openings: { [courseId]: { lines: { [lineId]: { seen: bool, srs: {reps, ease, interval, due} } }, fav: bool } },
   masters: { [gameId]: { ms, score, total } }

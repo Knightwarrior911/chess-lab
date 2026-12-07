@@ -1,10 +1,10 @@
 // Game screen (/play): play a bot or Coach Elias, with clocks, hints, takebacks, eval bar,
 // threat/suggestion arrows, live move feedback and a chess.com-style game-over flow.
 // Also exports small helpers reused by review.js and analysis.js.
-import { Chess, validateFen } from '/js/vendor/chess.js';
+import { Chess } from '/js/vendor/chess.js';
 import { Board, START_FEN } from '/js/board.js';
 import { h, icon, toast, sheet, confirmDialog, avatar, badge, toggle, CLASSIFICATIONS, formatCoachText, coachVoicePill, openCoachTranscript } from '/js/ui.js';
-import { Engine, botMove, strengthFor, formatScore } from '/js/engine.js';
+import { Engine, botMove, strengthFor, formatScore, fenProblem, searchBudget } from '/js/engine.js';
 import { classify, winPct, reviewGame } from '/js/analysis.js';
 import { explainMove, threats as threatsOf, describePosition, hints as hintsFor, hanging } from '/js/explain.js';
 import { store } from '/js/store.js';
@@ -33,6 +33,8 @@ export const colorCode = (name) => (name === 'black' ? 'b' : 'w');
 /** replaceChildren that skips null/false (DOM would stringify them). */
 export const setKids = (el, ...kids) => el.replaceChildren(...kids.flat(Infinity).filter((k) => k != null && k !== false));
 export const splitUci = (uci) => ({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci.slice(4) || undefined });
+/** Engine search budget for this kind of search at the user's Analysis-strength setting. */
+export const budget = (kind) => searchBudget(kind, store.get('settings.analysis'));
 
 export async function copyText(text, label = 'Copied') {
   try {
@@ -179,10 +181,10 @@ export function engineQueue() {
       return c && c.depth >= depth && c.multipv >= multipv ? c.res : null;
     },
     /** analyse with a per-fen cache (call inside run()). */
-    async analyse(fen, { depth = 12, multipv = 1, onInfo } = {}) {
+    async analyse(fen, { depth = 12, movetime, multipv = 1, onInfo } = {}) {
       const hit = q.cached(fen, depth, multipv);
       if (hit) return hit;
-      const res = await engine.analyse(fen, { depth, multipv, onInfo });
+      const res = await engine.analyse(fen, { depth, movetime, multipv, onInfo });
       if (!res.lines.length) throw { cancelled: true };
       cache.set(fen, { depth, multipv, res });
       return res;
@@ -203,14 +205,14 @@ export async function isBook(fenAfter, ply) {
 }
 
 /** evaluateMove equivalent that reuses cached engine results (call inside q.run()). */
-export async function evaluateWith(q, fenBefore, uci, { depth = 12, ply = 99, prevOpponentClass = null } = {}) {
-  const before = await q.analyse(fenBefore, { depth, multipv: 2 });
+export async function evaluateWith(q, fenBefore, uci, { depth = 12, movetime, ply = 99, prevOpponentClass = null } = {}) {
+  const before = await q.analyse(fenBefore, { depth, movetime, multipv: 2 });
   const chess = new Chess(fenBefore);
   const mover = chess.turn();
   chess.move(splitUci(uci));
   const fenAfter = chess.fen();
   const terminal = terminalScore(fenAfter);
-  const afterLine = terminal ? null : (await q.analyse(fenAfter, { depth, multipv: 1 })).lines[0];
+  const afterLine = terminal ? null : (await q.analyse(fenAfter, { depth, movetime, multipv: 1 })).lines[0];
   const evalAfter = terminal || afterLine.score;
   const bl = before.lines[0];
   const best = { uci: bl.pv[0], san: bl.san[0], pv: bl.pv, score: bl.score };
@@ -251,17 +253,19 @@ export function formatClock(ms) {
   return `${m}:${String(s % 60).padStart(2, '0')}`;
 }
 
+// FIDE 6.9: a flag fall loses unless the side with time left could not mate by any legal sequence.
 function canForceMate(fen, color) {
-  const placement = fen.split(' ')[0];
-  let minors = 0;
-  for (const ch of placement) {
-    const isColor = color === 'w' ? ch === ch.toUpperCase() : ch === ch.toLowerCase();
-    if (!isColor || !/[a-z]/i.test(ch)) continue;
-    const t = ch.toLowerCase();
-    if (t === 'p' || t === 'r' || t === 'q') return true;
-    if (t === 'n' || t === 'b') minors++;
-  }
-  return minors >= 2;
+  const own = [];
+  const other = [];
+  new Chess(fen).board().forEach((row, r) => row.forEach((x, f) => {
+    if (x && x.type !== 'k') (x.color === color ? own : other).push({ type: x.type, dark: (r + f) % 2 === 1 });
+  }));
+  if (!own.length) return false;
+  if (own.length >= 2 || own.some((x) => 'pqr'.includes(x.type))) return true;
+  // A lone minor mates only with help from the other side's material boxing its own king in;
+  // K+B vs K+B with both bishops on one colour is the exception.
+  if (own[0].type === 'n') return other.length > 0;
+  return other.some((x) => x.type !== 'b' || x.dark !== own[0].dark);
 }
 
 // ------------------------------------------------------------------ coach persona
@@ -370,8 +374,9 @@ function normalizeOpts(o) {
   let startFen = START_FEN;
   if (o.fen) {
     const f = String(o.fen).trim();
-    if (validateFen(f).ok) startFen = new Chess(f).fen();
-    else toast('Invalid FEN — starting from the normal position', { kind: 'bad' });
+    const problem = fenProblem(f);
+    if (!problem) startFen = new Chess(f).fen();
+    else toast(`Can't start from that position (${problem}) — using the normal start`, { kind: 'bad' });
   }
   const moves = Array.isArray(o.moves) ? o.moves : String(o.moves || '').split(/\s+/).filter(Boolean);
   const tc = coach ? null : parseTc(o.tc);
@@ -775,10 +780,10 @@ function createGame(root, rawOpts, { rematch }) {
     const uci = mv.from + mv.to + (mv.promotion || '');
     const plyIndex = plies.length;
     const wantFeedback = o.coach || o.assist.has('feedback');
-    const depth = o.coach ? 10 : wantFeedback ? 11 : 8;
+    const b = wantFeedback ? budget('move') : { depth: 8 };
     let ev = null;
     try {
-      ev = await q.run(() => evaluateWith(q, fenBefore, uci, { depth, ply: plyOfFen(fenBefore) + 1, prevOpponentClass: prevBotKind }));
+      ev = await q.run(() => evaluateWith(q, fenBefore, uci, { ...b, ply: plyOfFen(fenBefore) + 1, prevOpponentClass: prevBotKind }));
     } catch {
       ev = null;
     }
@@ -891,6 +896,7 @@ function createGame(root, rawOpts, { rematch }) {
     let mv = null;
     try { mv = chess.move({ from: res.from, to: res.to, promotion: res.promotion }); } catch { mv = null; }
     if (!mv) return;
+    prevBotKind = null; // set again once the live analysis classifies this move
     pushMove(mv, fen);
     if (board.fen !== fen) {
       const prev = plies[plies.length - 2];
@@ -924,7 +930,7 @@ function createGame(root, rawOpts, { rematch }) {
     const multipv = needSecond ? 2 : 1;
     const plyIndex = plies.length;
     q.run(() => q.analyse(fen, {
-      depth: 12, multipv,
+      ...budget('live'), multipv,
       onInfo: (info) => {
         if (info.multipv === 1 && info.depth >= 8 && epoch === q.epoch && viewPly === plyIndex && evalVisible) bar.set(info.score);
       },
@@ -972,7 +978,7 @@ function createGame(root, rawOpts, { rematch }) {
       const epoch = q.epoch;
       let res;
       try {
-        res = await q.run(() => q.analyse(fen, { depth: 12, multipv: 1 }));
+        res = await q.run(() => q.analyse(fen, { ...budget('hint'), multipv: 1 }));
       } catch {
         return;
       }
@@ -1017,6 +1023,7 @@ function createGame(root, rawOpts, { rematch }) {
     resetHint();
     lastFeedback = null;
     liveRes = null;
+    prevBotKind = null;
     feedbackEl.hidden = true;
     takebacksUsed++;
     if (o.coach) store.update('coach.assists', (a) => ({ ...(a || {}), takebacks: ((a || {}).takebacks || 0) + 1 }));
@@ -1176,7 +1183,7 @@ function createGame(root, rawOpts, { rematch }) {
       const delta = outcome === 'win' ? 50 : outcome === 'draw' ? 10 : -40;
       store.update('coach', (c) => {
         const cur = { playRating: 800, games: 0, ...(c || {}) };
-        return { ...cur, playRating: Math.max(250, Math.min(2800, (cur.playRating || 800) + delta)), games: (cur.games || 0) + 1 };
+        return { ...cur, playRating: Math.max(250, Math.min(3200, (cur.playRating || 800) + delta)), games: (cur.games || 0) + 1 };
       });
     }
     sound.play('end');

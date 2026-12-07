@@ -56,6 +56,10 @@ function tryMove(chess, uci) {
 
 // --- SEE ------------------------------------------------------------------
 
+// Exchange values: the king can only take last, and only when nothing recaptures (a king
+// "capture" into a defended square is illegal, which the huge value makes a losing line).
+const SEE_VALUES = { ...PIECE_VALUES, k: 20000 };
+
 function leastValuableAttacker(chess, square, color) {
   const attackers = chess.attackers(square, color);
   if (!attackers.length) return null;
@@ -63,7 +67,7 @@ function leastValuableAttacker(chess, square, color) {
   let bestValue = Infinity;
   for (const sq of attackers) {
     const piece = chess.get(sq);
-    const v = PIECE_VALUES[piece.type];
+    const v = SEE_VALUES[piece.type];
     if (v < bestValue) {
       bestValue = v;
       best = sq;
@@ -89,7 +93,7 @@ export function see(fen, square) {
     // gain[d] is the value of the piece now occupying `square` (the attacker that just moved
     // in), i.e. what the *next* capturer would win — not the piece it just captured (that value
     // is already recorded at gain[d-1]).
-    gain[d] = PIECE_VALUES[attackerPiece.type];
+    gain[d] = SEE_VALUES[attackerPiece.type];
     chess.remove(attackerSq);
     chess.remove(square);
     chess.put({ type: attackerPiece.type, color: attackerPiece.color }, square);
@@ -450,9 +454,19 @@ export function describePosition(fen, score) {
 export function threats(fen) {
   const mover = sideToMove(fen);
   const opponent = opponentOf(mover);
+  const chess = new Chess(fen);
+  if (chess.inCheck()) {
+    const king = findKingSquare(chess, mover);
+    const checkers = king ? chess.attackers(king, opponent) : [];
+    const names = checkers.map((sq) => `${pieceName(chess.get(sq).type)} on ${sq}`).join(' and ');
+    return {
+      text: `You are in check from the ${names} — first get your king out of check.`,
+      arrows: checkers.map((sq) => ({ from: sq, to: king, color: 'r' })),
+      marks: king ? [{ square: king, color: 'r' }] : [],
+    };
+  }
   const nullFen = withTurn(fen, opponent);
   const nullChess = new Chess(nullFen);
-
   let mateThreat = null;
   for (const m of nullChess.moves({ verbose: true })) {
     const copy = new Chess(nullFen);

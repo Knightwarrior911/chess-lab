@@ -113,7 +113,7 @@ export const sound = {
     if (!enabled) return;
     const c = getCtx();
     if (!c) return;
-    if (c.state === 'suspended') c.resume();
+    if (c.state !== 'running') c.resume();
     const fn = PLAYERS[kind];
     if (fn) fn();
   },
@@ -123,7 +123,7 @@ export const sound = {
   unlock() {
     const c = getCtx();
     if (!c) return;
-    if (c.state === 'suspended') {
+    if (c.state !== 'running') {
       try { c.resume(); } catch { /* ignore */ }
     }
     if (unlocked && c.state === 'running') return;

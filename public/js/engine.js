@@ -1,8 +1,48 @@
 // Engine — UCI wrapper around Stockfish for Chess Lab.
 // All scores are from WHITE's perspective: { cp: number } or { mate: number } (mate > 0 = White mates).
-import { Chess } from '/js/vendor/chess.js';
+import { Chess, validateFen } from '/js/vendor/chess.js';
 
 const WORKER_URL = '/js/engine/stockfish-19-lite-single.js';
+const STALL_MS = 20000; // a live search prints something at least every few seconds
+
+/**
+ * Why Stockfish cannot search this FEN, or null. Stockfish 19 exits on impossible positions,
+ * which chess.js validateFen still accepts (side not to move in check, touching kings, …).
+ */
+export function fenProblem(fen) {
+  const v = validateFen(fen);
+  if (!v.ok) return v.error;
+  const c = new Chess(fen);
+  const idle = c.turn() === 'w' ? 'b' : 'w';
+  const king = c.findPiece({ type: 'k', color: idle })[0];
+  if (king && c.isAttacked(king, c.turn())) return 'The side that just moved is still in check (or the kings touch).';
+  for (const color of ['w', 'b']) {
+    const n = { p: 0, n: 0, b: 0, r: 0, q: 0, k: 0 };
+    for (const row of c.board()) for (const x of row) if (x && x.color === color) n[x.type]++;
+    const promoted = Math.max(0, n.q - 1) + Math.max(0, n.r - 2) + Math.max(0, n.b - 2) + Math.max(0, n.n - 2);
+    if (n.p > 8 || promoted > 8 - n.p) return `${color === 'w' ? 'White' : 'Black'} has more pieces than a real game allows.`;
+  }
+  return null;
+}
+
+// Search budgets per Settings → Analysis strength. depth is the target; movetime caps slow phones.
+// Measured against a deep full-net reference on 80 grandmaster positions: depth 10–12 picked a
+// move costing >5% win chance in 6–9% of positions, ~1 s searches in about 1%.
+const BUDGETS = {
+  fast: { live: { depth: 12 }, move: { depth: 10 }, review: { depth: 12 }, hint: { depth: 12 }, analysis: { depth: 18 } },
+  strong: {
+    live: { depth: 20, movetime: 2500 }, move: { depth: 18, movetime: 1000 }, review: { depth: 18, movetime: 1000 },
+    hint: { depth: 18, movetime: 1500 }, analysis: { depth: 24 },
+  },
+  deep: {
+    live: { depth: 24, movetime: 5000 }, move: { depth: 22, movetime: 2500 }, review: { depth: 22, movetime: 2500 },
+    hint: { depth: 22, movetime: 2500 }, analysis: { depth: 30 },
+  },
+};
+export const ANALYSIS_LEVELS = ['fast', 'strong', 'deep'];
+export function searchBudget(kind, level) {
+  return (BUDGETS[level] || BUDGETS.strong)[kind];
+}
 
 function splitUci(uci) {
   return { from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci.slice(4) || undefined };
@@ -69,8 +109,13 @@ function createWorkerTransport() {
   }
   const worker = new Worker(WORKER_URL);
   let handler = null;
+  let errorHandler = null;
   worker.onmessage = (ev) => {
     if (handler) handler(typeof ev.data === 'string' ? ev.data : String(ev.data));
+  };
+  worker.onerror = (ev) => {
+    ev.preventDefault?.();
+    if (errorHandler) errorHandler(ev);
   };
   return {
     send(cmd) {
@@ -78,6 +123,9 @@ function createWorkerTransport() {
     },
     onMessage(cb) {
       handler = cb;
+    },
+    onError(cb) {
+      errorHandler = cb;
     },
     terminate() {
       worker.terminate();
@@ -101,10 +149,12 @@ export class Engine {
   }
 
   constructor({ transport } = {}) {
+    this._factory = transport ? null : createWorkerTransport; // only self-made workers can be rebuilt
     this._transport = transport || createWorkerTransport();
     this._current = null; // in-flight search state
     this._readyWaiters = [];
     this._uciReadyResolve = null;
+    this._watchdog = null;
     this._initPromise = this._init();
   }
 
@@ -112,13 +162,39 @@ export class Engine {
     return new Promise((resolve) => {
       this._uciReadyResolve = resolve;
       this._transport.onMessage((line) => this._onLine(line));
+      this._transport.onError?.(() => this._restart());
       this._transport.send('uci');
     });
+  }
+
+  // The engine died or went silent mid-search: fail the search and, for our own worker, start a
+  // fresh one so later analyse() calls work instead of queueing forever behind a lost bestmove.
+  _restart() {
+    clearTimeout(this._watchdog);
+    const state = this._current;
+    this._current = null;
+    if (state) state.reject({ crashed: true });
+    if (!this._factory) return;
+    const waiters = this._readyWaiters;
+    this._readyWaiters = [];
+    try { this._transport.terminate(); } catch { /* already gone */ }
+    this._transport = this._factory();
+    this._initPromise = this._init();
+    this._initPromise.then(() => {
+      for (const w of waiters) this._waitReady().then(w);
+    });
+  }
+
+  // Armed while a search or an isready is outstanding; any engine output restarts the countdown.
+  _settleWatchdog() {
+    clearTimeout(this._watchdog);
+    if (this._current || this._readyWaiters.length) this._watchdog = setTimeout(() => this._restart(), STALL_MS);
   }
 
   _onLine(rawLine) {
     const line = String(rawLine).trim();
     if (!line) return;
+    this._settleWatchdog();
     if (line === 'uciok') {
       if (this._uciReadyResolve) {
         const resolve = this._uciReadyResolve;
@@ -129,6 +205,7 @@ export class Engine {
     }
     if (line === 'readyok') {
       const waiter = this._readyWaiters.shift();
+      this._settleWatchdog();
       if (waiter) waiter();
       return;
     }
@@ -158,6 +235,7 @@ export class Engine {
   _handleBestmove(line) {
     const state = this._current;
     this._current = null;
+    this._settleWatchdog();
     if (!state) return; // stray bestmove (shouldn't normally happen)
     const match = line.match(/bestmove (\S+)/);
     const bestmove = match ? match[1] : null;
@@ -174,6 +252,7 @@ export class Engine {
   _waitReady() {
     return new Promise((resolve) => {
       this._readyWaiters.push(resolve);
+      this._settleWatchdog();
       this._transport.send('isready');
     });
   }
@@ -200,6 +279,7 @@ export class Engine {
       promise,
     };
     this._current = state;
+    this._settleWatchdog();
     this._transport.send(`setoption name MultiPV value ${multipv}`);
     if (uciElo) {
       this._transport.send('setoption name UCI_LimitStrength value true');
@@ -208,11 +288,17 @@ export class Engine {
       this._transport.send('setoption name UCI_LimitStrength value false');
     }
     this._transport.send(`position fen ${fen}`);
-    this._transport.send(movetime != null ? `go movetime ${movetime}` : `go depth ${depth}`);
+    // depth and movetime combine (UCI stops at whichever comes first); neither → depth 14.
+    const limits = [];
+    if (depth != null) limits.push(`depth ${depth}`);
+    if (movetime != null) limits.push(`movetime ${movetime}`);
+    this._transport.send(`go ${limits.length ? limits.join(' ') : 'depth 14'}`);
     return promise;
   }
 
-  async analyse(fen, { depth = 14, movetime, multipv = 1, onInfo, uciElo } = {}) {
+  async analyse(fen, { depth, movetime, multipv = 1, onInfo, uciElo } = {}) {
+    const problem = fenProblem(fen);
+    if (problem) throw { invalid: true, message: problem };
     await this._initPromise;
     // Serialize the cancel-previous + start-new setup phase so two overlapping analyse() calls
     // can never both see no in-flight search and race to set this._current.
@@ -244,6 +330,7 @@ export class Engine {
   }
 
   destroy() {
+    clearTimeout(this._watchdog);
     this.stop();
     this._transport.terminate();
   }
@@ -329,8 +416,11 @@ async function getBookMoves(bot, fen) {
   return null;
 }
 
+// UCI_Elo is calibrated at 120s+1s (several seconds a move); 400 ms is fine for club levels, but
+// master-level play needs more search or it plays well below its label.
 export function strengthFor(elo) {
-  if (elo >= 2900) return { full: true, movetime: 1000 };
+  if (elo >= 2900) return { full: true, movetime: 1500 };
+  if (elo >= 2000) return { uciElo: Math.min(3190, Math.round(elo)), movetime: 1200 };
   if (elo >= 1320) return { uciElo: Math.round(elo), movetime: 400 };
   const lo = 250, hi = 1320;
   const t = Math.min(1, Math.max(0, (elo - lo) / (hi - lo)));

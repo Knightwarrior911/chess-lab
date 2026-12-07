@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { test, after } from 'node:test';
 import { createNodeTransport } from './helpers/engineTransport.mjs';
 
-const { Engine, scoreToWin, formatScore, strengthFor, botMove } = await import('/js/engine.js');
+const { Engine, scoreToWin, formatScore, strengthFor, botMove, fenProblem } = await import('/js/engine.js');
 const { Chess } = await import('/js/vendor/chess.js');
 
 const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
@@ -123,4 +123,22 @@ test('botMove: uciElo bot uses UCI_LimitStrength and still returns a legal move'
   assert.equal(move.source, 'engine');
   const chess = new Chess(START_FEN);
   assert.ok(chess.move({ from: move.from, to: move.to, promotion: move.promotion }));
+});
+
+test('impossible positions that validateFen accepts are refused before they reach Stockfish', async () => {
+  // Side not to move in check, and touching kings: Stockfish 19 exits on both.
+  for (const fen of ['4k3/8/8/8/8/8/8/4RK2 w - - 0 1', '8/8/8/8/8/3kK3/8/8 w - - 0 1']) {
+    assert.ok(fenProblem(fen));
+    await assert.rejects(engine.analyse(fen, { depth: 4 }), (e) => e.invalid === true);
+  }
+  assert.equal(fenProblem(START_FEN), null);
+  // The engine is still usable afterwards.
+  assert.ok((await engine.analyse(START_FEN, { depth: 4 })).bestmove);
+});
+
+test('depth and movetime combine: the search stops at the time cap when the depth is out of reach', async () => {
+  const t0 = Date.now();
+  const res = await engine.analyse(START_FEN, { depth: 60, movetime: 300 });
+  assert.ok(res.bestmove);
+  assert.ok(Date.now() - t0 < 3000);
 });

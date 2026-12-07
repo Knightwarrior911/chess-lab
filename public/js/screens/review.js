@@ -10,7 +10,7 @@ import { sound, soundForMove } from '/js/sound.js';
 import { navigate, back, buildPath } from '/js/router.js';
 import { getJSON, gameOutcome } from '/js/screens/home.js';
 import {
-  evalBar, renderMoveList, boardSettings, engineQueue, evaluateWith, plyOfFen, setKids, splitUci, colorCode,
+  evalBar, renderMoveList, boardSettings, engineQueue, evaluateWith, plyOfFen, setKids, splitUci, colorCode, budget,
 } from '/js/screens/game.js';
 import { svg } from '/js/ui.js';
 
@@ -196,8 +196,9 @@ async function render(root, params, query) {
     if (rv) return Promise.resolve(rv);
     if (analysisPromise) return analysisPromise;
     ctrl = new AbortController();
+    const rb = budget('review');
     analysisPromise = q.run(() => reviewGame({
-      moves: game.moves, startFen, depth: 12, signal: ctrl.signal,
+      moves: game.moves, startFen, depth: rb.depth, movetime: rb.movetime, signal: ctrl.signal,
       onProgress: (i, n) => {
         progress.done = i;
         progress.total = n;
@@ -207,17 +208,17 @@ async function render(root, params, query) {
       if (destroyed) return null;
       rv = res;
       memo.set(game.id, res);
-      saveSummary(res);
+      saveSummary(res, rb.depth);
       return res;
     });
     analysisPromise.catch(() => {});
     return analysisPromise;
   }
 
-  function saveSummary(res) {
+  function saveSummary(res, depth) {
     const summary = summarize(res, game, oppName);
     const review = {
-      accuracy: res.accuracy, counts: res.counts, rating: res.rating, depth: 12,
+      accuracy: res.accuracy, counts: res.counts, rating: res.rating, depth,
       opening: res.opening ? { eco: res.opening.eco, name: res.opening.name } : null,
       summary, graph: res.evalGraph.map((x) => Math.round(x)), kinds: res.moves.map((m) => m.kind), keyMoments: res.keyMoments,
     };
@@ -225,7 +226,8 @@ async function render(root, params, query) {
     game.review = review;
   }
 
-  const cached = game.review && game.review.depth >= 12 && game.review.graph && game.review.kinds ? game.review : null;
+  // A stored review is reused unless the Analysis-strength setting now asks for a deeper one.
+  const cached = game.review && game.review.depth >= budget('review').depth && game.review.graph && game.review.kinds ? game.review : null;
 
   // ---------------------------------------------------------------- summary view
   function showSummary() {
@@ -278,7 +280,8 @@ async function render(root, params, query) {
     body.append(h('div', { class: 'rv-coach', dataset: { coachInline: '1' } },
       sumAv,
       h('div', { class: 'rv-coach-text' }, sumPill.el, h('div', null, formatCoachText(src.summary)))));
-    view = () => { sumPill.destroy(); unsubSum(); };
+    const cleanupSum = () => { sumPill.destroy(); unsubSum(); };
+    view = cleanupSum;
 
     // players / accuracy / rating
     body.append(h('div', { class: 'card rv-players' },
@@ -345,8 +348,8 @@ async function render(root, params, query) {
         startBtn.textContent = 'Start Review';
         if (retryBtn) retryBtn.disabled = false;
       }).catch(() => {});
-      view = () => progressListeners.delete(upd);
-    } else view = null;
+      view = () => { cleanupSum(); progressListeners.delete(upd); };
+    } else view = cleanupSum;
   }
 
   function startReview(ply, { retryMode = false } = {}) {
@@ -565,7 +568,7 @@ async function render(root, params, query) {
       else {
         setText('Checking…', `Let me look at ${mv.san}.`, {});
         try {
-          ev = await q.run(() => evaluateWith(q, m.fenBefore, uci, { depth: 11, ply: m.ply }));
+          ev = await q.run(() => evaluateWith(q, m.fenBefore, uci, { ...budget('move'), ply: m.ply }));
           kind = ev.kind;
         } catch {
           return false;

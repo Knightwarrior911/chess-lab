@@ -152,3 +152,93 @@ test('a failed push keeps local data intact and reports an error status', async 
 
   store.signOut(); // cancel the pending 3s retry so the test process can exit promptly
 });
+
+async function freshModule(localState, responses) {
+  globalThis.localStorage = new MemoryStorage();
+  if (localState) globalThis.localStorage.setItem('chesslab:v1', JSON.stringify(localState));
+  globalThis.fetch = makeFetchStub(responses);
+  return import(`../../public/js/store.js?t=${Date.now()}-${Math.random()}`);
+}
+
+test('removeGame tombstones a deleted game so a stale merge cannot resurrect it', async () => {
+  const { store, mergeStates } = await freshModule(
+    { v: 1, updatedAt: { games: 100 }, games: [{ id: 'g1', ms: 1000 }, { id: 'g2', ms: 2000 }] },
+    { 'GET /api/session': { status: 200, body: { signedIn: false } } },
+  );
+  store.removeGame('g1');
+  assert.deepEqual(store.get('games').map((g) => g.id), ['g2']);
+
+  // A stale remote copy (from before the delete synced) still has g1.
+  const localFull = JSON.parse(store.exportJSON());
+  const staleRemote = { v: 1, updatedAt: { games: 100 }, games: [{ id: 'g1', ms: 1000 }, { id: 'g2', ms: 2000 }] };
+  const merged = mergeStates(localFull, staleRemote);
+  assert.deepEqual(merged.games.map((g) => g.id), ['g2']);
+});
+
+test('resetSection stamps a reset timestamp so games/lessons/puzzles.log cannot come back from an older remote', async () => {
+  const bootstrap = await freshModule(null, { 'GET /api/session': { status: 200, body: { signedIn: false } } });
+  const { defaultState } = bootstrap;
+  const initialPuzzles = { ...defaultState().puzzles, log: { p1: { ms: 700, ok: true } }, rating: { r: 1450, rd: 60, vol: 0.06 } };
+  const initialState = {
+    v: 1,
+    updatedAt: { games: 100, lessons: 100, puzzles: 100 },
+    games: [{ id: 'g1', ms: 900 }],
+    lessons: { 'u01-l01': { done: true, ms: 800 } },
+    puzzles: initialPuzzles,
+  };
+
+  const { store, mergeStates } = await freshModule(initialState, { 'GET /api/session': { status: 200, body: { signedIn: false } } });
+  store.resetSection('games', []);
+  store.resetSection('lessons', {});
+  store.resetSection('puzzles', defaultState().puzzles);
+
+  // The not-yet-overwritten server copy still has all the pre-reset data.
+  const staleRemote = { ...initialState };
+  const merged = mergeStates(JSON.parse(store.exportJSON()), staleRemote);
+  assert.deepEqual(merged.games, []);
+  assert.deepEqual(merged.lessons, {});
+  assert.deepEqual(merged.puzzles.log, {});
+  assert.equal(merged.puzzles.rating.r, 800); // back to default, not the pre-reset 1450
+});
+
+test('a tied game merge keeps the richer copy instead of letting remote silently win', async () => {
+  const { mergeStates } = await freshModule(null, { 'GET /api/session': { status: 200, body: { signedIn: false } } });
+  // game.js/review.js attach a `review` to a game without bumping its own timestamp (ms unchanged).
+  const local = { v: 1, updatedAt: { games: 1000 }, games: [{ id: 'g1', ms: 1000, result: '1-0', review: { accuracy: { white: 88 } } }] };
+  const remote = { v: 1, updatedAt: { games: 1000 }, games: [{ id: 'g1', ms: 1000, result: '1-0' }] };
+  const merged = mergeStates(local, remote);
+  assert.deepEqual(merged.games[0].review, { accuracy: { white: 88 } });
+
+  // Symmetric case: remote has the review, local doesn't — still kept (richer copy wins either way).
+  const merged2 = mergeStates(remote, local);
+  assert.deepEqual(merged2.games[0].review, { accuracy: { white: 88 } });
+});
+
+test('importJSON rejects malformed input and never wipes existing progress', async () => {
+  const { store } = await freshModule(null, { 'GET /api/session': { status: 200, body: { signedIn: false } } });
+  for (const bad of ['123', '"hello"', 'null', '{"note":"not a backup"}']) {
+    store.set('puzzles.rating', { r: 1712, rd: 60, vol: 0.06 });
+    store.update('games', () => [{ id: 'g1', ms: 1 }]);
+    assert.throws(() => store.importJSON(bad));
+    assert.equal(store.get('puzzles.rating').r, 1712);
+    assert.equal(store.get('games').length, 1);
+  }
+});
+
+test('importJSON accepts a valid backup and stamps every section so a later merge cannot discard it', async () => {
+  const { store, mergeStates } = await freshModule(null, { 'GET /api/session': { status: 200, body: { signedIn: false } } });
+  store.set('puzzles.rating', { r: 1200, rd: 80, vol: 0.06 });
+  const backup = store.exportJSON();
+
+  const fresh = await freshModule(null, { 'GET /api/session': { status: 200, body: { signedIn: false } } });
+  fresh.store.importJSON(backup);
+  assert.equal(fresh.store.get('puzzles.rating').r, 1200);
+  assert.ok(fresh.store.get('updatedAt.puzzles') > 0);
+  assert.ok(fresh.store.get('updatedAt.games') > 0);
+
+  // A remote copy that is newer by section-less luck but predates the import must still lose.
+  const importedAtMs = fresh.store.get('updatedAt.puzzles');
+  const olderRemote = { v: 1, updatedAt: { puzzles: importedAtMs - 1 }, puzzles: { rating: { r: 800, rd: 350, vol: 0.06 } } };
+  const merged = mergeStates(JSON.parse(fresh.store.exportJSON()), olderRemote);
+  assert.equal(merged.puzzles.rating.r, 1200);
+});

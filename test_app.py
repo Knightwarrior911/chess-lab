@@ -163,6 +163,44 @@ class AppTests(unittest.TestCase):
             chesslab.synthesize_tts = orig
             chesslab._tts_cache.clear()
 
+    def test_tts_stream_caches_only_on_full_completion(self):
+        self.login()
+        chesslab._tts_cache.clear()
+        orig = chesslab.stream_tts_chunks
+
+        def failing_stream(text, voice_id, rate_str):
+            yield b"PART;"
+            raise RuntimeError("synthesis dropped mid-stream")
+
+        chesslab.stream_tts_chunks = failing_stream
+        try:
+            with self.assertRaises(Exception):
+                resp = self.client.get(
+                    "/api/tts?t=Hello&v=en-GB-RyanNeural&r=1.00",
+                    headers={"Sec-Fetch-Site": "same-origin"},
+                    base_url=ORIGIN,
+                )
+                resp.get_data()
+            # A mid-stream failure must not leave a truncated entry cached.
+            self.assertEqual(list(chesslab._tts_cache.values()), [])
+
+            def ok_stream(text, voice_id, rate_str):
+                yield b"PART;"
+                yield b"MORE;"
+
+            chesslab.stream_tts_chunks = ok_stream
+            resp2 = self.client.get(
+                "/api/tts?t=Hello&v=en-GB-RyanNeural&r=1.00",
+                headers={"Sec-Fetch-Site": "same-origin"},
+                base_url=ORIGIN,
+            )
+            self.assertEqual(resp2.get_data(), b"PART;MORE;")
+            # Only a fully-received stream is cached, and the cached bytes are complete.
+            self.assertEqual(list(chesslab._tts_cache.values()), [b"PART;MORE;"])
+        finally:
+            chesslab.stream_tts_chunks = orig
+            chesslab._tts_cache.clear()
+
 
 if __name__ == "__main__":
     unittest.main()

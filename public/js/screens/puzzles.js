@@ -80,7 +80,7 @@ function shiftISO(iso, days) {
   return todayISO(d);
 }
 
-function streakNow() {
+export function streakNow() {
   const s = P().streak || {};
   const today = todayISO();
   return s.last === today || s.last === shiftISO(today, -1) ? s.cur || 0 : 0;
@@ -105,7 +105,7 @@ function ratingAtDayStart() {
   return hist.length ? 800 : Math.round(curRating().r);
 }
 
-function solvedToday() {
+export function solvedToday() {
   const today = todayISO();
   return Object.values(P().log || {}).filter((x) => x.ok && todayISO(new Date(x.ms)) === today).length;
 }
@@ -324,7 +324,10 @@ class Solver {
     this.el = h('div', { class: 'screen pz-screen' }, header, cfg.topBar || null, this.status, this.boardEl, this.feedback, this.controls);
     root.append(this.el);
     this.board = new Board(this.boardEl, {
-      interactive: 'none', showCoords: s.coords !== false, showLegal: s.legal !== false, autoQueen: !!s.autoQueen,
+      interactive: 'none', showCoords: s.coords !== false, showLegal: s.legal !== false,
+      // Never auto-queen on the puzzle board: a forced queen would make the
+      // user's correct underpromotion move (e.g. e8=N) register as wrong.
+      autoQueen: false,
       onMove: (m) => { this.onUserMove(m); return false; },
     });
     this.renderControls();

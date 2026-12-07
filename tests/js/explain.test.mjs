@@ -44,6 +44,16 @@ test('hanging(): a side with nothing en prise reports an empty list', () => {
   assert.deepEqual(hanging(START_FEN, 'w'), []);
 });
 
+test('see()/hanging(): the king cannot take a defended piece, so a piece next to it is not hanging', () => {
+  // Black king f6 "attacks" the knight on e5, but the pawn on d4 defends it.
+  assert.deepEqual(hanging('8/8/5k2/4N3/3P4/8/8/4K3 w - - 0 1', 'w'), []);
+});
+
+test('see(): a piece defended only by its king and attacked twice is lost', () => {
+  // Rxe4 Kxe4 would walk into the second rook, so the king cannot recapture.
+  assert.equal(see('4r2k/4r3/8/8/4N3/5K2/8/8 b - - 0 1', 'e4'), 320);
+});
+
 // --- motifs() on a PV --------------------------------------------------------------------------
 
 test('motifs(): a knight fork on the queen and rook', () => {
@@ -237,4 +247,10 @@ test('explainMove(): good moves get a concrete reason instead of engine boilerpl
   assert.doesNotMatch(r.text, /engine/i);
   const castle = explainMove({ fenBefore: 'r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4', uci: 'e1g1', kind: 'best', best: { uci: 'e1g1' }, evalBefore: { cp: 30 }, evalAfter: { cp: 30 }, color: 'w' });
   assert.match(castle.text, /king/);
+});
+
+test('threats(): in check, the coach names the checking piece instead of "no threats"', () => {
+  const t = threats('4k3/8/8/8/8/8/3q4/4K3 w - - 0 1');
+  assert.match(t.text, /in check from the queen on d2/);
+  assert.deepEqual(t.arrows, [{ from: 'd2', to: 'e1', color: 'r' }]);
 });

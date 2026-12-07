@@ -1,6 +1,6 @@
 # Chess Lab — handoff for the next AI
 
-You are picking up a deployed app at **v6** (service worker `VERSION = 'v6'`, last commit `311c5e1`). Read this file fully, then `STATE.md` (live status + session log), `AGENTS.md` (rules), `CONTRACT.md` (module APIs, data formats, state shape) and `docs/SCREENS.md` (screen/route spec) before changing anything.
+You are picking up a deployed app at **v7** (service worker `VERSION = 'v7'`). Read this file fully, then `STATE.md` (live status + session log), `AGENTS.md` (rules), `CONTRACT.md` (module APIs, data formats, state shape) and `docs/SCREENS.md` (screen/route spec) before changing anything.
 
 ## 1. What it is
 A private, single-owner chess trainer for the owner's iPhone (Safari → Add to Home Screen), modelled on the chess.com app's offline features. Four sections only: **Coach**, **Bots**, **Puzzles**, **Openings**. No online multiplayer. The owner wants it exhaustive, "endless", clean chess.com-dark UI, chess.com-style hints/arrows/move classifications, and a spoken coach voice.
@@ -21,8 +21,12 @@ Sibling project with the same hosting pattern: `C:\Users\vinit\recomp-lab` (Macr
 ## 3. Architecture (short)
 - `public/` = the whole app, static, served by the Vercel CDN. Vanilla ES modules, **no build step**, CSP `script-src 'self' 'wasm-unsafe-eval'` (no inline scripts/handlers, no external CDNs; `media-src 'self' data: blob:` for coach audio).
 - `app.py` + `state.py` = Flask API only: `/api/health`, `/api/session`, `/api/login`, `/api/logout`, `/api/state` (GET/PUT with If-Match on the Blob; 409 returns server state for client merge), `/api/tts` (see below). Security: exact host/Origin, `X-Chess-Request: 1` header on writes, signed `__Host-chess` cookie. `vercel.json` sets `maxDuration: 30` for `app.py`.
-- Progress is local-first in `localStorage['chesslab:v1']` (`public/js/store.js`), synced to the Blob when signed in.
-- Engine: Stockfish 19 lite single-threaded WASM (`public/js/engine/`), run in a Worker on the phone. Play Coach analyses at depth 10.
+- Progress is local-first in `localStorage['chesslab:v1']` (`public/js/store.js`), synced to the Blob when signed in. Merges respect deletions and section resets (`tombstones`, `resetAt`); use `store.removeGame(id)` / `store.resetSection(section, value)` instead of raw writes. Import validates the backup and asks first. Sync stops on 401/4xx, backs off on 5xx, re-checks the session on `online`/`visibilitychange`, and flushes on `pagehide`.
+- Engine: Stockfish 19 lite single-threaded WASM (`public/js/engine/`), run in a Worker on the phone.
+  - `analyse()` accepts `depth` and `movetime` together (stops at whichever comes first) and refuses positions Stockfish cannot search (`fenProblem(fen)`: side not to move in check, touching kings, impossible piece counts). Stockfish 19 *exits* on those, which used to hang every later search.
+  - A watchdog (20 s without engine output while a search or `isready` is pending) or a worker error rejects the search with `{crashed:true}` and rebuilds the worker.
+  - Search budgets come from `searchBudget(kind, settings.analysis)` (`fast` | `strong` default | `deep`; kinds `live`, `move`, `review`, `hint`, `analysis`); screens call `budget(kind)` from `game.js`. Strong = depth 18–20 capped at 1–2.5 s. Measured on 80 grandmaster positions against a 10 s full-net reference: the old depth 10/12 recommended a move losing >5% win chance in 9%/6% of positions, ~1 s searches in about 1%. The 99 MB full net was not better than lite at equal time.
+  - Play strength: `strengthFor(elo)` uses `UCI_Elo` with 400 ms below 2000, 1200 ms for 2000–2899 (UCI_Elo is calibrated at 120s+1s, so short searches play below the label), full strength at 2900+. Master/legend/engine bots in `bots.json` use `movetime: 1200`. Coach level (`coach.playRating`) runs 250–3200 and can be set in Settings → Coach strength.
 - **Coach voice** (`public/js/voice.js` + `/api/tts` in `app.py`):
   - Neural TTS through `edge-tts` (in `requirements.txt`). `GET /api/tts` streams MP3 chunks with HTTP caching; `POST /api/tts` returns the whole MP3. Server keeps an in-memory LRU (96 entries), caps text at 900 chars, and only allows voices in `ALLOWED_TTS_VOICES` (default `en-GB-RyanNeural`; `LEGACY_VOICE_MAP` maps old ids).
   - `/api/tts` is in `OPEN_PATHS`: no sign-in needed (host/Origin checks still apply).
@@ -30,8 +34,8 @@ Sibling project with the same hosting pattern: `C:\Users\vinit\recomp-lab` (Macr
   - If the stream has not started playing within 3.8 s, it falls back to on-device `speechSynthesis` (gender-matched via `scoreDeviceVoice`). Settings also offers an explicit `Instant (0 ms · On-Device)` voice.
   - Captions/coach text render even when audio is off; `Speaking` shows only after `onplaying`/`onstart`, otherwise `Tap to hear`. `readPause` waits for playback to finish; lessons, openings and review prefetch upcoming lines.
 - UI: default **Warm Light** theme with Soft Dark / Auto (`settings.theme`, applied in `main.js` `resolveTheme`); separate board themes (`settings.boardTheme`). Home is a 4-step daily flow (Learn → Warm up → Openings → Play) plus a 6-tool Explore directory. Play Coach commentary sits in a dock directly above the board (`.play-coach-dock` in `game.js`).
-- Service worker (`public/sw.js`): network-first for HTML and app JS/CSS, cache for data/engine, never caches `/api/`. `main.js` reloads the page on `controllerchange` so a new deploy takes over.
-- Key modules: `board.js` (board, arrows, badges), `engine.js` (UCI wrapper, `botMove`, `strengthFor`), `analysis.js` (classification, `evaluateMove`, `reviewGame`), `explain.js` (rule-based coach text — the "coach brain"), `voice.js` (neural TTS + device fallback), `sound.js`, `ui.js`, `puzzledb.js`, `explorer.js`, `catalog.js`, `router.js` (`frame()` helper), `main.js` (dynamic screen loading, theme, SW registration).
+- Service worker (`public/sw.js`): precaches every app module, CSS file and core data file (`tests/js/sw.test.mjs` fails if a module is missing from the list); network-first for HTML and app JS/CSS, cache for data/engine, never caches `/api/`. `main.js` reloads the page on `controllerchange` so a new deploy takes over.
+- Key modules: `board.js` (board, arrows, badges), `engine.js` (UCI wrapper, `botMove`, `strengthFor`, `fenProblem`, `searchBudget`), `analysis.js` (classification, `evaluateMove`, `reviewGame`), `explain.js` (rule-based coach text — the "coach brain"; `see()` values the king at 20000 so it never "recaptures" into a defended square), `voice.js` (neural TTS + device fallback), `sound.js`, `ui.js`, `puzzledb.js`, `explorer.js`, `catalog.js`, `router.js` (`frame()` helper), `main.js` (dynamic screen loading, theme, SW registration).
 - Screens: `public/js/screens/{home,me,bots,game,review,analysis,coach,lesson,masters,puzzles,openings}.js`, CSS in `public/css/screens/`.
 
 ## 4. Data
@@ -63,13 +67,13 @@ Downloads for rebuilding go to ignored `scripts/data_cache/` (puzzle DB is 311 M
 ## 6. Commands
 ```powershell
 .venv\Scripts\python scripts\admin.py serve        # local app + API at http://127.0.0.1:8790 (local store in data/)
-.venv\Scripts\python -m unittest test_app -v       # 8 server tests (incl. /api/tts)
-npm run test:js                                    # 65 JS tests (real Stockfish via node + voice tests)
+.venv\Scripts\python -m unittest test_app -v       # 9 server tests (incl. /api/tts streaming cache)
+npm run test:js                                    # 79 JS tests (real Stockfish via node, store merge, voice, SW precache list)
 node scripts/validate_content.mjs --engine         # lessons, courses, bots (must be 0 errors / 0 warnings)
 git add -A; git commit -m "..."; git push
 npx vercel@latest deploy --prod --yes              # deploy (git push does not auto-deploy reliably)
 ```
-Release checklist: when cached assets change, bump `VERSION` in `public/sw.js` **and** the `?v=N` query strings on the CSS/JS links in `public/index.html` (both are 6 now). Run the three checks above, commit, push, deploy, then curl `/`, `/data/puzzles/manifest.json`, `/api/health` on production.
+Release checklist: when cached assets change, bump `VERSION` in `public/sw.js` **and** the `?v=N` query strings in both `public/index.html` and the `sw.js` precache list (all 7 now). Run the three checks above, commit, push, deploy, then curl `/`, `/data/puzzles/manifest.json`, `/api/health` on production.
 
 ## 7. Gotchas already hit (don't repeat)
 - `.vercelignore` / `.gitignore` must use root-anchored `/data/`; a bare `data/` silently excluded `public/data` from git and the deployment.
@@ -81,9 +85,12 @@ Release checklist: when cached assets change, bump `VERSION` in `public/sw.js` *
 - `*MultilingualNeural` edge-tts voices took 11–20 s per request on Vercel versus about 1.3 s for single-language voices (`en-GB-RyanNeural`, `en-US-GuyNeural`). Keep the voice list single-language.
 - iOS audio: never set `audio.muted = true` in the unlock path (it caused silent "Speaking"), never call `speechSynthesis.cancel()` immediately before `speak()` (iOS drops the utterance), and start playback synchronously inside the tap handler.
 - Cache busting: CSS/JS were once served stale after deploys; that is why app assets are network-first, `no-cache` headers are set in `vercel.json`, and `index.html` carries `?v=N`.
+- Stockfish 19 terminates on impossible FENs that `validateFen` accepts. Every FEN entry point (Analysis load/URL/PGN header, Bots "Start from Position", `/play?fen=`) uses `fenProblem()`; keep it that way for new ones.
+- `/api/tts` must only cache a stream that completed; a cut-off stream used to be cached and served for 7 days.
+- Headless browser checks: `tab.addInitScript` needs a string; stub `HTMLMediaElement.prototype.play`, `speechSynthesis.speak` and set `window.AudioContext = undefined` there, before the app loads. Board squares have no DOM nodes; click by coordinates from `.board-promo-layer`'s rect, and re-read the rect after every move (the board shifts when the coach bubble resizes).
 
 ## 8. Quality notes / open work (prioritised)
-1. Verify on the real iPhone: neural coach voice (start latency, fallback to the on-device voice, no silent "Speaking"), Warm Light and Soft Dark layouts, PWA install, offline behaviour, update-on-deploy reload.
+1. Verify on the real iPhone: coach latency at Analysis strength Strong (each move waits for a ~1 s search on top of the bot's think time; review takes about 1 s per move), neural coach voice (start latency, fallback to the on-device voice, no silent "Speaking"), Warm Light and Soft Dark layouts, PWA install, offline launch after one online visit, update-on-deploy reload.
 2. `/api/tts` is unauthenticated, so anyone who can reach the host can use it as a TTS proxy (900 chars per request). Consider requiring the owner session or adding rate limiting if abuse appears.
 3. Coach text (`explain.js`) is rule-based; improve variety and coverage using real samples (`reviewGame` over `famous.json` games plus bot-vs-bot games; pattern in `.scratch/integrator/samples.mjs`, a local ignored folder). Keep tests in `tests/js/explain.test.mjs` updated.
 4. Generated lessons have shorter teaching text than hand-authored ones; enrich specs (more `intro`, `demos`, `quiz`, `plays`) and rebuild.

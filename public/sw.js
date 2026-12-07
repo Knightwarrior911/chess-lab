@@ -1,22 +1,53 @@
 // Chess Lab service worker — offline-first shell + assets, network-first HTML,
 // never caches /api/ (progress sync must always hit the network or fail loudly).
 
-const VERSION = 'v6';
+const VERSION = 'v7';
 const CACHE = `chesslab-${VERSION}`;
 const PRECACHE_URLS = [
   '/',
   '/index.html',
-  '/css/app.css?v=6',
-  '/css/screens/shell.css?v=6',
-  '/css/screens/play.css?v=6',
-  '/css/screens/coach.css?v=6',
-  '/css/screens/puzzles.css?v=6',
-  '/css/screens/openings.css?v=6',
+  '/css/app.css?v=7',
+  '/css/screens/shell.css?v=7',
+  '/css/screens/play.css?v=7',
+  '/css/screens/coach.css?v=7',
+  '/css/screens/puzzles.css?v=7',
+  '/css/screens/openings.css?v=7',
   '/img/coach.svg',
   '/data/drills.json',
+  '/data/lessons/index.json',
+  '/data/bots.json',
+  '/data/puzzles/manifest.json',
+  '/data/openings/courses/index.json',
+  '/data/tips.json',
   '/js/engine/stockfish-19-lite-single.js',
   '/js/engine/stockfish-19-lite-single.wasm',
   '/js/vendor/chess.js',
+  '/js/main.js?v=7',
+  '/js/ui.js',
+  '/js/store.js',
+  '/js/board.js',
+  '/js/voice.js',
+  '/js/sound.js',
+  '/js/engine.js',
+  '/js/analysis.js',
+  '/js/explain.js',
+  '/js/glicko.js',
+  '/js/puzzledb.js',
+  '/js/mini.js',
+  '/js/router.js',
+  '/js/explorer.js',
+  '/js/catalog.js',
+  '/js/screens/home.js',
+  '/js/screens/me.js',
+  '/js/screens/bots.js',
+  '/js/screens/game.js',
+  '/js/screens/review.js',
+  '/js/screens/analysis.js',
+  '/js/screens/coach.js',
+  '/js/screens/lesson.js',
+  '/js/screens/masters.js',
+  '/js/screens/puzzles.js',
+  '/js/screens/openings.js',
 ];
 const NETWORK_FIRST_PREFIXES = ['/js/', '/css/'];
 const SWR_PREFIXES = ['/img/', '/icons/'];
@@ -97,7 +128,7 @@ async function cacheFirst(request) {
   const cache = await caches.open(CACHE);
   const cached = await cache.match(request);
   if (cached) return cached;
-  const response = await fetch(request);
+  const response = await fetch(request, { cache: 'no-cache' });
   if (response.ok) cache.put(request, response.clone());
   return response;
 }

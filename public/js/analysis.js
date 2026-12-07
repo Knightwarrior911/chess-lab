@@ -215,12 +215,12 @@ function findKeyMoments(moves) {
   return notable.slice(0, 10).map((n) => n.ply).sort((a, b) => a - b);
 }
 
-export async function reviewGame({ moves, startFen = START_FEN, depth = 12, onProgress, signal } = {}) {
+export async function reviewGame({ moves, startFen = START_FEN, depth = 12, movetime, onProgress, signal } = {}) {
   const engine = Engine.shared();
   const chess = new Chess(startFen);
   const n = moves.length;
   const results = [];
-  let prevAnalysis = await engine.analyse(chess.fen(), { depth, multipv: 2 });
+  let prevAnalysis = await engine.analyse(chess.fen(), { depth, movetime, multipv: 2 });
   let prevOpponentClass = null;
   const evalGraph = [winPct(prevAnalysis.lines[0].score, 'w')];
 
@@ -249,7 +249,7 @@ export async function reviewGame({ moves, startFen = START_FEN, depth = 12, onPr
     const evalBefore = bestLineBefore.score;
 
     const terminal = terminalEval(fenAfter);
-    const analysisAfter = terminal ? { lines: [{ score: terminal, pv: [], san: [] }] } : await engine.analyse(fenAfter, { depth, multipv: 2 });
+    const analysisAfter = terminal ? { lines: [{ score: terminal, pv: [], san: [] }] } : await engine.analyse(fenAfter, { depth, movetime, multipv: 2 });
     const evalAfter = analysisAfter.lines[0].score;
 
     let isBook = false;
@@ -306,7 +306,8 @@ export async function reviewGame({ moves, startFen = START_FEN, depth = 12, onPr
   const keyMoments = findKeyMoments(results);
 
   let opening = null;
-  if (catalogMod && catalogMod.identify) {
+  // Opening names come from move sequences from the standard start; a custom start has none.
+  if (catalogMod && catalogMod.identify && new Chess(startFen).fen() === START_FEN) {
     try {
       opening = await catalogMod.identify(moves);
     } catch {

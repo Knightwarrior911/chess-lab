@@ -2,7 +2,7 @@
 import { h, icon, avatar, sheet, segmented, toggle, toast } from '/js/ui.js';
 import { store } from '/js/store.js';
 import { frame, navigate, buildPath } from '/js/router.js';
-import { validateFen } from '/js/vendor/chess.js';
+import { fenProblem } from '/js/engine.js';
 import { getJSON, estimateStrength } from '/js/screens/home.js';
 import { ASSISTS, ASSIST_LABELS, pick, setKids } from '/js/screens/game.js';
 
@@ -87,8 +87,7 @@ function openSetup(bot) {
   const fenErr = h('div', { class: 'setup-fen-err' });
   fenInput.addEventListener('input', () => {
     setup.fen = fenInput.value.trim();
-    const v = setup.fen ? validateFen(setup.fen) : { ok: true };
-    fenErr.textContent = v.ok ? '' : v.error;
+    fenErr.textContent = setup.fen ? fenProblem(setup.fen) || '' : '';
   });
   const courseWrap = h('div', null, courseSel);
   const fenWrap = h('div', null, fenInput, fenErr);
@@ -128,8 +127,8 @@ function openSetup(bot) {
           q.from = c.name;
           if (setup.color === 'random') q.color = c.side;
         } else if (setup.start === 'fen') {
-          const v = validateFen(setup.fen || '');
-          if (!setup.fen || !v.ok) { fenErr.textContent = setup.fen ? v.error : 'Enter a FEN'; return; }
+          const problem = setup.fen ? fenProblem(setup.fen) : 'Enter a FEN';
+          if (problem) { fenErr.textContent = problem; return; }
           q.fen = setup.fen;
         }
         saveSetup(setup);

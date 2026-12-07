@@ -190,7 +190,7 @@ function mountLiveCaption() {
     if (!st.speaking && !st.loading) {
       const words = st.text.split(/\s+/).length;
       const ms = st.enabled ? 3800 : Math.max(4800, Math.min(9500, 2400 + words * 280));
-      hideTimer = setTimeout(() => bar.classList.remove('show'), ms);
+      hideTimer = setTimeout(() => { bar.classList.remove('show'); voice.dismissCaption(); }, ms);
     }
   });
 }

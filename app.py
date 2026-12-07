@@ -326,12 +326,18 @@ def tts_stream():
     def generate():
         collected = [first]
         yield first
+        completed = False
         try:
             for chunk in gen:
                 collected.append(chunk)
                 yield chunk
+            completed = True
         finally:
-            _cache_put(cache_key, b"".join(collected))
+            # Only cache a fully-received stream: a client that stops reading
+            # early (aborted <audio>) or a synthesis failure mid-stream must
+            # not poison the cache with truncated audio.
+            if completed:
+                _cache_put(cache_key, b"".join(collected))
 
     resp = Response(stream_with_context(generate()), mimetype="audio/mpeg")
     resp.headers["Cache-Control"] = "private, max-age=604800"

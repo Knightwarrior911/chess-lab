@@ -1,17 +1,17 @@
 // Analysis board (/analysis?fen=&moves=&orient=&ply=): eval bar, 3 engine lines, explorer, explain, FEN/PGN tools.
-import { Chess, validateFen } from '/js/vendor/chess.js';
+import { Chess } from '/js/vendor/chess.js';
 import { Board, START_FEN } from '/js/board.js';
 import { h, icon, toast, sheet, segmented, toggle, formatCoachText, coachVoicePill } from '/js/ui.js';
 import { store } from '/js/store.js';
-import { Engine, formatScore } from '/js/engine.js';
+import { Engine, formatScore, fenProblem } from '/js/engine.js';
 import { describePosition, threats as threatsOf } from '/js/explain.js';
 import { voice } from '/js/voice.js';
 import { sound, soundForMove } from '/js/sound.js';
 import { back, navigate, buildPath } from '/js/router.js';
 import { getJSON } from '/js/screens/home.js';
-import { evalBar, renderMoveList, boardSettings, copyText, setKids, splitUci, terminalScore } from '/js/screens/game.js';
+import { evalBar, renderMoveList, boardSettings, copyText, setKids, splitUci, terminalScore, budget } from '/js/screens/game.js';
 
-const MAX_DEPTH = 18;
+const maxDepth = () => budget('analysis').depth;
 let engineOn = true; // remembered for the session
 
 function pvSans(fen, pv) {
@@ -39,7 +39,7 @@ function pgnFor(startFen, moves) {
 function parseInput(text) {
   const t = text.trim();
   if (!t) return { error: 'Paste a FEN or PGN first.' };
-  if (validateFen(t).ok) return { startFen: new Chess(t).fen(), moves: [] };
+  if (!fenProblem(t)) return { startFen: new Chess(t).fen(), moves: [] };
   const c = new Chess();
   try {
     c.loadPgn(t);
@@ -47,7 +47,8 @@ function parseInput(text) {
     return { error: `Could not read that as FEN or PGN (${String(e.message || e).slice(0, 80)}).` };
   }
   const headers = (c.getHeaders ? c.getHeaders() : c.header()) || {};
-  const startFen = headers.FEN && validateFen(headers.FEN).ok ? new Chess(headers.FEN).fen() : START_FEN;
+  if (headers.FEN && fenProblem(headers.FEN)) return { error: `That PGN's start position can't be analysed: ${fenProblem(headers.FEN)}` };
+  const startFen = headers.FEN ? new Chess(headers.FEN).fen() : START_FEN;
   const moves = c.history();
   if (!moves.length && startFen === START_FEN) return { error: 'No moves found in that PGN.' };
   return { startFen, moves };
@@ -58,8 +59,9 @@ async function render(root, params, query) {
   let startFen = START_FEN;
   if (query.fen) {
     const f = String(query.fen).trim();
-    if (validateFen(f).ok) startFen = new Chess(f).fen();
-    else toast('Invalid FEN — showing the start position', { kind: 'bad' });
+    const problem = fenProblem(f);
+    if (!problem) startFen = new Chess(f).fen();
+    else toast(`Can't analyse that position (${problem}) — showing the start position`, { kind: 'bad' });
   }
   let moves = []; // [{san, uci, from, to, fen}]
   const loadMoves = (list) => {
@@ -210,7 +212,7 @@ async function render(root, params, query) {
       if (lines[0]?.pv[0]) board.setArrows([{ ...splitUci(lines[0].pv[0]), color: 'b', opacity: 0.8 }]);
     };
     engine.analyse(fen, {
-      depth: MAX_DEPTH, multipv: 3,
+      depth: maxDepth(), multipv: 3,
       onInfo: (info) => {
         if (token !== searchToken || !info.pv?.length) return;
         byIdx.set(info.multipv, info);
@@ -239,11 +241,11 @@ async function render(root, params, query) {
     const fen = fenAt(cur);
     const term = terminalScore(fen);
     setKids(engineHead,
-      toggle('Stockfish 17', engineOn, (v) => {
+      toggle('Stockfish 19', engineOn, (v) => {
         engineOn = v;
         if (!v) { searchToken++; engine.stop(); lines = []; board.setArrows([]); renderEngine(); } else startSearch();
       }),
-      h('span', { class: 'an-depth' }, engineOn && !term ? `depth ${depth}/${MAX_DEPTH}` : ''));
+      h('span', { class: 'an-depth' }, engineOn && !term ? `depth ${depth}/${maxDepth()}` : ''));
     if (term) {
       const c = new Chess(fen);
       setKids(linesEl, h('div', { class: 'an-line' }, c.isCheckmate() ? 'Checkmate.' : c.isStalemate() ? 'Stalemate — draw.' : 'Draw.'));

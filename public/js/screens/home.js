@@ -5,6 +5,7 @@ import { voice } from '/js/voice.js';
 import { navigate } from '/js/router.js';
 import { miniBoard, sparkline } from '/js/mini.js';
 import { Chess } from '/js/vendor/chess.js';
+import { streakNow, solvedToday } from '/js/screens/puzzles.js';
 
 const cache = {};
 export async function getJSON(url) {
@@ -196,9 +197,9 @@ async function buildDailyPlan() {
     ...steps.map(planStepRow));
 }
 
-async function tipCard(cleanups) {
+async function tipCard(cleanups, isDisposed) {
   const tips = await getJSON('/data/tips.json');
-  if (!tips?.length) return null;
+  if (!tips?.length || isDisposed()) return null;
   const day = Math.floor(Date.now() / 86400000);
   let i = day % tips.length;
   const text = h('div', { class: 'tip-text' }, formatCoachText(tips[i]));
@@ -241,6 +242,7 @@ function exploreDirectory() {
 
 async function renderHome(root) {
   const cleanups = [];
+  let disposed = false;
   const name = store.get('profile.name') || 'You';
   const hour = new Date().getHours();
   const greet = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
@@ -269,8 +271,6 @@ async function renderHome(root) {
 
   const p = store.get('puzzles') || {};
   const hist = (p.history || []).slice(-30).map((x) => x[1]);
-  const today = todayISO();
-  const solvedToday = Object.values(p.log || {}).filter((x) => todayISO(new Date(x.ms)) === today).length;
   const strength = estimateStrength();
 
   const planSlot = h('div', { class: 'card muted', style: { textAlign: 'center' } }, 'Loading your training plan…');
@@ -283,7 +283,7 @@ async function renderHome(root) {
       h('div', { class: 'home-date-sub' }, dateLabel)),
     h('div', { class: 'home-stats' },
       h('a', { class: 'home-stat', href: '#/puzzles/stats' }, h('span', { class: 'v' }, String(Math.round(p.rating?.r || 800))), h('span', { class: 'l' }, 'Puzzle rating'), sparkline(hist, { width: 84, height: 20 })),
-      h('a', { class: 'home-stat', href: '#/puzzles' }, h('span', { class: 'v' }, h('span', { class: 'flame' }, icon('flame', 19)), String(p.streak?.cur || 0)), h('span', { class: 'l' }, 'Day streak'), h('span', { class: 'l' }, `${solvedToday} solved today`)),
+      h('a', { class: 'home-stat', href: '#/puzzles' }, h('span', { class: 'v' }, h('span', { class: 'flame' }, icon('flame', 19)), String(streakNow())), h('span', { class: 'l' }, 'Day streak'), h('span', { class: 'l' }, `${solvedToday()} solved today`)),
       h('a', { class: 'home-stat', href: '#/me' }, h('span', { class: 'v' }, strength ? String(strength) : '—'), h('span', { class: 'l' }, 'Strength'), h('span', { class: 'l' }, strength ? 'last 20 games' : 'play 3 games'))),
     planSlot,
     tipSlot,
@@ -297,10 +297,13 @@ async function renderHome(root) {
       h('a', { class: 'btn btn-ghost btn-block', href: '#/me/games', style: { marginTop: '4px' } }, 'View full game archive')));
   }
 
-  buildDailyPlan().then((node) => { if (node && planSlot.isConnected) planSlot.replaceWith(node); }).catch(() => {});
-  tipCard(cleanups).then((node) => { if (node && tipSlot.isConnected) tipSlot.replaceWith(node); else tipSlot.remove(); }).catch(() => tipSlot.remove());
+  buildDailyPlan().then((node) => { if (!disposed && node && planSlot.isConnected) planSlot.replaceWith(node); }).catch(() => {});
+  tipCard(cleanups, () => disposed).then((node) => {
+    if (disposed) return;
+    if (node && tipSlot.isConnected) tipSlot.replaceWith(node); else tipSlot.remove();
+  }).catch(() => { if (!disposed) tipSlot.remove(); });
 
-  return () => { for (const fn of cleanups) fn(); };
+  return () => { disposed = true; for (const fn of cleanups) fn(); };
 }
 
 export const routes = [

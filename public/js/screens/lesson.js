@@ -583,7 +583,14 @@ async function renderLesson(root, { id }, query = {}) {
         const altPlayed = normSan(mv.san) !== normSan(line[li]);
         if (c.isCheckmate() || li + 1 >= line.length) return solved();
         const reply = sanMove(curFen, line[li + 1]);
-        if (altPlayed && !reply) return solved();
+        if (altPlayed) {
+          // The script was written for the main move: continue only if its reply and the next
+          // expected student move (or an accepted alternative) are still legal here.
+          const next = reply && li + 2 < line.length
+            ? [line[li + 2], ...(accept[String(li + 2)] || [])].some((s) => sanMove(reply.fen, s))
+            : !!reply;
+          if (!next) return solved();
+        }
         later(() => {
           if (tk !== token) return;
           board.setBadge(null);

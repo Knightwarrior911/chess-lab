@@ -260,7 +260,7 @@ function stopPlaybackOnly() {
  * Calls play() synchronously (preserves iOS gesture token!), starts audio on the first
  * chunk (~450ms), and returns 'ok' | 'blocked' | 'fallback' | 'stopped'.
  */
-function playNeuralStream(url, seq) {
+function playNeuralStream(url, seq, spoken) {
   const el = getSharedAudio();
   if (!el || seq !== speakSeq) return Promise.resolve('fallback');
   if (Date.now() < neuralBackoffUntil) return Promise.resolve('fallback');
@@ -282,6 +282,7 @@ function playNeuralStream(url, seq) {
       el.onended = null;
       el.onerror = null;
       el.onloadedmetadata = null;
+      el.ondurationchange = null;
       if (result === 'fallback' || result === 'stopped') {
         try { el.pause(); } catch { /* ignore */ }
       }
@@ -293,6 +294,18 @@ function playNeuralStream(url, seq) {
     el.volume = 1;
     el.src = url;
 
+    // Safety net only: normal playback ends via `onended`. Base the fallback
+    // on the text's own estimated reading time (generous margin) rather than
+    // a fixed duration, so long narration is never cut off mid-sentence;
+    // refresh it once the audio's real duration is known.
+    const safetyMs = () => (Number.isFinite(el.duration) && el.duration > 0
+      ? el.duration * 1000 + 5000
+      : estimateReadMs(spoken, { minMs: 4000, msPerWord: 420, maxMs: 120000 }) + 5000);
+    const armSafetyTimer = () => {
+      clearTimeout(endTimer);
+      endTimer = setTimeout(() => done('ok'), safetyMs());
+    };
+
     el.onplaying = () => {
       if (settled || seq !== speakSeq) return;
       started = true;
@@ -303,17 +316,11 @@ function playNeuralStream(url, seq) {
       state.blocked = false;
       state.source = 'neural';
       emit();
-      const durMs = Number.isFinite(el.duration) && el.duration > 0 ? el.duration * 1000 : 14000;
-      clearTimeout(endTimer);
-      endTimer = setTimeout(() => done('ok'), durMs + 3500);
+      armSafetyTimer();
     };
 
-    el.onloadedmetadata = () => {
-      if (started && Number.isFinite(el.duration) && el.duration > 0) {
-        clearTimeout(endTimer);
-        endTimer = setTimeout(() => done('ok'), el.duration * 1000 + 3500);
-      }
-    };
+    el.onloadedmetadata = armSafetyTimer;
+    el.ondurationchange = armSafetyTimer;
 
     el.onended = () => done('ok');
     el.onerror = () => {
@@ -510,7 +517,7 @@ export const voice = {
       state.source = 'neural';
       emit();
       const url = ttsStreamUrl(spoken, neuralId, rate);
-      result = await playNeuralStream(url, seq);
+      result = await playNeuralStream(url, seq, spoken);
     }
 
     if (result === 'blocked' && seq === speakSeq) {
@@ -625,14 +632,18 @@ export const voice = {
   },
 
   setEnabled(value) {
-    enabled = !!value;
+    const next = !!value;
+    if (next === enabled) return;
+    enabled = next;
     state.enabled = enabled;
     if (!enabled) voice.stop();
     emit();
   },
 
   setCaptions(value) {
-    captionsEnabled = value !== false;
+    const next = value !== false;
+    if (next === captionsEnabled) return;
+    captionsEnabled = next;
     state.captions = captionsEnabled;
     emit();
   },

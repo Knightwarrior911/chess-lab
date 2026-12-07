@@ -143,7 +143,7 @@ function renderGames(root) {
       actions: [
         { label: 'Copy PGN', kind: 'secondary', onClick: () => { copy(pgnOf(g), 'PGN copied'); s.close(); } },
         { label: 'Analyse', kind: 'secondary', onClick: () => { s.close(); navigate(`/analysis?moves=${encodeURIComponent((g.moves || []).join(' '))}${g.startFen ? `&fen=${encodeURIComponent(g.startFen)}` : ''}&orient=${g.color}`); } },
-        { label: 'Delete', kind: 'danger', onClick: async () => { s.close(); if (await confirmDialog('Delete this game?', { ok: 'Delete' })) { store.update('games', (gs) => gs.filter((x) => x.id !== g.id)); draw(); } } },
+        { label: 'Delete', kind: 'danger', onClick: async () => { s.close(); if (await confirmDialog('Delete this game?', { ok: 'Delete' })) { store.removeGame(g.id); draw(); } } },
       ],
     });
   };
@@ -199,6 +199,15 @@ function renderSettings(root) {
   );
   const unsubPreview = voice.subscribe((st) => {
     previewAvatar.classList.toggle('speaking', st.speaking && st.text === sampleText);
+  });
+
+  const COACH_LEVELS = [400, 600, 800, 1000, 1200, 1400, 1600, 1800, 2000, 2200, 2400, 2600, 2800, 3000, 3200];
+  const curLevel = store.get('coach.playRating') || 800;
+  const coachLevel = h('select', { class: 'select', 'aria-label': 'Play with Coach level' },
+    [...new Set([...COACH_LEVELS, curLevel])].sort((a, b) => a - b)
+      .map((r) => h('option', { value: r, selected: r === curLevel }, r >= 2900 ? `${r} · full engine strength` : String(r))));
+  coachLevel.addEventListener('change', () => {
+    store.update('coach', (c) => ({ games: 0, ...(c || {}), playRating: Number(coachLevel.value) }));
   });
 
   const THEMES = [
@@ -257,6 +266,18 @@ function renderSettings(root) {
       toggle('Show legal moves', S('legal') !== false, set('legal')),
       toggle('Always promote to queen', !!S('autoQueen'), set('autoQueen')),
       toggle('Sound effects', S('sound') !== false, (v) => { set('sound')(v); sound.setEnabled(v); if (v) sound.play('move'); })),
+    h('div', { class: 'section-title' }, 'Coach strength'),
+    h('div', { class: 'card stack' },
+      h('div', { class: 'field-label' }, 'Analysis strength'),
+      segmented([
+        { value: 'fast', label: 'Fast' },
+        { value: 'strong', label: 'Strong' },
+        { value: 'deep', label: 'Deep' },
+      ], S('analysis') || 'strong', set('analysis')),
+      h('div', { class: 'muted', style: { fontSize: '12.5px', lineHeight: '1.42' } }, 'How long Stockfish thinks before the coach judges your move, gives a hint or reviews a game. Fast answers instantly but misjudges more often. Strong (about a second per position) holds up in master-level games. Deep thinks longer still.'),
+      h('div', { class: 'field-label' }, 'Play with Coach level'),
+      coachLevel,
+      h('div', { class: 'muted', style: { fontSize: '12.5px', lineHeight: '1.42' } }, 'Coach Elias starts from this rating and keeps adapting: +50 after a win, −40 after a loss. 2900 and above plays at full engine strength.')),
     h('div', { class: 'section-title' }, 'Game assists (defaults)'),
     h('div', { class: 'card stack' },
       toggle('Evaluation bar', S('evalBar') !== false, set('evalBar')),
@@ -281,7 +302,7 @@ function syncCard() {
       card.replaceChildren(
         h('div', { class: 'row' }, h('span', { class: `sync-dot ${status}` }), h('div', { class: 'list-item-title' }, status === 'error' ? 'Sync error — will retry' : status === 'syncing' ? 'Syncing…' : 'Progress backed up to your private cloud')),
         h('div', { class: 'row' },
-          h('button', { class: 'btn btn-secondary', style: { flex: 1 }, onclick: async () => { await store.syncNow(); draw(); toast('Synced', { kind: 'good' }); } }, icon('refresh', 18), 'Sync now'),
+          h('button', { class: 'btn btn-secondary', style: { flex: 1 }, onclick: async () => { await store.syncNow(); draw(); const ok = store.syncStatus() === 'idle'; toast(ok ? 'Synced' : 'Sync failed — check your connection or sign-in', { kind: ok ? 'good' : 'bad' }); } }, icon('refresh', 18), 'Sync now'),
           h('button', { class: 'btn btn-ghost', onclick: () => { store.signOut(); draw(); } }, 'Sign out')));
     } else {
       const input = h('input', { class: 'text-input', type: 'password', placeholder: 'Owner access code', autocomplete: 'current-password' });
@@ -303,7 +324,8 @@ function importSheet() {
   const ta = h('textarea', { class: 'text-input', rows: 6, placeholder: 'Paste exported JSON' });
   const s = sheet({
     title: 'Import progress', body: ta,
-    actions: [{ label: 'Import', kind: 'primary', onClick: () => {
+    actions: [{ label: 'Import', kind: 'primary', onClick: async () => {
+      if (!(await confirmDialog('Replace all current progress on this device with this backup? This cannot be undone.', { ok: 'Import' }))) return;
       try { store.importJSON(ta.value); toast('Progress imported', { kind: 'good' }); s.close(); } catch { toast('That is not valid exported progress', { kind: 'bad' }); }
     } }],
   });
@@ -319,7 +341,7 @@ function resetSheet() {
       if (!picked.size) return;
       if (!(await confirmDialog(`Erase ${[...picked].join(', ')}? This cannot be undone.`, { ok: 'Erase' }))) return;
       const defaults = { puzzles: { rating: { r: 800, rd: 350, vol: 0.06 }, history: [], log: {}, failed: [], themes: {}, daily: {}, streak: { cur: 0, best: 0, last: null }, rush: { '3': 0, '5': 0, survival: 0 }, rushHistory: [] }, games: [], bots: {}, lessons: {}, openings: {}, masters: {}, coach: { playRating: 800, games: 0, lastLesson: null, assists: {} } };
-      for (const k of picked) store.set(k, defaults[k]);
+      for (const k of picked) store.resetSection(k, defaults[k]);
       toast('Reset done');
       s.close();
     } }],

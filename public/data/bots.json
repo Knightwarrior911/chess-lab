@@ -2448,7 +2448,7 @@
           900,
           2500
         ],
-        "movetime": 400,
+        "movetime": 1200,
         "seeMates": true
       },
       "book": {
@@ -2524,7 +2524,7 @@
           943,
           2571
         ],
-        "movetime": 400,
+        "movetime": 1200,
         "seeMates": true
       },
       "book": {
@@ -2600,7 +2600,7 @@
           986,
           2643
         ],
-        "movetime": 400,
+        "movetime": 1200,
         "seeMates": true
       },
       "book": {
@@ -2676,7 +2676,7 @@
           1029,
           2714
         ],
-        "movetime": 400,
+        "movetime": 1200,
         "seeMates": true
       },
       "book": {
@@ -2752,7 +2752,7 @@
           1071,
           2786
         ],
-        "movetime": 400,
+        "movetime": 1200,
         "seeMates": true
       },
       "book": {
@@ -2828,7 +2828,7 @@
           1114,
           2857
         ],
-        "movetime": 400,
+        "movetime": 1200,
         "seeMates": true
       },
       "book": {
@@ -2904,7 +2904,7 @@
           1157,
           2929
         ],
-        "movetime": 400,
+        "movetime": 1200,
         "seeMates": true
       },
       "book": {
@@ -2980,7 +2980,7 @@
           1200,
           3000
         ],
-        "movetime": 400,
+        "movetime": 1200,
         "seeMates": true
       },
       "book": {
@@ -3056,7 +3056,7 @@
           1200,
           3000
         ],
-        "movetime": 400,
+        "movetime": 1200,
         "seeMates": true
       },
       "book": {
@@ -3132,7 +3132,7 @@
           1275,
           3125
         ],
-        "movetime": 400,
+        "movetime": 1200,
         "seeMates": true
       },
       "book": {
@@ -3208,7 +3208,7 @@
           1350,
           3250
         ],
-        "movetime": 400,
+        "movetime": 1200,
         "seeMates": true
       },
       "book": {
@@ -3284,7 +3284,7 @@
           1425,
           3375
         ],
-        "movetime": 400,
+        "movetime": 1200,
         "seeMates": true
       },
       "book": {
@@ -3360,7 +3360,7 @@
           1530,
           3550
         ],
-        "movetime": 400,
+        "movetime": 1200,
         "seeMates": true
       },
       "book": {
@@ -3436,7 +3436,7 @@
           1620,
           3700
         ],
-        "movetime": 400,
+        "movetime": 1200,
         "seeMates": true
       },
       "book": {
@@ -3512,7 +3512,7 @@
           1710,
           3850
         ],
-        "movetime": 400,
+        "movetime": 1200,
         "seeMates": true
       },
       "book": {
@@ -3588,7 +3588,7 @@
           1800,
           4000
         ],
-        "movetime": 400,
+        "movetime": 1200,
         "seeMates": true
       },
       "book": {
@@ -3664,7 +3664,7 @@
           1200,
           3200
         ],
-        "movetime": 500,
+        "movetime": 1200,
         "seeMates": true
       },
       "book": {
@@ -3741,7 +3741,7 @@
           1200,
           3200
         ],
-        "movetime": 500,
+        "movetime": 1200,
         "seeMates": true
       },
       "book": {
@@ -3818,7 +3818,7 @@
           1200,
           3200
         ],
-        "movetime": 500,
+        "movetime": 1200,
         "seeMates": true
       },
       "book": {
@@ -3895,7 +3895,7 @@
           1200,
           3200
         ],
-        "movetime": 500,
+        "movetime": 1200,
         "seeMates": true
       },
       "book": {
@@ -3972,7 +3972,7 @@
           1200,
           3200
         ],
-        "movetime": 500,
+        "movetime": 1200,
         "seeMates": true
       },
       "book": {
@@ -4049,7 +4049,7 @@
           1200,
           3200
         ],
-        "movetime": 500,
+        "movetime": 1200,
         "seeMates": true
       },
       "book": {
@@ -4126,7 +4126,7 @@
           1200,
           3200
         ],
-        "movetime": 500,
+        "movetime": 1200,
         "seeMates": true
       },
       "book": {
@@ -4203,7 +4203,7 @@
           1200,
           3200
         ],
-        "movetime": 500,
+        "movetime": 1200,
         "seeMates": true
       },
       "book": {
@@ -4280,7 +4280,7 @@
           1500,
           4000
         ],
-        "movetime": 500,
+        "movetime": 1200,
         "seeMates": true
       },
       "book": {
@@ -4357,7 +4357,7 @@
           1500,
           4000
         ],
-        "movetime": 500,
+        "movetime": 1200,
         "seeMates": true
       },
       "book": {
@@ -4434,7 +4434,7 @@
           1200,
           3200
         ],
-        "movetime": 500,
+        "movetime": 1200,
         "seeMates": true
       },
       "book": {
@@ -4511,7 +4511,7 @@
           600,
           1800
         ],
-        "movetime": 500,
+        "movetime": 1200,
         "seeMates": true
       },
       "book": {
@@ -4588,7 +4588,7 @@
           1500,
           4000
         ],
-        "movetime": 500,
+        "movetime": 1200,
         "seeMates": true
       },
       "book": {
@@ -4665,7 +4665,7 @@
           1200,
           3200
         ],
-        "movetime": 500,
+        "movetime": 1200,
         "seeMates": true
       },
       "book": {
@@ -4742,7 +4742,7 @@
           600,
           1800
         ],
-        "movetime": 500,
+        "movetime": 1200,
         "seeMates": true
       },
       "book": {
@@ -4819,7 +4819,7 @@
           1500,
           4000
         ],
-        "movetime": 500,
+        "movetime": 1200,
         "seeMates": true
       },
       "book": {
@@ -4896,7 +4896,7 @@
           1200,
           3200
         ],
-        "movetime": 500,
+        "movetime": 1200,
         "seeMates": true
       },
       "book": {
@@ -4973,7 +4973,7 @@
           1500,
           4000
         ],
-        "movetime": 500,
+        "movetime": 1200,
         "seeMates": true
       },
       "book": {
@@ -5050,7 +5050,7 @@
           600,
           1800
         ],
-        "movetime": 500,
+        "movetime": 1200,
         "seeMates": true
       },
       "book": {
@@ -5127,7 +5127,7 @@
           1200,
           3200
         ],
-        "movetime": 500,
+        "movetime": 1200,
         "seeMates": true
       },
       "book": {
@@ -5204,7 +5204,7 @@
           1200,
           3200
         ],
-        "movetime": 500,
+        "movetime": 1200,
         "seeMates": true
       },
       "book": {
@@ -5281,7 +5281,7 @@
           1500,
           4000
         ],
-        "movetime": 500,
+        "movetime": 1200,
         "seeMates": true
       },
       "book": {
@@ -5358,7 +5358,7 @@
           600,
           1800
         ],
-        "movetime": 500,
+        "movetime": 1200,
         "seeMates": true
       },
       "book": {
@@ -5435,7 +5435,7 @@
           1500,
           4000
         ],
-        "movetime": 500,
+        "movetime": 1200,
         "seeMates": true
       },
       "book": {
@@ -5512,7 +5512,7 @@
           1200,
           3200
         ],
-        "movetime": 500,
+        "movetime": 1200,
         "seeMates": true
       },
       "book": {
@@ -5589,7 +5589,7 @@
           600,
           1800
         ],
-        "movetime": 500,
+        "movetime": 1200,
         "seeMates": true
       },
       "book": {
@@ -5666,7 +5666,7 @@
           600,
           1800
         ],
-        "movetime": 500,
+        "movetime": 1200,
         "seeMates": true
       },
       "book": {
@@ -5743,7 +5743,7 @@
           1200,
           3200
         ],
-        "movetime": 500,
+        "movetime": 1200,
         "seeMates": true
       },
       "book": {
@@ -5820,7 +5820,7 @@
           1200,
           3200
         ],
-        "movetime": 500,
+        "movetime": 1200,
         "seeMates": true
       },
       "book": {
@@ -5897,7 +5897,7 @@
           1000,
           2500
         ],
-        "movetime": 400,
+        "movetime": 1200,
         "seeMates": true
       },
       "book": {
@@ -5973,7 +5973,7 @@
           1000,
           2500
         ],
-        "movetime": 400,
+        "movetime": 1200,
         "seeMates": true
       },
       "book": {
@@ -6049,7 +6049,7 @@
           1000,
           2500
         ],
-        "movetime": 400,
+        "movetime": 1200,
         "seeMates": true
       },
       "book": {

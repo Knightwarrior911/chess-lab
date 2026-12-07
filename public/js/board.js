@@ -362,6 +362,7 @@ export class Board {
   }
 
   setPosition(fen, { animate = true, lastMove = null } = {}) {
+    this._closePromotionPicker();
     this._settleInstant();
     this.game.load(fen);
     const newMap = parseFenBoard(this.game.fen());
@@ -395,6 +396,7 @@ export class Board {
 
   setInteractive(mode) {
     this.interactive = mode;
+    if (mode === 'none') this._closePromotionPicker();
     this._clearSelection();
   }
 
@@ -440,12 +442,22 @@ export class Board {
   }
 
   destroy() {
+    this._closePromotionPicker();
     for (const t of this._timers) clearTimeout(t);
     this._timers = [];
     if (this._ro) this._ro.disconnect();
     window.removeEventListener('resize', this.resize);
     this.boardEl.removeEventListener('pointerdown', this._onPointerDown);
     this.container.innerHTML = '';
+  }
+
+  _closePromotionPicker() {
+    if (!this._promoPending) return;
+    this._promoScrim?.remove();
+    this._promoCol?.remove();
+    this._promoPending = false;
+    this._promoScrim = null;
+    this._promoCol = null;
   }
 
   // --------------------------------------------------------- annotations --
@@ -720,10 +732,14 @@ export class Board {
     const goingDown = row === 0;
     const scrim = h('div', { class: 'promo-scrim' });
     const col = h('div', { class: 'promo-col' });
+    this._promoScrim = scrim;
+    this._promoCol = col;
     const cleanup = () => {
       scrim.remove();
       col.remove();
       this._promoPending = false;
+      this._promoScrim = null;
+      this._promoCol = null;
     };
     scrim.addEventListener('click', () => { cleanup(); onChoose(null); });
     PROMO_ORDER.forEach((p, i) => {
