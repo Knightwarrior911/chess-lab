@@ -243,9 +243,13 @@ export class Engine {
       state.reject({ cancelled: true });
       return;
     }
+    // Lines are the latest exact report per multipv slot; a search stopped mid-iteration can leave
+    // two slots reporting the same root move from different depths, so keep each move once.
+    const seen = new Set();
     const lines = Array.from(state.linesByIdx.entries())
       .sort((a, b) => a[0] - b[0])
-      .map(([multipv, l]) => ({ multipv, depth: l.depth, score: l.score, pv: l.pv, san: pvToSan(state.fen, l.pv) }));
+      .filter(([, l]) => !seen.has(l.pv[0]) && seen.add(l.pv[0]))
+      .map(([, l], i) => ({ multipv: i + 1, depth: l.depth, score: l.score, pv: l.pv, san: pvToSan(state.fen, l.pv) }));
     state.resolve({ bestmove, lines });
   }
 

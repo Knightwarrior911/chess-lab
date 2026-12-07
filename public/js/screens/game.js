@@ -16,10 +16,10 @@ import { pgnOf } from '/js/screens/me.js';
 
 // ------------------------------------------------------------------ shared helpers
 
-export const ASSISTS = ['hints', 'takebacks', 'eval', 'threats', 'suggest', 'feedback'];
+export const ASSISTS = ['hints', 'takebacks', 'eval', 'threats', 'suggest', 'second', 'feedback'];
 export const ASSIST_LABELS = {
   hints: 'Hints', takebacks: 'Takebacks', eval: 'Evaluation bar',
-  threats: 'Threat arrows', suggest: 'Suggestion arrows', feedback: 'Move feedback',
+  threats: 'Threat arrows (red)', suggest: 'Best-move arrow (green)', second: 'Second-best arrow (blue)', feedback: 'Move feedback',
 };
 const GOOD_KINDS = new Set(['brilliant', 'great', 'best', 'excellent', 'good', 'book']);
 const BAD_KINDS = new Set(['inaccuracy', 'mistake', 'miss', 'blunder']);
@@ -647,10 +647,13 @@ function createGame(root, rawOpts, { rematch }) {
       arrows = toolAnno.arrows;
       marks = toolAnno.marks;
     } else if (phase === 'player') {
-      if (o.assist.has('suggest') && liveRes?.fen === chess.fen()) {
+      if (liveRes?.fen === chess.fen()) {
         const [l1, l2] = liveRes.res.lines;
-        if (l1?.pv[0]) arrows.push({ ...splitUci(l1.pv[0]), color: 'g' });
-        if (l2?.pv[0] && Math.abs(winPct(l1.score, playerColor) - winPct(l2.score, playerColor)) < 8) arrows.push({ ...splitUci(l2.pv[0]), color: 'b', opacity: 0.55 });
+        if (o.assist.has('suggest') && l1?.pv[0]) arrows.push({ ...splitUci(l1.pv[0]), color: 'g' });
+        // Only when it is nearly as good as the best move (within 8% winning chance).
+        if (o.assist.has('second') && l1 && l2?.pv[0] && Math.abs(winPct(l1.score, playerColor) - winPct(l2.score, playerColor)) < 8) {
+          arrows.push({ ...splitUci(l2.pv[0]), color: 'b', opacity: o.assist.has('suggest') ? 0.55 : 0.85 });
+        }
       }
       if (o.assist.has('threats')) {
         const t = threatsOf(chess.fen());
@@ -926,7 +929,7 @@ function createGame(root, rawOpts, { rematch }) {
     if (phase !== 'player' || destroyed) return;
     const fen = chess.fen();
     const epoch = q.epoch;
-    const needSecond = o.coach || o.assist.has('feedback') || o.assist.has('suggest');
+    const needSecond = o.coach || o.assist.has('feedback') || o.assist.has('second');
     const multipv = needSecond ? 2 : 1;
     const plyIndex = plies.length;
     q.run(() => q.analyse(fen, {
@@ -1070,6 +1073,12 @@ function createGame(root, rawOpts, { rematch }) {
       h('div', { class: 'grid-2' },
         h('button', { class: 'btn btn-secondary', onclick: () => { sh.close(); flip(); } }, icon('flip', 20), 'Flip board'),
         h('button', { class: 'btn btn-secondary', onclick: () => copyText(pgnOf(buildRecord(result || { result: '*', reason: '' })), 'PGN copied') }, icon('share', 20), 'Copy PGN')),
+      ...(o.mode === 'challenge' ? [] : ['suggest', 'second', 'threats'].map((a) => toggle(ASSIST_LABELS[a], o.assist.has(a), (v) => {
+        if (v) o.assist.add(a); else o.assist.delete(a);
+        // The live search only asks for a second line when something needs it.
+        if (v && a === 'second' && phase === 'player' && !liveRes?.res.lines[1]) startLive();
+        refreshAnnotations();
+      }))),
       o.mode !== 'challenge' ? toggle('Evaluation bar', evalVisible, (v) => {
         evalVisible = v;
         bar.el.hidden = !v;

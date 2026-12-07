@@ -13,7 +13,7 @@ const TCS = [
 ];
 const MODE_DESC = {
   challenge: 'No help at all — just you against the bot.',
-  friendly: 'Every assist on: hints, takebacks, eval bar, threat & suggestion arrows and move feedback.',
+  friendly: 'Every assist on: hints, takebacks, eval bar, all arrows (green best move, blue second-best, red threats) and move feedback.',
   custom: 'Choose exactly which assists you want.',
 };
 const CATEGORY_ORDER = ['beginner', 'intermediate', 'advanced', 'expert', 'master', 'engine', 'legends'];
@@ -63,7 +63,8 @@ function openSetup(bot) {
   const assistBox = h('div', { class: 'setup-assists' },
     ASSISTS.map((a) => toggle(ASSIST_LABELS[a], setup.assist.includes(a), (v) => {
       setup.assist = v ? [...new Set([...setup.assist, a])] : setup.assist.filter((x) => x !== a);
-    })));
+    })),
+    h('div', { class: 'setup-mode-desc' }, 'Arrows show on your turn: green is the engine’s best move, blue a second move that is nearly as good, red what your opponent threatens. After a mistake, Move feedback also shows the better move in green.'));
   assistBox.hidden = setup.mode !== 'custom';
   const modeSeg = segmented([
     { value: 'challenge', label: 'Challenge' }, { value: 'friendly', label: 'Friendly' }, { value: 'custom', label: 'Custom' },

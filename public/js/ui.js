@@ -150,17 +150,14 @@ export function segmented(options, value, onChange) {
 
 export function toggle(label, checked, onChange) {
   let on = !!checked;
-  const track = h('span', { class: 'toggle-track' }, h('span', { class: 'toggle-thumb' }));
-  const row = h('label', { class: 'toggle-row' },
-    label != null ? h('span', { class: 'toggle-label' }, label) : null,
-    h('span', { class: `toggle${on ? ' on' : ''}`, onclick: (e) => {
-      e.preventDefault();
-      on = !on;
-      row.querySelector('.toggle').classList.toggle('on', on);
-      onChange(on);
-    } }, track),
-  );
-  return row;
+  const sw = h('span', { class: `toggle${on ? ' on' : ''}` }, h('span', { class: 'toggle-track' }, h('span', { class: 'toggle-thumb' })));
+  // The whole row is the tap target (label text included), not just the small switch.
+  return h('label', { class: 'toggle-row', onclick: (e) => {
+    e.preventDefault();
+    on = !on;
+    sw.classList.toggle('on', on);
+    onChange(on);
+  } }, label != null ? h('span', { class: 'toggle-label' }, label) : null, sw);
 }
 
 // -------------------------------------------------------------- avatar ----
