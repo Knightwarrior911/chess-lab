@@ -1,16 +1,24 @@
 // Chess Lab service worker — offline-first shell + assets, network-first HTML,
 // never caches /api/ (progress sync must always hit the network or fail loudly).
 
-const VERSION = 'v3';
+const VERSION = 'v4';
 const CACHE = `chesslab-${VERSION}`;
 const PRECACHE_URLS = [
   '/',
   '/index.html',
+  '/css/app.css?v=4',
+  '/css/screens/shell.css?v=4',
+  '/css/screens/play.css?v=4',
+  '/css/screens/coach.css?v=4',
+  '/css/screens/puzzles.css?v=4',
+  '/css/screens/openings.css?v=4',
+  '/img/coach.svg',
   '/js/engine/stockfish-19-lite-single.js',
   '/js/engine/stockfish-19-lite-single.wasm',
   '/js/vendor/chess.js',
 ];
-const SWR_PREFIXES = ['/js/', '/css/', '/img/', '/icons/'];
+const NETWORK_FIRST_PREFIXES = ['/js/', '/css/'];
+const SWR_PREFIXES = ['/img/', '/icons/'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -60,6 +68,18 @@ async function networkFirstNavigation(request) {
   }
 }
 
+async function networkFirstAsset(request) {
+  const cache = await caches.open(CACHE);
+  try {
+    const response = await fetch(request, { cache: 'no-cache' });
+    if (response.ok) cache.put(request, response.clone());
+    return response;
+  } catch {
+    const cached = await cache.match(request);
+    return cached || Response.error();
+  }
+}
+
 async function staleWhileRevalidate(request) {
   const cache = await caches.open(CACHE);
   const cached = await cache.match(request);
@@ -94,6 +114,14 @@ self.addEventListener('fetch', (event) => {
   }
   if (url.pathname.startsWith('/data/')) {
     event.respondWith(cacheFirst(request));
+    return;
+  }
+  if (url.pathname.startsWith('/js/engine/') || url.pathname.startsWith('/js/vendor/')) {
+    event.respondWith(cacheFirst(request));
+    return;
+  }
+  if (NETWORK_FIRST_PREFIXES.some((prefix) => url.pathname.startsWith(prefix))) {
+    event.respondWith(networkFirstAsset(request));
     return;
   }
   if (SWR_PREFIXES.some((prefix) => url.pathname.startsWith(prefix))) {
