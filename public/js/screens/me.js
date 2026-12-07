@@ -221,6 +221,15 @@ function renderSettings(root) {
   h('span', t.label)));
 
   body.append(
+    h('div', { class: 'section-title' }, 'Appearance'),
+    h('div', { class: 'card stack' },
+      h('div', { class: 'field-label' }, 'Theme'),
+      segmented([
+        { value: 'light', label: 'Light' },
+        { value: 'dark', label: 'Soft Dark' },
+        { value: 'auto', label: 'Auto' },
+      ], S('theme') || 'light', set('theme')),
+      h('div', { class: 'muted', style: { fontSize: '12.5px' } }, 'Warm Light is designed for effortless reading; Soft Dark uses gentle charcoal for night play.')),
     h('div', { class: 'section-title' }, 'Coach voice & visual text'),
     h('div', { class: 'card stack' },
       toggle('Speak coach comments aloud', S('voice') !== false, set('voice')),

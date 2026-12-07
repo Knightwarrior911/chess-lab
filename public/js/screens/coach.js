@@ -232,30 +232,36 @@ function categorize(step, fen) {
   return 'attack';
 }
 
+let drillsCachePromise = null;
 async function loadDrills() {
-  const [classic, units] = await Promise.all([getJSON('/data/drills.json'), loadIndex()]);
-  const list = [];
-  for (const d of classic?.drills || []) {
-    list.push({ ...d, key: d.id, source: 'classic', category: d.category || categorize(d, d.fen) });
-  }
-  const lessons = await Promise.all(flatLessons(units).map(async (meta) => ({ meta, lesson: await getJSON(`/data/lessons/${meta.id}.json`) })));
-  for (const { meta, lesson } of lessons) {
-    if (!lesson?.steps) continue;
-    let lastFen = null;
-    lesson.steps.forEach((s, i) => {
-      if (s.fen) lastFen = s.fen;
-      if (s.t !== 'play') return;
-      const fen = s.fen || lastFen;
-      if (!fen) return;
-      const n = lesson.steps.slice(0, i + 1).filter((x) => x.t === 'play').length;
-      list.push({
-        key: `${lesson.id}~${i}`, source: 'lesson', fen, goal: s.goal || 'win', maxMoves: s.maxMoves || 40, engine: s.engine || null,
-        title: n > 1 ? `${lesson.title} (${n})` : lesson.title, description: s.say || '', category: categorize(s, fen),
-        level: lesson.level || meta.unit.level, unit: meta.unit, lessonId: lesson.id,
+  if (drillsCachePromise) return drillsCachePromise;
+  drillsCachePromise = (async () => {
+    const [classic, units] = await Promise.all([getJSON('/data/drills.json'), loadIndex()]);
+    const list = [];
+    for (const d of classic?.drills || []) {
+      list.push({ ...d, key: d.id, source: 'classic', category: d.category || categorize(d, d.fen) });
+    }
+    const candidates = flatLessons(units).filter((meta) => meta.hasPlay !== false);
+    const lessons = await Promise.all(candidates.map(async (meta) => ({ meta, lesson: await getJSON(`/data/lessons/${meta.id}.json`) })));
+    for (const { meta, lesson } of lessons) {
+      if (!lesson?.steps) continue;
+      let lastFen = null;
+      lesson.steps.forEach((s, i) => {
+        if (s.fen) lastFen = s.fen;
+        if (s.t !== 'play') return;
+        const fen = s.fen || lastFen;
+        if (!fen) return;
+        const n = lesson.steps.slice(0, i + 1).filter((x) => x.t === 'play').length;
+        list.push({
+          key: `${lesson.id}~${i}`, source: 'lesson', fen, goal: s.goal || 'win', maxMoves: s.maxMoves || 40, engine: s.engine || null,
+          title: n > 1 ? `${lesson.title} (${n})` : lesson.title, description: s.say || '', category: categorize(s, fen),
+          level: lesson.level || meta.unit.level, unit: meta.unit, lessonId: lesson.id,
+        });
       });
-    });
-  }
-  return list;
+    }
+    return list;
+  })();
+  return drillsCachePromise;
 }
 
 function drillResult(key) { return (store.get('coach.drills') || {})[key] || null; }
@@ -349,16 +355,14 @@ function renderDrillPlay(root, drills, key) {
   const drillPill = coachVoicePill({ voice, store, getText: () => currentText, label: 'Coach Elias' });
   const bubble = h('div', { class: 'lesson-bubble' }, drillPill.el, bubbleText);
   const actions = h('div', { class: 'lesson-actions' });
-  const coachRow = h('div', { class: 'lesson-coach', dataset: { coachInline: '1' } });
-  let drillAv = null;
-  const unsubDrill = voice.subscribe((st) => drillAv?.classList.toggle('speaking', st.speaking && st.text === currentText));
+  const drillAv = avatar('/img/coach.svg', 44);
+  const coachRow = h('div', { class: 'lesson-coach', dataset: { coachInline: '1' } }, drillAv, bubble);
+  const unsubDrill = voice.subscribe((st) => drillAv.classList.toggle('speaking', st.speaking && st.text === currentText));
   root.append(h('div', { class: 'screen lesson-screen drill-screen' }, header,
     h('div', { class: 'lesson-stage' },
       h('div', { class: 'drill-goal' }, h('span', { class: `pill goal-${d.goal}` }, GOAL_LABEL[d.goal] || d.goal), h('span', { class: 'drill-goal-text' }, d.description || '')),
       h('div', { class: 'lesson-board-wrap' }, boardEl),
       h('div', { class: 'lesson-panel' }, coachRow, info, actions))));
-  getCoach().then((c) => { drillAv = avatar(c.avatar, 44); coachRow.prepend(drillAv); });
-  coachRow.append(bubble);
 
   const board = new Board(boardEl, { fen: d.fen, interactive: 'none', ...boardSettings() });
   const say = (text, kind = '', speak = true) => {

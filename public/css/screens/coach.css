@@ -2,27 +2,28 @@
 
 /* ---------------- Coach home ---------------- */
 .coach-hero {
-  background: radial-gradient(circle at 18% 12%, rgba(129, 182, 76, .26) 0%, #293323 42%, var(--panel) 100%);
-  border: 1px solid rgba(129, 182, 76, .28);
+  background: var(--hero-bg);
+  border: 1px solid var(--hero-border);
   border-radius: 18px;
   padding: 16px;
-  box-shadow: 0 8px 26px rgba(0, 0, 0, .34), inset 0 1px 0 rgba(255, 255, 255, .07);
+  box-shadow: var(--shadow-card);
 }
 .coach-hero-top { display: flex; align-items: center; gap: 14px; }
-.coach-hero-top .avatar { border: 3px solid var(--green-hi); box-shadow: 0 6px 18px rgba(0, 0, 0, .42); }
+.coach-hero-top .avatar { border: 3px solid var(--green); box-shadow: 0 4px 14px rgba(20, 24, 30, .18); }
 .coach-hero-id { flex: 1; min-width: 0; }
 .coach-hero-name { font-size: 21px; font-weight: 900; letter-spacing: -.02em; }
 .coach-hero-sub { font-size: 13px; color: var(--text-2); margin-top: 2px; font-weight: 600; }
 .coach-hero-bubble {
   position: relative;
   margin-top: 14px;
-  background: rgba(24, 23, 21, .68);
+  background: var(--bubble-bg);
   border: 1px solid var(--line-strong);
   border-radius: 6px 16px 16px 16px;
   padding: 12px 14px;
-  font-size: 14.5px;
+  font-size: 15px;
   line-height: 1.48;
   color: var(--text);
+  box-shadow: var(--shadow-card);
 }
 .coach-hero-bubble::before {
   content: '';
@@ -32,7 +33,7 @@
   width: 11px;
   height: 11px;
   transform: rotate(45deg);
-  background: #1f221d;
+  background: var(--bubble-bg);
   border-left: 1px solid var(--line-strong);
   border-top: 1px solid var(--line-strong);
 }
@@ -49,7 +50,7 @@
   align-items: flex-start;
   gap: 5px;
   text-align: left;
-  background: linear-gradient(180deg, #2b2926 0%, var(--panel) 100%);
+  background: var(--panel);
   border: 1px solid var(--line);
   border-radius: var(--radius);
   padding: 14px;
@@ -62,10 +63,11 @@
 .coach-action.wide { grid-column: 1 / -1; min-height: 0; display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 13px; align-items: center; }
 .coach-action.wide .coach-action-icon { grid-row: 1 / 3; margin-bottom: 0; }
 .coach-action.primary {
-  background: linear-gradient(180deg, var(--green-hi) 0%, var(--green) 60%, #75a942 100%);
+  background: linear-gradient(180deg, var(--green-hi) 0%, var(--green) 100%);
+  color: #fff;
   border-color: transparent;
-  box-shadow: 0 4px 0 var(--green-dark), 0 8px 20px rgba(129, 182, 76, .24), inset 0 1px 0 rgba(255, 255, 255, .24);
-  margin-bottom: 4px;
+  box-shadow: 0 3px 0 var(--green-dark), 0 6px 16px rgba(95, 154, 62, .24);
+  margin-bottom: 3px;
 }
 .coach-action.primary .coach-action-sub { color: rgba(255,255,255,.85); }
 .coach-action.primary .coach-action-icon { background: rgba(0,0,0,.15); color: #fff; }
@@ -88,7 +90,7 @@
   display: flex;
   align-items: center;
   gap: 13px;
-  background: linear-gradient(180deg, #2b2926 0%, var(--panel) 100%);
+  background: var(--panel);
   border: 1px solid var(--line);
   border-radius: var(--radius);
   padding: 13px;
@@ -139,12 +141,12 @@
   position: relative;
   flex: 1;
   min-width: 0;
-  background: linear-gradient(180deg, #35332f 0%, #2d2b28 100%);
+  background: var(--bubble-bg);
   border: 1px solid var(--line-strong);
   border-radius: 4px 16px 16px 16px;
   padding: 11px 14px;
   border-left: 3.5px solid var(--green);
-  box-shadow: 0 4px 14px rgba(0, 0, 0, .28);
+  box-shadow: var(--shadow-card);
 }
 .lesson-bubble.good { border-left-color: var(--green-hi); }
 .lesson-bubble.bad { border-left-color: var(--c-miss); }
@@ -216,10 +218,13 @@
 .coach-drill-result { display: inline-flex; align-items: center; gap: 3px; font-size: 12px; font-weight: 800; flex-shrink: 0; max-width: 84px; text-align: right; }
 .coach-drill-result.ok { color: var(--green); }
 .coach-drill-result.tried { color: var(--muted); }
-.pill.goal-mate { background: rgba(232,83,75,.2); color: #ff8f86; }
-.pill.goal-win { background: rgba(129,182,76,.2); color: #a8d47a; }
-.pill.goal-draw { background: rgba(78,165,240,.2); color: #8cc6f7; }
-.pill.goal-promote { background: rgba(242,201,76,.2); color: #f2d67c; }
+.pill.goal-mate { background: rgba(224, 76, 68, .14); color: #c4362d; border-color: rgba(224, 76, 68, .25); }
+.pill.goal-win { background: var(--green-soft); color: var(--green-ink); border-color: var(--hero-border); }
+.pill.goal-draw { background: rgba(59, 147, 223, .14); color: #246eb0; border-color: rgba(59, 147, 223, .25); }
+.pill.goal-promote { background: rgba(217, 155, 30, .15); color: #9c6d0e; border-color: rgba(217, 155, 30, .28); }
+:root[data-theme="dark"] .pill.goal-mate { color: #ff8f86; }
+:root[data-theme="dark"] .pill.goal-draw { color: #8cc6f7; }
+:root[data-theme="dark"] .pill.goal-promote { color: #f2d67c; }
 .drill-goal { display: flex; align-items: center; gap: 10px; padding: 8px 14px; flex-shrink: 0; min-height: 40px; }
 .drill-goal-text { font-size: 13px; color: var(--text-2); line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 
@@ -229,7 +234,7 @@
 .masters-intro-stat { text-align: center; flex-shrink: 0; }
 .masters-intro-stat .v { font-size: 22px; font-weight: 900; }
 .masters-intro-stat .l { font-size: 11px; color: var(--muted); font-weight: 700; }
-.masters-featured { display: flex; align-items: center; gap: 12px; color: var(--text); text-decoration: none; background: linear-gradient(150deg, #4a3d22 0%, var(--panel) 75%); }
+.masters-featured { display: flex; align-items: center; gap: 12px; color: var(--text); text-decoration: none; background: var(--hero-bg); border-color: var(--hero-border); }
 .masters-featured-main { flex: 1; min-width: 0; }
 .masters-count { font-size: 12px; color: var(--muted); font-weight: 700; margin-top: 6px; }
 .masters-legend { color: var(--text); text-decoration: none; }

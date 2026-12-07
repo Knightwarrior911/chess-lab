@@ -88,15 +88,30 @@ async function render(fullPath) {
   }
 }
 
+const darkQuery = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+
+function resolveTheme(pref) {
+  if (pref === 'dark') return 'dark';
+  if (pref === 'auto') return darkQuery?.matches ? 'dark' : 'light';
+  return 'light';
+}
+
 function applySettings() {
   const s = store.get('settings') || {};
+  const resolved = resolveTheme(s.theme || 'light');
+  document.documentElement.dataset.theme = resolved;
   document.documentElement.dataset.boardTheme = s.boardTheme || 'green';
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute('content', resolved === 'dark' ? '#252320' : '#f4f3ef');
   sound.setEnabled(s.sound !== false);
   voice.setEnabled(s.voice !== false);
   voice.setCaptions(s.captions !== false);
   voice.setVoice(s.voiceName || null);
   voice.setRate(s.voiceRate || 1);
 }
+darkQuery?.addEventListener?.('change', () => {
+  if ((store.get('settings.theme') || 'light') === 'auto') applySettings();
+});
 
 /**
  * Global floating visual Coach Caption bar: ensures that whenever Coach Elias speaks on a screen
@@ -181,12 +196,15 @@ function mountLiveCaption() {
 }
 
 function unlockOnce() {
+  // iOS Safari requires touchend/click (not just pointerdown) to reliably unlock
+  // both HTMLAudioElement and AudioContext; both unlock() calls are fast no-ops once unlocked.
   const unlock = () => {
     sound.unlock();
     voice.unlock();
-    window.removeEventListener('pointerdown', unlock, true);
   };
-  window.addEventListener('pointerdown', unlock, true);
+  for (const ev of ['pointerdown', 'touchstart', 'touchend', 'click']) {
+    window.addEventListener(ev, unlock, { capture: true, passive: true });
+  }
 }
 
 async function boot() {

@@ -12,7 +12,7 @@ function defaultState() {
     v: 1,
     updatedAt: {},
     settings: {
-      sound: true, voice: true, voiceName: null, voiceRate: 1.0, captions: true,
+      theme: 'light', sound: true, voice: true, voiceName: null, voiceRate: 1.0, captions: true,
       coords: true, legal: true, autoQueen: false, evalBar: true,
       boardTheme: 'green', moveFeedback: true,
     },

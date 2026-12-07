@@ -52,3 +52,14 @@ test('voices() lists curated neural voices first', async () => {
   assert.equal(list[0].quality, 'neural');
   assert.equal(list[0].id, 'en-US-AndrewMultilingualNeural');
 });
+
+test('scoreDeviceVoice keeps gender consistent with Coach Elias on offline fallback', async () => {
+  const { scoreDeviceVoice } = await freshVoice();
+  const daniel = { name: 'Daniel', lang: 'en-GB' };
+  const samantha = { name: 'Samantha', lang: 'en-US' };
+  const david = { name: 'Microsoft David Desktop', lang: 'en-US' };
+  const zira = { name: 'Microsoft Zira Desktop', lang: 'en-US' };
+  assert.ok(scoreDeviceVoice(daniel, 'male') > scoreDeviceVoice(samantha, 'male'));
+  assert.ok(scoreDeviceVoice(david, 'male') > scoreDeviceVoice(zira, 'male'));
+  assert.ok(scoreDeviceVoice(samantha, 'female') > scoreDeviceVoice(daniel, 'female'));
+});

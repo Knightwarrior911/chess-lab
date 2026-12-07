@@ -121,16 +121,20 @@ export const sound = {
     enabled = !!v;
   },
   unlock() {
-    if (unlocked) return;
-    unlocked = true;
     const c = getCtx();
     if (!c) return;
-    if (c.state === 'suspended') c.resume();
-    const buf = c.createBuffer(1, 1, c.sampleRate);
-    const src = c.createBufferSource();
-    src.buffer = buf;
-    src.connect(masterGain);
-    src.start(0);
+    if (c.state === 'suspended') {
+      try { c.resume(); } catch { /* ignore */ }
+    }
+    if (unlocked && c.state === 'running') return;
+    try {
+      const buf = c.createBuffer(1, 1, c.sampleRate);
+      const src = c.createBufferSource();
+      src.buffer = buf;
+      src.connect(masterGain);
+      src.start(0);
+      if (c.state === 'running') unlocked = true;
+    } catch { /* retry on next gesture */ }
   },
 };
 

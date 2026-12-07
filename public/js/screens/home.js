@@ -1,4 +1,4 @@
-// Home dashboard.
+// Home dashboard — guided daily training plan + clear discovery of all training tools.
 import { h, icon, avatar, progressRing, formatCoachText, coachVoicePill } from '/js/ui.js';
 import { store } from '/js/store.js';
 import { voice } from '/js/voice.js';
@@ -52,87 +52,148 @@ export function gameRow(g) {
     h('span', { class: 'list-item-chevron' }, icon('chevron', 18)));
 }
 
-async function nextLesson() {
+async function nextLessonInfo() {
   const index = await getJSON('/data/lessons/index.json');
   if (!index) return null;
   const done = store.get('lessons') || {};
+  const today = todayISO();
   let total = 0;
   let completed = 0;
+  let doneToday = false;
   let next = null;
   for (const u of index.units) {
     for (const l of u.lessons) {
       total++;
-      if (done[l.id]?.done) completed++;
-      else if (!next) next = { ...l, unit: u };
+      if (done[l.id]?.done) {
+        completed++;
+        if (done[l.id].ms && todayISO(new Date(done[l.id].ms)) === today) doneToday = true;
+      } else if (!next) {
+        next = { ...l, unit: u };
+      }
     }
   }
-  return { next, total, completed };
+  return { next, total, completed, doneToday };
 }
 
-function dueOpenings() {
+function dueOpeningsCount() {
   const now = Date.now();
   let n = 0;
+  let studied = 0;
   for (const c of Object.values(store.get('openings') || {})) {
-    for (const l of Object.values(c.lines || {})) if (l.srs?.due && l.srs.due <= now) n++;
+    for (const l of Object.values(c.lines || {})) {
+      if (l.seen || l.srs) studied++;
+      if (l.srs?.due && l.srs.due <= now) n++;
+    }
   }
-  return n;
+  return { due: n, studied };
 }
 
-async function dailyCard() {
-  const date = todayISO();
-  const solved = store.get('puzzles.daily')?.[date];
-  const card = h('a', { class: 'card home-card', href: '#/puzzles/daily' });
-  let board = h('div', { class: 'mini-board' });
+function planStepRow({ num, done, isNext, href, kicker, title, sub, thumb }) {
+  return h('a', { class: `plan-step${done ? ' done' : ''}${isNext ? ' next' : ''}`, href },
+    h('span', { class: 'plan-num' }, done ? icon('check', 15) : String(num)),
+    h('div', { class: 'plan-step-main' },
+      h('div', { class: 'plan-step-kicker' }, kicker),
+      h('div', { class: 'plan-step-title' }, title),
+      h('div', { class: 'plan-step-sub' }, sub)),
+    thumb ? h('div', { class: 'plan-step-thumb' }, thumb) : null,
+    h('span', { class: 'list-item-chevron' }, icon('chevron', 18)));
+}
+
+async function buildDailyPlan() {
+  const today = todayISO();
+  const [lessonInfo, botsData] = await Promise.all([nextLessonInfo(), getJSON('/data/bots.json')]);
+  const dailyState = store.get('puzzles.daily')?.[today];
+  const dailySolved = !!dailyState?.ok;
+  const { due, studied } = dueOpeningsCount();
+  const games = store.get('games') || [];
+  const playedToday = games.some((g) => g.ms && todayISO(new Date(g.ms)) === today);
+  const lastUnreviewed = games.find((g) => !g.review && g.moves?.length >= 6);
+
+  // Build daily puzzle mini-board thumbnail
+  let dailyThumb = null;
   try {
     const { daily } = await import('/js/puzzledb.js');
-    const p = await daily(date);
-    const c = new Chess(p.fen);
-    const m = p.moves[0];
+    const dp = await daily(today);
+    const c = new Chess(dp.fen);
+    const m = dp.moves[0];
     c.move({ from: m.slice(0, 2), to: m.slice(2, 4), promotion: m[4] });
-    board = miniBoard(c.fen(), { orientation: c.turn() === 'w' ? 'white' : 'black', lastMove: [m.slice(0, 2), m.slice(2, 4)] });
-  } catch { /* data not available offline yet */ }
-  card.append(board, h('div', { class: 'home-card-main' },
-    h('div', { class: 'home-card-kicker' }, 'Daily Puzzle'),
-    h('div', { class: 'home-card-title' }, new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })),
-    h('div', { class: 'home-card-sub' }, solved ? (solved.ok ? 'Solved — come back tomorrow' : 'Attempted — try again') : 'One new puzzle every day'),
-  ), h('span', { class: 'list-item-chevron' }, icon('chevron', 18)));
-  return card;
-}
+    dailyThumb = miniBoard(c.fen(), { orientation: c.turn() === 'w' ? 'white' : 'black', size: 52, lastMove: [m.slice(0, 2), m.slice(2, 4)] });
+  } catch { /* offline */ }
 
-async function lessonCard() {
-  const info = await nextLesson();
-  if (!info) return null;
-  const pct = info.total ? Math.round((info.completed / info.total) * 100) : 0;
-  const l = info.next;
-  const coach = (await getJSON('/data/bots.json'))?.coach;
-  return h('a', { class: 'card home-card', href: l ? `#/lesson/${l.id}` : '#/coach' },
-    coach ? avatar(coach.avatar, 56) : null,
-    h('div', { class: 'home-card-main' },
-      h('div', { class: 'home-card-kicker' }, l ? 'Continue learning' : 'Course complete'),
-      h('div', { class: 'home-card-title' }, l ? l.title : 'You finished every lesson'),
-      h('div', { class: 'home-card-sub' }, l ? `${l.unit.title} · ${l.minutes || 5} min` : 'Keep sharpening with drills and master games')),
-    progressRing(pct, 46));
-}
+  // Step 1: Learn
+  const l = lessonInfo?.next;
+  const pct = lessonInfo?.total ? Math.round((lessonInfo.completed / lessonInfo.total) * 100) : 0;
+  const s1Done = !!lessonInfo?.doneToday;
+  const s1 = {
+    num: 1, done: s1Done,
+    href: l ? `#/lesson/${l.id}` : '#/coach/drills',
+    kicker: l ? 'Step 1 · Learn' : 'Step 1 · Master',
+    title: l ? l.title : 'Practice classic drills',
+    sub: l ? `${l.unit.title} · ${l.minutes || 5} min` : 'Every lesson complete — keep technique sharp',
+    thumb: progressRing(pct, 42),
+  };
 
-async function botCard() {
-  const data = await getJSON('/data/bots.json');
-  if (!data) return null;
-  const lastGame = (store.get('games') || []).find((g) => g.mode === 'bot');
-  let bot = lastGame && data.bots.find((b) => b.id === lastGame.opp?.id);
-  let kicker = 'Play again';
-  if (!bot) {
+  // Step 2: Tactics Warm-Up
+  const s2 = {
+    num: 2, done: dailySolved,
+    href: dailySolved ? '#/puzzles/rated' : '#/puzzles/daily',
+    kicker: 'Step 2 · Tactics warm-up',
+    title: dailySolved ? 'Daily puzzle solved — keep solving' : 'Solve today’s Daily Puzzle',
+    sub: dailySolved ? 'Jump into rated puzzles to build your streak' : 'Quick tactical warm-up before you play',
+    thumb: dailyThumb,
+  };
+
+  // Step 3: Opening Repertoire
+  const s3Done = studied > 0 && due === 0;
+  const s3 = {
+    num: 3, done: s3Done,
+    href: due > 0 ? '#/openings/review' : '#/openings',
+    kicker: 'Step 3 · Openings',
+    title: due > 0 ? `Review ${due} due opening line${due === 1 ? '' : 's'}` : studied > 0 ? 'Repertoire up to date' : 'Pick your first opening',
+    sub: due > 0 ? 'Spaced repetition locks lines into memory' : studied > 0 ? `${studied} lines studied · browse 59 courses` : 'Guided courses for White and Black',
+  };
+
+  // Step 4: Play & Review
+  let playTitle = 'Play a guided game with Coach Elias';
+  let playSub = `Adaptive (${store.get('coach.playRating') || 800}) · live voice & text explanations`;
+  let playHref = '#/play?coach=1';
+  let playThumb = avatar('/img/coach.svg', 44);
+  if (lastUnreviewed) {
+    playTitle = `Review your game vs ${lastUnreviewed.opp?.name || 'opponent'}`;
+    playSub = 'Walk through key moments with Coach Elias';
+    playHref = `#/review?game=${encodeURIComponent(lastUnreviewed.id)}&narrate=1`;
+  } else if (games.length >= 2 && botsData?.bots?.length) {
     const target = estimateStrength() || store.get('coach.playRating') || 800;
-    bot = data.bots.filter((b) => b.category !== 'legends').reduce((best, b) => (Math.abs(b.elo - target) < Math.abs(best.elo - target) ? b : best));
-    kicker = 'Recommended bot';
+    const recBot = botsData.bots.filter((b) => b.category !== 'legends')
+      .reduce((best, b) => (Math.abs(b.elo - target) < Math.abs(best.elo - target) ? b : best));
+    if (recBot) {
+      playTitle = `Play ${recBot.name} (${recBot.elo})`;
+      playSub = recBot.style || 'Matched to your current strength';
+      playHref = `#/bots?bot=${recBot.id}`;
+      playThumb = avatar(recBot.avatar, 44);
+    }
   }
-  const rec = store.get(`bots.${bot.id}`) || {};
-  return h('a', { class: 'card home-card', href: `#/bots?bot=${bot.id}` },
-    avatar(bot.avatar, 56),
-    h('div', { class: 'home-card-main' },
-      h('div', { class: 'home-card-kicker' }, kicker),
-      h('div', { class: 'home-card-title' }, `${bot.name} (${bot.elo})`),
-      h('div', { class: 'home-card-sub' }, rec.w || rec.l || rec.d ? `Your record: ${rec.w || 0}W ${rec.l || 0}L ${rec.d || 0}D` : bot.style || 'Ready when you are')),
-    h('span', { class: 'list-item-chevron' }, icon('chevron', 18)));
+  const s4 = {
+    num: 4, done: playedToday && !lastUnreviewed,
+    href: playHref,
+    kicker: lastUnreviewed ? 'Step 4 · Review' : 'Step 4 · Play',
+    title: playTitle,
+    sub: playSub,
+    thumb: playThumb,
+  };
+
+  const steps = [s1, s2, s3, s4];
+  const doneCount = steps.filter((s) => s.done).length;
+  const firstPending = steps.find((s) => !s.done);
+  if (firstPending) firstPending.isNext = true;
+
+  return h('div', { class: 'plan-card' },
+    h('div', { class: 'plan-head' },
+      h('div', null,
+        h('div', { class: 'plan-head-title' }, 'Today’s training flow'),
+        h('div', { class: 'plan-head-sub' }, 'Learn → Warm up → Openings → Play')),
+      h('span', { class: 'plan-badge' }, `${doneCount}/4 done`)),
+    ...steps.map(planStepRow));
 }
 
 async function tipCard(cleanups) {
@@ -161,16 +222,47 @@ async function tipCard(cleanups) {
         }, icon('refresh', 15), 'Next tip'))));
 }
 
+function exploreDirectory() {
+  const tiles = [
+    { href: '#/puzzles/rush/3', ic: 'flame', tone: 'amber', title: 'Puzzle Rush', sub: '3 min, 5 min & survival' },
+    { href: '#/coach/drills', ic: 'flag', tone: '', title: 'Practical Drills', sub: '42 classic positions' },
+    { href: '#/masters', ic: 'trophy', tone: 'gold', title: 'Master Games', sub: 'Guess the move classics' },
+    { href: '#/openings/explorer', ic: 'compass', tone: 'blue', title: 'Explorer', sub: '81k master games book' },
+    { href: '#/analysis', ic: 'analysis', tone: 'purple', title: 'Analysis Board', sub: 'Stockfish 19 + Coach' },
+    { href: '#/play?coach=1', ic: 'coach', tone: '', title: 'Play Coach', sub: 'Live move explanations' },
+  ];
+  return h('div', { class: 'explore-grid' }, tiles.map((t) =>
+    h('a', { class: 'explore-tile', href: t.href },
+      h('span', { class: `explore-icon ${t.tone}` }, icon(t.ic, 20)),
+      h('div', { class: 'explore-main' },
+        h('div', { class: 'explore-title' }, t.title),
+        h('div', { class: 'explore-sub' }, t.sub)))));
+}
+
 async function renderHome(root) {
   const cleanups = [];
   const name = store.get('profile.name') || 'You';
   const hour = new Date().getHours();
   const greet = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
+  const dateLabel = new Date().toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+
+  const isDark = () => document.documentElement.dataset.theme === 'dark';
+  const themeBtn = h('button', {
+    class: 'screen-header-btn',
+    'aria-label': 'Switch light or dark theme',
+    onclick: () => {
+      const next = isDark() ? 'light' : 'dark';
+      store.set('settings.theme', next);
+      themeBtn.replaceChildren(icon(next === 'dark' ? 'sun' : 'moon', 20));
+    },
+  }, icon(isDark() ? 'sun' : 'moon', 20));
+
   const body = h('div', { class: 'screen-body stack' });
   root.append(h('div', { class: 'screen' },
     h('div', { class: 'home-top' },
       h('div', { class: 'home-wordmark' }, h('img', { src: '/icons/icon-192.png', alt: '' }), 'Chess Lab'),
       h('div', { class: 'spacer' }),
+      themeBtn,
       h('a', { href: '#/me', class: 'screen-header-btn', 'aria-label': 'Profile' }, icon('user')),
       h('a', { href: '#/settings', class: 'screen-header-btn', 'aria-label': 'Settings' }, icon('settings'))),
     body));
@@ -180,49 +272,34 @@ async function renderHome(root) {
   const today = todayISO();
   const solvedToday = Object.values(p.log || {}).filter((x) => todayISO(new Date(x.ms)) === today).length;
   const strength = estimateStrength();
+
+  const planSlot = h('div', { class: 'card muted', style: { textAlign: 'center' } }, 'Loading your training plan…');
+  const tipSlot = h('div');
+  const games = (store.get('games') || []).slice(0, 4);
+
   body.append(
-    h('div', { class: 'home-greeting' }, `${greet}${name && name !== 'You' ? `, ${name}` : ''}.`),
+    h('div', { class: 'home-greeting-row' },
+      h('div', { class: 'home-greeting' }, `${greet}${name && name !== 'You' ? `, ${name}` : ''}`),
+      h('div', { class: 'home-date-sub' }, dateLabel)),
     h('div', { class: 'home-stats' },
-      h('a', { class: 'home-stat', href: '#/puzzles/stats' }, h('span', { class: 'v' }, String(Math.round(p.rating?.r || 800))), h('span', { class: 'l' }, 'Puzzle rating'), sparkline(hist, { width: 90, height: 22 })),
-      h('a', { class: 'home-stat', href: '#/puzzles' }, h('span', { class: 'v' }, h('span', { class: 'flame' }, icon('flame', 20)), String(p.streak?.cur || 0)), h('span', { class: 'l' }, 'Day streak'), h('span', { class: 'l' }, `${solvedToday} solved today`)),
-      h('a', { class: 'home-stat', href: '#/me' }, h('span', { class: 'v' }, strength ? String(strength) : '—'), h('span', { class: 'l' }, 'Playing strength'), h('span', { class: 'l' }, strength ? 'last 20 games' : 'play 3 games'))),
+      h('a', { class: 'home-stat', href: '#/puzzles/stats' }, h('span', { class: 'v' }, String(Math.round(p.rating?.r || 800))), h('span', { class: 'l' }, 'Puzzle rating'), sparkline(hist, { width: 84, height: 20 })),
+      h('a', { class: 'home-stat', href: '#/puzzles' }, h('span', { class: 'v' }, h('span', { class: 'flame' }, icon('flame', 19)), String(p.streak?.cur || 0)), h('span', { class: 'l' }, 'Day streak'), h('span', { class: 'l' }, `${solvedToday} solved today`)),
+      h('a', { class: 'home-stat', href: '#/me' }, h('span', { class: 'v' }, strength ? String(strength) : '—'), h('span', { class: 'l' }, 'Strength'), h('span', { class: 'l' }, strength ? 'last 20 games' : 'play 3 games'))),
+    planSlot,
+    tipSlot,
+    h('div', { class: 'section-title' }, 'Explore all tools'),
+    exploreDirectory(),
   );
+  if (games.length) {
+    body.append(h('div', null,
+      h('div', { class: 'section-title' }, 'Recent games'),
+      h('div', { class: 'list' }, games.map(gameRow)),
+      h('a', { class: 'btn btn-ghost btn-block', href: '#/me/games', style: { marginTop: '4px' } }, 'View full game archive')));
+  }
 
-  const slots = {
-    lesson: h('div'), daily: h('div'), bot: h('div'), openings: h('div'), tip: h('div'), games: h('div'),
-  };
-  body.append(slots.lesson, slots.daily, slots.bot, slots.openings, slots.tip, slots.games);
+  buildDailyPlan().then((node) => { if (node && planSlot.isConnected) planSlot.replaceWith(node); }).catch(() => {});
+  tipCard(cleanups).then((node) => { if (node && tipSlot.isConnected) tipSlot.replaceWith(node); else tipSlot.remove(); }).catch(() => tipSlot.remove());
 
-  const due = dueOpenings();
-  slots.openings.replaceWith(h('a', { class: 'card home-card', href: due ? '#/openings/review' : '#/openings' },
-    h('div', { class: 'medal-icon' }, icon('book', 30)),
-    h('div', { class: 'home-card-main' },
-      h('div', { class: 'home-card-kicker' }, 'Openings'),
-      h('div', { class: 'home-card-title' }, due ? `${due} line${due === 1 ? '' : 's'} due for review` : 'Learn a new opening'),
-      h('div', { class: 'home-card-sub' }, due ? 'Spaced repetition keeps your repertoire sharp' : 'Courses for every popular opening')),
-    h('span', { class: 'list-item-chevron' }, icon('chevron', 18))));
-
-  const games = (store.get('games') || []).slice(0, 5);
-  slots.games.replaceWith(games.length
-    ? h('div', null, h('div', { class: 'section-title' }, 'Recent games'), h('div', { class: 'list' }, games.map(gameRow)), h('a', { class: 'btn btn-ghost btn-block', href: '#/me/games' }, 'All games'))
-    : h('div', { class: 'card home-card home-hero-cta' },
-      avatar('/img/coach.svg', 54),
-      h('div', { class: 'home-card-main' },
-        h('div', { class: 'home-card-kicker' }, 'Get started'),
-        h('div', { class: 'home-card-title' }, 'Play Coach Elias'),
-        h('div', { class: 'home-card-sub' }, 'Live explanations in voice & visual text.')),
-      h('button', { class: 'btn btn-primary btn-sm', onclick: () => navigate('/play?coach=1') }, 'Play')));
-
-  const fill = async (key, fn) => {
-    try {
-      const node = await fn();
-      if (node) slots[key].replaceWith(node); else slots[key].remove();
-    } catch (e) { console.error(e); slots[key].remove(); }
-  };
-  fill('lesson', lessonCard);
-  fill('daily', dailyCard);
-  fill('bot', botCard);
-  fill('tip', () => tipCard(cleanups));
   return () => { for (const fn of cleanups) fn(); };
 }
 

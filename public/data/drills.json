@@ -1,0 +1,611 @@
+{
+ "drills": [
+  {
+   "id": "mate-kq-k",
+   "title": "King and queen vs king",
+   "category": "checkmate",
+   "level": "beginner",
+   "fen": "8/8/8/4k3/8/8/8/3QK3 w - - 0 1",
+   "goal": "mate",
+   "maxMoves": 15,
+   "engine": {
+    "depth": 10
+   },
+   "description": "The most important basic mate. Box the king in with your queen a knight's move away, then bring your king up.",
+   "tip": "Shrink the box with your queen, keep a knight's move away from the king to avoid stalemate, then walk your own king over to help."
+  },
+  {
+   "id": "mate-kq-k-black",
+   "title": "Queen mate as Black",
+   "category": "checkmate",
+   "level": "beginner",
+   "fen": "8/8/8/3K4/8/8/8/q3k3 b - - 0 1",
+   "goal": "mate",
+   "maxMoves": 15,
+   "engine": {
+    "depth": 10
+   },
+   "description": "Same technique from the other side of the board — drive the white king to the edge and finish it off.",
+   "tip": "Playing as Black now. Cut the king off along a rank or file, push it to the edge, and watch out for stalemate."
+  },
+  {
+   "id": "mate-kr-k",
+   "title": "King and rook vs king",
+   "category": "checkmate",
+   "level": "novice",
+   "fen": "8/8/8/3k4/8/8/8/R3K3 w - - 0 1",
+   "goal": "mate",
+   "maxMoves": 30,
+   "engine": {
+    "depth": 10
+   },
+   "description": "Use the rook to cut off ranks while your king takes the opposition. Every endgame player must know this.",
+   "tip": "Cut the king off with your rook, bring your king into opposition, then check from the side to push it back one rank at a time."
+  },
+  {
+   "id": "mate-kr-k-black",
+   "title": "Rook mate as Black",
+   "category": "checkmate",
+   "level": "novice",
+   "fen": "4k2r/8/8/8/4K3/8/8/8 b - - 0 1",
+   "goal": "mate",
+   "maxMoves": 30,
+   "engine": {
+    "depth": 10
+   },
+   "description": "Your rook and king against a lone king in the centre. Drive it to the edge.",
+   "tip": "Use the rook as a fence, keep it far from the enemy king so it can't be attacked, and use your king to take the opposition."
+  },
+  {
+   "id": "mate-rr-k",
+   "title": "Two-rook ladder",
+   "category": "checkmate",
+   "level": "beginner",
+   "fen": "8/8/3k4/8/8/8/8/R3K2R w - - 0 1",
+   "goal": "mate",
+   "maxMoves": 12,
+   "engine": {
+    "depth": 10
+   },
+   "description": "Two rooks take turns checking and guarding — the \"lawnmower\" walks the king to the edge.",
+   "tip": "One rook guards a rank, the other checks on the next rank. If the king approaches a rook, swing it to the far side."
+  },
+  {
+   "id": "mate-bb-k",
+   "title": "Two bishops mate",
+   "category": "checkmate",
+   "level": "advanced",
+   "fen": "8/8/8/4k3/8/8/8/2B1KB2 w - - 0 1",
+   "goal": "mate",
+   "maxMoves": 30,
+   "engine": {
+    "depth": 8
+   },
+   "description": "Side by side, two bishops make an impassable wall. Herd the king into a corner.",
+   "tip": "Keep the bishops next to each other to form a diagonal barrier, use your king to take squares, and mate in a corner."
+  },
+  {
+   "id": "mate-bn-k",
+   "title": "Bishop and knight mate",
+   "category": "checkmate",
+   "level": "expert",
+   "fen": "8/8/8/4k3/8/8/8/1N2KB2 w - - 0 1",
+   "goal": "mate",
+   "maxMoves": 50,
+   "engine": {
+    "depth": 8
+   },
+   "description": "The hardest basic mate: you can only mate in a corner your bishop controls. You have 50 moves.",
+   "tip": "Push the king to the edge first, then drive it toward a corner of your bishop's colour using the W-manoeuvre with your knight."
+  },
+  {
+   "id": "end-kp-key",
+   "title": "Reach a key square",
+   "category": "endgame",
+   "level": "novice",
+   "fen": "8/8/4k3/8/8/4K3/4P3/8 w - - 0 1",
+   "goal": "promote",
+   "maxMoves": 20,
+   "engine": {
+    "depth": 12
+   },
+   "description": "King and pawn vs king. Get your king to a key square in front of the pawn and it promotes by force.",
+   "tip": "For a pawn on e2 the key squares are d4, e4 and f4. Get your king there first, then escort the pawn."
+  },
+  {
+   "id": "end-kp-6th",
+   "title": "Pawn on the sixth",
+   "category": "endgame",
+   "level": "beginner",
+   "fen": "4k3/8/4PK2/8/8/8/8/8 w - - 0 1",
+   "goal": "promote",
+   "maxMoves": 8,
+   "engine": {
+    "depth": 12
+   },
+   "description": "Your king supports the pawn from the side. Push at the right moment and it queens.",
+   "tip": "With your king beside the pawn on the sixth rank, the pawn can walk forward — the defender cannot stop it."
+  },
+  {
+   "id": "end-kp-tempo",
+   "title": "The spare tempo",
+   "category": "endgame",
+   "level": "intermediate",
+   "fen": "8/8/8/4k3/8/4K3/4P3/8 w - - 0 1",
+   "goal": "promote",
+   "maxMoves": 25,
+   "engine": {
+    "depth": 12
+   },
+   "description": "The kings face each other. Your pawn still has a spare move — use it to win the opposition.",
+   "tip": "Don't rush the pawn. Manoeuvre your king first and use a pawn move only when you need to hand the move to Black."
+  },
+  {
+   "id": "end-breakthrough",
+   "title": "Pawn breakthrough",
+   "category": "endgame",
+   "level": "advanced",
+   "fen": "7k/ppp5/8/PPP5/8/8/8/7K w - - 0 1",
+   "goal": "promote",
+   "maxMoves": 8,
+   "engine": {
+    "depth": 12
+   },
+   "description": "Three pawns against three, kings far away. One sacrifice tears the barrier open.",
+   "tip": "Sacrifice the middle pawn first: b6! Whichever pawn takes, the other side pawn breaks through."
+  },
+  {
+   "id": "end-outside-passer",
+   "title": "Outside passed pawn",
+   "category": "endgame",
+   "level": "intermediate",
+   "fen": "8/8/5kp1/8/P7/6K1/6P1/8 w - - 0 1",
+   "goal": "win",
+   "maxMoves": 35,
+   "engine": {
+    "depth": 10
+   },
+   "description": "Your a-pawn drags the enemy king away from the kingside. Then your king feasts on what is left.",
+   "tip": "Push the outside passer to decoy the black king, then march your king to the other wing and win the remaining pawn."
+  },
+  {
+   "id": "end-lucena",
+   "title": "Lucena position",
+   "category": "endgame",
+   "level": "advanced",
+   "fen": "1K1k4/1P6/8/8/8/8/r7/2R5 w - - 0 1",
+   "goal": "win",
+   "maxMoves": 30,
+   "engine": {
+    "depth": 10
+   },
+   "description": "The most important winning rook endgame. Build a bridge to shield your king from checks.",
+   "tip": "Check the king one file further away, then bring your rook to the fourth rank — the \"bridge\" — to block the checks."
+  },
+  {
+   "id": "end-q-vs-p",
+   "title": "Queen vs pawn on the seventh",
+   "category": "endgame",
+   "level": "intermediate",
+   "fen": "8/8/8/8/8/8/3kp3/K6Q w - - 0 1",
+   "goal": "win",
+   "maxMoves": 30,
+   "engine": {
+    "depth": 10
+   },
+   "description": "A centre pawn on the seventh rank loses to the queen: force the king in front of its pawn, then bring your king closer.",
+   "tip": "Check and pin until the king must block its own pawn, then use that tempo to bring your king one step closer. Repeat."
+  },
+  {
+   "id": "end-q-vs-n",
+   "title": "Queen vs knight",
+   "category": "endgame",
+   "level": "advanced",
+   "fen": "8/8/3k4/8/3n4/8/8/Q3K3 w - - 0 1",
+   "goal": "win",
+   "maxMoves": 40,
+   "engine": {
+    "depth": 10
+   },
+   "description": "The queen should win, but the knight loves to fork. Separate it from its king and win it.",
+   "tip": "Keep your king and queen off forking squares, push the king away from its knight, and the knight eventually falls."
+  },
+  {
+   "id": "def-kp-opposition",
+   "title": "Hold the opposition",
+   "category": "defense",
+   "level": "novice",
+   "fen": "4k3/8/8/8/8/8/4P3/4K3 b - - 0 1",
+   "goal": "draw",
+   "maxMoves": 25,
+   "engine": {
+    "depth": 12
+   },
+   "description": "King against king and pawn. Stay in front of the pawn and take the opposition when the white king steps forward.",
+   "tip": "Retreat straight back in front of the pawn, and when the white king comes to the sixth rank, face it directly."
+  },
+  {
+   "id": "def-philidor",
+   "title": "Philidor defence",
+   "category": "defense",
+   "level": "advanced",
+   "fen": "4k3/1R6/r7/4PK2/8/8/8/8 b - - 0 1",
+   "goal": "draw",
+   "maxMoves": 30,
+   "engine": {
+    "depth": 12
+   },
+   "description": "Your rook guards the sixth rank so the white king cannot advance. When the pawn moves up, check from behind.",
+   "tip": "Keep your rook on the sixth rank. Only when the pawn reaches the sixth does the rook drop back to check from far away."
+  },
+  {
+   "id": "def-wrong-bishop",
+   "title": "Wrong rook pawn",
+   "category": "defense",
+   "level": "intermediate",
+   "fen": "7k/8/8/6KP/8/8/2B5/8 b - - 0 1",
+   "goal": "draw",
+   "maxMoves": 25,
+   "engine": {
+    "depth": 12
+   },
+   "description": "The bishop does not control the queening square, so your king in the corner is unbeatable — just avoid being shut out.",
+   "tip": "Stay on h8, g8 and h7. White can never force you out of the corner, but watch out for stalemate traps that help White."
+  },
+  {
+   "id": "att-greek-gift",
+   "title": "Greek gift sacrifice",
+   "category": "attack",
+   "level": "intermediate",
+   "fen": "r1bq1rk1/pppn1ppp/4p3/3pP3/1b1P4/2NB1N2/PPP2PPP/R1BQK2R w KQ - 0 1",
+   "goal": "win",
+   "maxMoves": 15,
+   "engine": {
+    "depth": 10
+   },
+   "description": "Classic attacking pattern: Bxh7+ followed by Ng5+ and Qh5 storms the castled king.",
+   "tip": "Sacrifice the bishop on h7, check with the knight from g5, and bring your queen to h5 with mating threats."
+  },
+  {
+   "id": "pat-smothered",
+   "title": "Smothered mate",
+   "category": "attack",
+   "level": "novice",
+   "fen": "3Q4/5ppk/7p/5r2/P5n1/8/P3N1PP/7K b - - 4 33",
+   "goal": "mate",
+   "maxMoves": 3,
+   "engine": {
+    "depth": 12
+   },
+   "description": "A knight mates a king that is boxed in by its own pieces. Black to move and mate in 2.",
+   "tip": "Smothered mate: A knight mates a king that is boxed in by its own pieces. You have 2 moves.",
+   "source": "lichess puzzle 4wJfE"
+  },
+  {
+   "id": "pat-anastasia",
+   "title": "Anastasia's mate",
+   "category": "attack",
+   "level": "novice",
+   "fen": "r4rk1/p2p1pp1/b1p5/5N1p/4nP2/P1q3P1/2P3KP/R2Q3R w - - 2 18",
+   "goal": "mate",
+   "maxMoves": 3,
+   "engine": {
+    "depth": 12
+   },
+   "description": "Knight and heavy piece trap the king on the edge of the board. White to move and mate in 2.",
+   "tip": "Anastasia's mate: Knight and heavy piece trap the king on the edge of the board. You have 2 moves.",
+   "source": "lichess puzzle VNzDl"
+  },
+  {
+   "id": "pat-arabian",
+   "title": "Arabian mate",
+   "category": "attack",
+   "level": "novice",
+   "fen": "1rbk4/p6R/3N4/3B4/3n4/3P1n2/P5RP/7K b - - 4 28",
+   "goal": "mate",
+   "maxMoves": 3,
+   "engine": {
+    "depth": 12
+   },
+   "description": "Rook and knight combine to mate a king in the corner. Black to move and mate in 2.",
+   "tip": "Arabian mate: Rook and knight combine to mate a king in the corner. You have 2 moves.",
+   "source": "lichess puzzle 4pi1R"
+  },
+  {
+   "id": "pat-boden",
+   "title": "Boden's mate",
+   "category": "attack",
+   "level": "novice",
+   "fen": "r3r1kb/pp5p/2b1p1pB/2P2p2/2Q1n3/1Bq2N1P/P4PP1/3R1RK1 w - - 2 23",
+   "goal": "mate",
+   "maxMoves": 3,
+   "engine": {
+    "depth": 12
+   },
+   "description": "Two bishops on criss-crossing diagonals mate a king on the queenside or kingside. White to move and mate in 2.",
+   "tip": "Boden's mate: Two bishops on criss-crossing diagonals mate a king on the queenside or kingside. You have 2 moves.",
+   "source": "lichess puzzle rOtfm"
+  },
+  {
+   "id": "pat-backrank",
+   "title": "Back-rank mate",
+   "category": "attack",
+   "level": "novice",
+   "fen": "5k2/3R1p2/Q3p2p/1pr1q3/8/5P1B/P5PP/R6K b - - 0 32",
+   "goal": "mate",
+   "maxMoves": 3,
+   "engine": {
+    "depth": 12
+   },
+   "description": "The king is trapped behind its own pawns — exploit the weak back rank. Black to move and mate in 2.",
+   "tip": "Back-rank mate: The king is trapped behind its own pawns — exploit the weak back rank. You have 2 moves.",
+   "source": "lichess puzzle 2DJzk"
+  },
+  {
+   "id": "pat-doublebishop",
+   "title": "Double bishop mate",
+   "category": "attack",
+   "level": "novice",
+   "fen": "r4r1k/ppp4p/8/4p3/1q6/1B4B1/PP4K1/5R2 w - - 0 30",
+   "goal": "mate",
+   "maxMoves": 3,
+   "engine": {
+    "depth": 12
+   },
+   "description": "Two bishops rake the board and leave the king nowhere to go. White to move and mate in 2.",
+   "tip": "Double bishop mate: Two bishops rake the board and leave the king nowhere to go. You have 2 moves.",
+   "source": "lichess puzzle JckiL"
+  },
+  {
+   "id": "pat-hook",
+   "title": "Hook mate",
+   "category": "attack",
+   "level": "novice",
+   "fen": "6R1/k1p3p1/1p3b1p/1P2N3/3P4/r5P1/P2n2KP/8 w - - 1 42",
+   "goal": "mate",
+   "maxMoves": 3,
+   "engine": {
+    "depth": 12
+   },
+   "description": "Rook, knight and pawn hook together around the enemy king. White to move and mate in 2.",
+   "tip": "Hook mate: Rook, knight and pawn hook together around the enemy king. You have 2 moves.",
+   "source": "lichess puzzle IUUWd"
+  },
+  {
+   "id": "pat-dovetail",
+   "title": "Dovetail mate",
+   "category": "attack",
+   "level": "novice",
+   "fen": "6k1/1p3q1p/6p1/p1Q5/8/1P2r1P1/PR5P/6K1 b - - 0 32",
+   "goal": "mate",
+   "maxMoves": 3,
+   "engine": {
+    "depth": 12
+   },
+   "description": "The queen mates with the king's diagonal escapes blocked by its own pieces. Black to move and mate in 2.",
+   "tip": "Dovetail mate: The queen mates with the king's diagonal escapes blocked by its own pieces. You have 2 moves.",
+   "source": "lichess puzzle 9p6wa"
+  },
+  {
+   "id": "pat-epaulette",
+   "title": "Epaulette mate",
+   "category": "attack",
+   "level": "novice",
+   "fen": "8/5pkn/R7/4RKP1/4P1P1/1Q6/7q/8 b - - 0 50",
+   "goal": "mate",
+   "maxMoves": 3,
+   "engine": {
+    "depth": 12
+   },
+   "description": "The king is flanked by its own pieces like shoulder epaulettes. Black to move and mate in 2.",
+   "tip": "Epaulette mate: The king is flanked by its own pieces like shoulder epaulettes. You have 2 moves.",
+   "source": "lichess puzzle 1UiF4"
+  },
+  {
+   "id": "pat-morphys",
+   "title": "Morphy's mate",
+   "category": "attack",
+   "level": "novice",
+   "fen": "4r1k1/pp3p2/5Q1B/2bb4/8/2P5/1PB3PP/5K2 b - - 2 30",
+   "goal": "mate",
+   "maxMoves": 3,
+   "engine": {
+    "depth": 12
+   },
+   "description": "Bishop and rook deliver mate against a cornered king. Black to move and mate in 2.",
+   "tip": "Morphy's mate: Bishop and rook deliver mate against a cornered king. You have 2 moves.",
+   "source": "lichess puzzle 5CYFS"
+  },
+  {
+   "id": "pat-opera",
+   "title": "Opera mate",
+   "category": "attack",
+   "level": "novice",
+   "fen": "1r1b2k1/p3Rp2/4pBp1/4P3/6K1/P1PB2P1/1r6/8 w - - 8 38",
+   "goal": "mate",
+   "maxMoves": 3,
+   "engine": {
+    "depth": 12
+   },
+   "description": "A rook mates on the back rank, protected by a bishop — Morphy's famous finish. White to move and mate in 2.",
+   "tip": "Opera mate: A rook mates on the back rank, protected by a bishop — Morphy's famous finish. You have 2 moves.",
+   "source": "lichess puzzle 1wcNE"
+  },
+  {
+   "id": "pat-pillsburys",
+   "title": "Pillsbury's mate",
+   "category": "attack",
+   "level": "novice",
+   "fen": "7K/2B3P1/1p6/3bQ3/2kp4/5r2/8/8 b - - 0 53",
+   "goal": "mate",
+   "maxMoves": 3,
+   "engine": {
+    "depth": 12
+   },
+   "description": "Rook and bishop combine against a king tucked in the corner. Black to move and mate in 2.",
+   "tip": "Pillsbury's mate: Rook and bishop combine against a king tucked in the corner. You have 2 moves.",
+   "source": "lichess puzzle 1KmUC"
+  },
+  {
+   "id": "pat-swallowstail",
+   "title": "Swallow's tail mate",
+   "category": "attack",
+   "level": "novice",
+   "fen": "r5k1/5ppp/p7/Qp1p4/5P1q/2N1PK1b/PP6/1B1RR3 b - - 3 25",
+   "goal": "mate",
+   "maxMoves": 3,
+   "engine": {
+    "depth": 12
+   },
+   "description": "The queen mates a king whose retreat squares are blocked by its own rooks or pieces. Black to move and mate in 2.",
+   "tip": "Swallow's tail mate: The queen mates a king whose retreat squares are blocked by its own rooks or pieces. You have 2 moves.",
+   "source": "lichess puzzle 9rJTH"
+  },
+  {
+   "id": "pat-killbox",
+   "title": "Kill box mate",
+   "category": "attack",
+   "level": "novice",
+   "fen": "1k2r3/3r4/QPRp3p/p6P/3q1p2/4p3/P1R5/1K6 w - - 0 35",
+   "goal": "mate",
+   "maxMoves": 3,
+   "engine": {
+    "depth": 12
+   },
+   "description": "Rook and queen form a box that the king cannot escape. White to move and mate in 2.",
+   "tip": "Kill box mate: Rook and queen form a box that the king cannot escape. You have 2 moves.",
+   "source": "lichess puzzle hQtVr"
+  },
+  {
+   "id": "pat-balestra",
+   "title": "Balestra mate",
+   "category": "attack",
+   "level": "novice",
+   "fen": "5b2/4k1p1/3p2Qp/3Pp3/8/2B5/1PP1q3/2K5 w - - 2 54",
+   "goal": "mate",
+   "maxMoves": 3,
+   "engine": {
+    "depth": 12
+   },
+   "description": "A bishop delivers mate while the queen covers the escape squares. White to move and mate in 2.",
+   "tip": "Balestra mate: A bishop delivers mate while the queen covers the escape squares. You have 2 moves.",
+   "source": "lichess puzzle cJ5K0"
+  },
+  {
+   "id": "pat-corner",
+   "title": "Corner mate",
+   "category": "attack",
+   "level": "novice",
+   "fen": "rn4k1/pp5p/2p3p1/2P1n1q1/4p3/4P2K/PP1B4/R3QB1R b - - 0 23",
+   "goal": "mate",
+   "maxMoves": 3,
+   "engine": {
+    "depth": 12
+   },
+   "description": "A knight finishes off a king trapped in the corner by a rook or queen. Black to move and mate in 2.",
+   "tip": "Corner mate: A knight finishes off a king trapped in the corner by a rook or queen. You have 2 moves.",
+   "source": "lichess puzzle 2ylQA"
+  },
+  {
+   "id": "pat-blindswine",
+   "title": "Blind swine mate",
+   "category": "attack",
+   "level": "novice",
+   "fen": "r5k1/r1p2bp1/7p/4B2P/1p1nN1P1/1P1P4/2P5/1K3R1R b - - 1 33",
+   "goal": "mate",
+   "maxMoves": 3,
+   "engine": {
+    "depth": 12
+   },
+   "description": "Two rooks on the seventh rank devour everything in front of the king. Black to move and mate in 2.",
+   "tip": "Blind swine mate: Two rooks on the seventh rank devour everything in front of the king. You have 2 moves.",
+   "source": "lichess puzzle 1xGV0"
+  },
+  {
+   "id": "pat-triangle",
+   "title": "Triangle mate",
+   "category": "attack",
+   "level": "novice",
+   "fen": "5q2/5r1k/p5pp/8/1p4P1/1P6/P1PQR2P/7K b - - 3 37",
+   "goal": "mate",
+   "maxMoves": 3,
+   "engine": {
+    "depth": 12
+   },
+   "description": "Queen and rook form a triangle around the king. Black to move and mate in 2.",
+   "tip": "Triangle mate: Queen and rook form a triangle around the king. You have 2 moves.",
+   "source": "lichess puzzle 7Ow8s"
+  },
+  {
+   "id": "pat-vukovic",
+   "title": "Vuković mate",
+   "category": "attack",
+   "level": "novice",
+   "fen": "8/7R/6p1/6r1/7P/3n1k2/8/R6K b - - 0 42",
+   "goal": "mate",
+   "maxMoves": 3,
+   "engine": {
+    "depth": 12
+   },
+   "description": "Rook and knight, supported by the king, mate on the edge. Black to move and mate in 2.",
+   "tip": "Vuković mate: Rook and knight, supported by the king, mate on the edge. You have 2 moves.",
+   "source": "lichess puzzle A9h1Y"
+  },
+  {
+   "id": "open-fried-liver",
+   "title": "Fried Liver attack",
+   "category": "opening",
+   "level": "novice",
+   "fen": "r1bqkb1r/ppp2ppp/2n5/3np1N1/2B5/8/PPPP1PPP/RNBQK2R w KQkq - 0 6",
+   "goal": "win",
+   "maxMoves": 30,
+   "engine": {
+    "depth": 8
+   },
+   "description": "Black blundered by recapturing on d5. Sacrifice on f7 or press the initiative against the exposed king.",
+   "tip": "Nxf7 drags Black's king into the center, where Qf3+ pins the knight on d5 and builds a crushing attack."
+  },
+  {
+   "id": "open-center-punish",
+   "title": "Punish slow development",
+   "category": "opening",
+   "level": "beginner",
+   "fen": "r1bqk1nr/pppp1ppp/2n5/2b1p3/2B1P3/5N2/PPPP1PPP/RNBQ1RK1 w kq - 4 5",
+   "goal": "win",
+   "maxMoves": 35,
+   "engine": {
+    "depth": 6
+   },
+   "description": "Your king is castled and pieces are active. Open the center with c3 and d4 while Black's king is still in the middle.",
+   "tip": "Play c3 followed by d4 to strike the center, develop your remaining pieces, and keep the pressure on."
+  },
+  {
+   "id": "open-scholars-refute",
+   "title": "Refute early queen attack",
+   "category": "opening",
+   "level": "beginner",
+   "fen": "r1bqkbnr/pppp1ppp/2n5/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR b KQkq - 3 3",
+   "goal": "win",
+   "maxMoves": 35,
+   "engine": {
+    "depth": 6
+   },
+   "description": "White threatens Scholar's Mate on f7. Defend calmly, chase the queen, and take over the lead in development.",
+   "tip": "Start with g6 to block f7 and kick the queen, then develop Nf6 and Bg7 while White wastes time moving the queen."
+  },
+  {
+   "id": "open-sicilian-lead",
+   "title": "Lead in development",
+   "category": "opening",
+   "level": "intermediate",
+   "fen": "r1bqk2r/pp2bppp/2n1pn2/3p4/3P4/2NBPN2/PP3PPP/R1BQ1RK1 w kq - 2 8",
+   "goal": "win",
+   "maxMoves": 35,
+   "engine": {
+    "depth": 8
+   },
+   "description": "Clean classical development with healthy central control. Complete development, coordinate rooks, and press on the kingside.",
+   "tip": "Bring out your queenside pieces, fight for the e5 outpost or c-file, and avoid weakening pawns in front of your king."
+  }
+ ]
+}

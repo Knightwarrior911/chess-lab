@@ -239,6 +239,20 @@ for (const p of courseFiles) {
 const botsPath = join(DATA, 'bots.json');
 if (existsSync(botsPath) && wanted(botsPath)) validateBots(botsPath);
 
+const drillsPath = join(DATA, 'drills.json');
+if (existsSync(drillsPath) && wanted(drillsPath)) {
+  const file = rel(drillsPath);
+  const D = readJSON(drillsPath);
+  if (!Array.isArray(D.drills) || !D.drills.length) err(file, 'drills must be a non-empty array');
+  for (const d of D.drills || []) {
+    const where = `drill ${d.id || '?'}`;
+    if (!d.id || !d.title) err(file, `${where}: missing id or title`);
+    if (!GOALS.has(d.goal)) err(file, `${where}: bad goal "${d.goal}"`);
+    const c = checkFen(file, where, d.fen);
+    if (c && c.isGameOver()) err(file, `${where}: position is already game over`);
+  }
+}
+
 if (ENGINE) await runEngineChecks();
 
 if (WRITE_INDEX && !targets.length) {
@@ -249,7 +263,11 @@ if (WRITE_INDEX && !targets.length) {
       id: u.id, title: u.title, level: u.level, description: u.description,
       lessons: (u.lessons || []).filter((id) => byId.has(id)).map((id) => {
         const l = byId.get(id);
-        return { id, title: l.title, level: l.level, minutes: l.minutes || 5, summary: l.summary || '', steps: l.steps.length, practice: !!l.practice };
+        return {
+          id, title: l.title, level: l.level, minutes: l.minutes || 5,
+          summary: l.summary || '', steps: l.steps.length, practice: !!l.practice,
+          hasPlay: (l.steps || []).some((s) => s.t === 'play'),
+        };
       }),
     })),
   };

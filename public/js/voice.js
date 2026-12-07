@@ -1,27 +1,37 @@
 // Coach voice: natural neural TTS (/api/tts backed by Microsoft Edge Neural voices)
-// with iOS-reliable WebAudio playback, two-tier caching (memory + Cache API),
-// seamless offline fallback to speechSynthesis, live speaking/caption state events,
-// and comfortable reading-pace timing when audio is muted.
+// using a single unlocked HTMLAudioElement (iOS media-channel safe — plays even when
+// the iPhone silent switch is on, stays unlocked across async fetches!), two-tier caching
+// (memory + Cache API), prefetching, gender-matched offline speechSynthesis fallback,
+// live speaking/caption state events, and accurate autoplay sync (never cuts off speech).
 
 const PIECE_NAMES = { N: 'knight', B: 'bishop', R: 'rook', Q: 'queen', K: 'king' };
 const PROMO_NAMES = { Q: 'queen', R: 'rook', B: 'bishop', N: 'knight' };
-const PREMIUM_NAME_HINTS = [
-  'natural', 'neural', 'premium', 'enhanced', 'siri',
-  'daniel', 'arthur', 'samantha', 'ava', 'tom', 'serena', 'moira', 'karen', 'zoe', 'nicky', 'evan',
-];
 
 export const NEURAL_VOICES = [
-  { id: 'en-US-AndrewMultilingualNeural', name: 'Elias (Warm American)', lang: 'en-US', quality: 'neural', style: 'Warm, natural coach' },
-  { id: 'en-GB-RyanNeural', name: 'Arthur (British Coach)', lang: 'en-GB', quality: 'neural', style: 'Calm, articulate British' },
-  { id: 'en-US-BrianMultilingualNeural', name: 'Brian (Friendly Tutor)', lang: 'en-US', quality: 'neural', style: 'Approachable, conversational' },
-  { id: 'en-GB-SoniaNeural', name: 'Sonia (British Female)', lang: 'en-GB', quality: 'neural', style: 'Clear, warm British' },
-  { id: 'en-US-EmmaMultilingualNeural', name: 'Emma (American Female)', lang: 'en-US', quality: 'neural', style: 'Bright, encouraging' },
-  { id: 'en-AU-WilliamNeural', name: 'William (Australian)', lang: 'en-AU', quality: 'neural', style: 'Relaxed, engaging' },
+  { id: 'en-US-AndrewMultilingualNeural', name: 'Elias (Warm American)', lang: 'en-US', gender: 'male', quality: 'neural', style: 'Warm, natural coach' },
+  { id: 'en-GB-RyanNeural', name: 'Arthur (British Coach)', lang: 'en-GB', gender: 'male', quality: 'neural', style: 'Calm, articulate British' },
+  { id: 'en-US-BrianMultilingualNeural', name: 'Brian (Friendly Tutor)', lang: 'en-US', gender: 'male', quality: 'neural', style: 'Approachable, conversational' },
+  { id: 'en-GB-SoniaNeural', name: 'Sonia (British Female)', lang: 'en-GB', gender: 'female', quality: 'neural', style: 'Clear, warm British' },
+  { id: 'en-US-EmmaMultilingualNeural', name: 'Emma (American Female)', lang: 'en-US', gender: 'female', quality: 'neural', style: 'Bright, encouraging' },
+  { id: 'en-AU-WilliamNeural', name: 'William (Australian)', lang: 'en-AU', gender: 'male', quality: 'neural', style: 'Relaxed, engaging' },
 ];
 export const DEFAULT_NEURAL_VOICE = NEURAL_VOICES[0].id;
-const NEURAL_IDS = new Set(NEURAL_VOICES.map((v) => v.id));
+const NEURAL_BY_ID = new Map(NEURAL_VOICES.map((v) => [v.id, v]));
 
-// Classification badge glyphs (CONTRACT.md) and stray markdown — stripped, not read aloud.
+// Gender hints so offline speechSynthesis fallback never flips Coach Elias from man to woman.
+const MALE_VOICE_HINTS = [
+  'daniel', 'arthur', 'oliver', 'aaron', 'alex', 'tom', 'evan', 'david', 'mark',
+  'george', 'ryan', 'guy', 'andrew', 'brian', 'william', 'fred', 'gordon', 'rishi', 'lee', 'malcolm', 'james', 'nathan',
+];
+const FEMALE_VOICE_HINTS = [
+  'samantha', 'zira', 'victoria', 'karen', 'moira', 'serena', 'tessa', 'susan',
+  'hazel', 'ava', 'zoe', 'nicky', 'emma', 'sonia', 'aria', 'jenny', 'allison', 'fiona', 'kate', 'martha', 'sara', 'shelley',
+];
+
+// Tiny 44-byte silent PCM WAV data URI used once inside a user gesture to unlock
+// the persistent HTMLAudioElement on iOS Safari so later async MP3 plays always succeed.
+const SILENT_WAV = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAESsAACJWAAACABAAZGF0YQAAAAA=';
+
 const GLYPH_RE = /[!?★✓▤✕]+/g;
 const MARKDOWN_RE = /[*_`~#]/g;
 const SAN_TOKEN_RE = /\b(?:O-O-O|O-O|[NBRQK]?[a-h]?[1-8]?x?[a-h][1-8](?:=[QRBN])?[+#]?)\b/g;
@@ -30,19 +40,23 @@ const SpeechRecognitionImpl = globalThis.SpeechRecognition || globalThis.webkitS
 const hasSynthesis = typeof globalThis.speechSynthesis !== 'undefined';
 
 const TTS_CACHE_NAME = 'chesslab-tts-v1';
-const MEM_CACHE_MAX = 48;
+const MEM_CACHE_MAX = 64;
 const memCache = new Map(); // key -> ArrayBuffer
 const inflightFetch = new Map(); // key -> Promise<ArrayBuffer|null>
 
-let unlocked = false;
+let unlockedMedia = false;
+let unlockedSynth = false;
 let enabled = true;
 let captionsEnabled = true;
 let rate = 1.0;
-let selectedVoiceName = null; // null = auto neural, neural id, or device voice name
+let selectedVoiceName = null;
 
+// Single persistent HTMLAudioElement (reused across all utterances for iOS Safari reliability).
+let sharedAudio = null;
+let sharedBlobUrl = null;
+let activeAudioFinish = null;
 let audioCtx = null;
 let activeSource = null;
-let activeAudioEl = null;
 let activeAbort = null;
 let activeReadTimer = null;
 let activeReadResolve = null;
@@ -50,7 +64,7 @@ let speakSeq = 0;
 let neuralBackoffUntil = 0;
 
 const listeners = new Set();
-const history = []; // [{ id, text, ts, muted }]
+const history = [];
 const state = {
   id: 0,
   speaking: false,
@@ -67,7 +81,7 @@ const state = {
 function emit() {
   const snap = { ...state };
   for (const fn of listeners) {
-    try { fn(snap); } catch { /* listener error */ }
+    try { fn(snap); } catch { /* ignore */ }
   }
 }
 
@@ -82,29 +96,67 @@ function synth() {
   return globalThis.speechSynthesis;
 }
 
+function getSharedAudio() {
+  if (sharedAudio) return sharedAudio;
+  if (typeof Audio === 'undefined') return null;
+  try {
+    const el = new Audio();
+    el.preload = 'auto';
+    el.setAttribute('playsinline', '');
+    sharedAudio = el;
+    return el;
+  } catch {
+    return null;
+  }
+}
+
 function getAudioCtx() {
   if (audioCtx) return audioCtx;
   const AC = globalThis.AudioContext || globalThis.webkitAudioContext;
   if (!AC) return null;
-  try {
-    audioCtx = new AC();
-  } catch {
-    return null;
-  }
+  try { audioCtx = new AC(); } catch { return null; }
   return audioCtx;
 }
 
-function voiceScore(v) {
+function resolveNeuralVoice() {
+  if (!selectedVoiceName) return DEFAULT_NEURAL_VOICE;
+  if (NEURAL_BY_ID.has(selectedVoiceName)) return selectedVoiceName;
+  if (selectedVoiceName.startsWith('neural:')) {
+    const id = selectedVoiceName.slice(7);
+    return NEURAL_BY_ID.has(id) ? id : DEFAULT_NEURAL_VOICE;
+  }
+  return null;
+}
+
+export function desiredGender() {
+  const neuralId = resolveNeuralVoice();
+  if (neuralId) return NEURAL_BY_ID.get(neuralId)?.gender || 'male';
+  return 'male';
+}
+
+export function scoreDeviceVoice(v, gender = desiredGender()) {
   const lang = (v.lang || '').toLowerCase();
   let score;
-  if (lang.startsWith('en-gb')) score = 3;
-  else if (lang.startsWith('en-us')) score = 2;
+  if (lang.startsWith('en-us')) score = 3;
+  else if (lang.startsWith('en-gb')) score = 3;
   else if (lang.startsWith('en')) score = 1;
-  else return -1;
+  else return -100;
+
   const name = (v.name || '').toLowerCase();
-  if (name.includes('natural') || name.includes('neural') || name.includes('premium')) score += 8;
-  else if (name.includes('enhanced') || name.includes('siri')) score += 6;
-  else if (PREMIUM_NAME_HINTS.some((hint) => name.includes(hint))) score += 4;
+  const isMale = MALE_VOICE_HINTS.some((h) => name.includes(h));
+  const isFemale = FEMALE_VOICE_HINTS.some((h) => name.includes(h));
+
+  // Keep Coach Elias's gender consistent when offline fallback triggers.
+  if (gender === 'male') {
+    if (isMale) score += 12;
+    else if (isFemale) score -= 10;
+  } else if (gender === 'female') {
+    if (isFemale) score += 12;
+    else if (isMale) score -= 10;
+  }
+
+  if (name.includes('natural') || name.includes('neural') || name.includes('premium')) score += 6;
+  else if (name.includes('enhanced') || name.includes('siri')) score += 4;
   return score;
 }
 
@@ -116,24 +168,15 @@ function availableDeviceVoices() {
 function pickDeviceVoice() {
   const list = availableDeviceVoices();
   if (!list.length) return null;
-  if (selectedVoiceName && !NEURAL_IDS.has(selectedVoiceName)) {
+  if (selectedVoiceName && !NEURAL_BY_ID.has(selectedVoiceName)) {
     const raw = selectedVoiceName.startsWith('device:') ? selectedVoiceName.slice(7) : selectedVoiceName;
     const chosen = list.find((v) => v.name === raw);
     if (chosen) return chosen;
   }
-  const ranked = list.map((v) => [v, voiceScore(v)]).filter(([, s]) => s >= 0);
+  const gender = desiredGender();
+  const ranked = list.map((v) => [v, scoreDeviceVoice(v, gender)]).filter(([, s]) => s > -50);
   ranked.sort((a, b) => b[1] - a[1]);
   return ranked[0]?.[0] || list[0];
-}
-
-function resolveNeuralVoice() {
-  if (!selectedVoiceName) return DEFAULT_NEURAL_VOICE;
-  if (NEURAL_IDS.has(selectedVoiceName)) return selectedVoiceName;
-  if (selectedVoiceName.startsWith('neural:')) {
-    const id = selectedVoiceName.slice(7);
-    return NEURAL_IDS.has(id) ? id : DEFAULT_NEURAL_VOICE;
-  }
-  return null; // user explicitly chose a local device voice
 }
 
 // --- SAN -> speech ------------------------------------------------------
@@ -235,8 +278,31 @@ async function diskSet(key, buf) {
       `/__tts_cache__/${hashKey(key)}`,
       new Response(buf.slice(0), { headers: { 'Content-Type': 'audio/mpeg' } }),
     );
+  } catch { /* ignore */ }
+}
+
+async function fetchOnce(text, voiceId, rateNum, signal, timeoutMs = 9500) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  const onParentAbort = () => ctrl.abort();
+  signal?.addEventListener('abort', onParentAbort, { once: true });
+  try {
+    const res = await fetch('/api/tts', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json', 'X-Chess-Request': '1' },
+      body: JSON.stringify({ text, voice: voiceId, rate: rateNum }),
+      signal: ctrl.signal,
+    });
+    if (!res.ok) return { ok: false, status: res.status, buf: null };
+    const buf = await res.arrayBuffer();
+    if (!buf || buf.byteLength < 100) return { ok: false, status: 503, buf: null };
+    return { ok: true, status: 200, buf };
   } catch {
-    // Ignore storage quota / private mode failures.
+    return { ok: false, status: 0, buf: null };
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener('abort', onParentAbort);
   }
 }
 
@@ -254,45 +320,30 @@ async function fetchNeuralAudio(text, voiceId, rateNum, signal) {
     return diskHit;
   }
 
-  if (!signal && inflightFetch.has(key)) return inflightFetch.get(key);
+  if (inflightFetch.has(key)) return inflightFetch.get(key);
 
   const run = (async () => {
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 5500);
-    const onParentAbort = () => ctrl.abort();
-    signal?.addEventListener('abort', onParentAbort, { once: true });
     try {
-      const res = await fetch('/api/tts', {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-Chess-Request': '1',
-        },
-        body: JSON.stringify({ text, voice: voiceId, rate: rateNum }),
-        signal: ctrl.signal,
-      });
-      if (!res.ok) {
-        if (res.status >= 500 || res.status === 404) {
-          neuralBackoffUntil = Date.now() + 20000;
+      let r = await fetchOnce(text, voiceId, rateNum, signal, 9500);
+      if (!r.ok && !signal?.aborted && (r.status === 0 || r.status >= 500)) {
+        // One quick retry on transient serverless cold-start or Edge TTS hiccup.
+        r = await fetchOnce(text, voiceId, rateNum, signal, 8000);
+      }
+      if (!r.ok) {
+        if (!signal?.aborted && (r.status >= 500 || r.status === 404)) {
+          neuralBackoffUntil = Date.now() + 6000;
         }
         return null;
       }
-      const buf = await res.arrayBuffer();
-      if (!buf || buf.byteLength < 100) return null;
-      memSet(key, buf);
-      diskSet(key, buf);
-      return buf;
-    } catch {
-      return null;
+      memSet(key, r.buf);
+      diskSet(key, r.buf);
+      return r.buf;
     } finally {
-      clearTimeout(timer);
-      signal?.removeEventListener('abort', onParentAbort);
       inflightFetch.delete(key);
     }
   })();
 
-  if (!signal) inflightFetch.set(key, run);
+  inflightFetch.set(key, run);
   return run;
 }
 
@@ -301,22 +352,30 @@ function stopPlaybackOnly() {
     try { activeAbort.abort(); } catch { /* ignore */ }
     activeAbort = null;
   }
+  if (activeAudioFinish) {
+    const finish = activeAudioFinish;
+    activeAudioFinish = null;
+    finish(false);
+  }
+  if (sharedAudio) {
+    try {
+      sharedAudio.onended = null;
+      sharedAudio.onerror = null;
+      sharedAudio.pause();
+      sharedAudio.currentTime = 0;
+    } catch { /* ignore */ }
+  }
+  if (sharedBlobUrl) {
+    try { URL.revokeObjectURL(sharedBlobUrl); } catch { /* ignore */ }
+    sharedBlobUrl = null;
+  }
   if (activeSource) {
     try {
       activeSource.onended = null;
       activeSource.stop();
       activeSource.disconnect();
-    } catch { /* already stopped */ }
-    activeSource = null;
-  }
-  if (activeAudioEl) {
-    try {
-      activeAudioEl.onended = null;
-      activeAudioEl.onerror = null;
-      activeAudioEl.pause();
-      if (activeAudioEl._blobUrl) URL.revokeObjectURL(activeAudioEl._blobUrl);
     } catch { /* ignore */ }
-    activeAudioEl = null;
+    activeSource = null;
   }
   if (activeReadTimer) {
     clearTimeout(activeReadTimer);
@@ -330,9 +389,55 @@ function stopPlaybackOnly() {
   }
 }
 
+/**
+ * Plays MP3 bytes using the persistent unlocked HTMLAudioElement first (iOS Safari
+ * media channel — audible even when the hardware mute switch is on!), falling back
+ * to WebAudio AudioContext if HTMLAudioElement playback is blocked.
+ */
 async function playBuffer(buf, seq) {
+  const el = getSharedAudio();
+  if (el && seq === speakSeq) {
+    const ok = await new Promise((resolve) => {
+      let settled = false;
+      let watchdog = 0;
+      const done = (val) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(watchdog);
+        if (activeAudioFinish === done) activeAudioFinish = null;
+        el.onended = null;
+        el.onerror = null;
+        el.onloadedmetadata = null;
+        if (sharedBlobUrl) {
+          URL.revokeObjectURL(sharedBlobUrl);
+          sharedBlobUrl = null;
+        }
+        resolve(val);
+      };
+      activeAudioFinish = done;
+      if (sharedBlobUrl) URL.revokeObjectURL(sharedBlobUrl);
+      const blob = new Blob([buf], { type: 'audio/mpeg' });
+      sharedBlobUrl = URL.createObjectURL(blob);
+      el.src = sharedBlobUrl;
+      el.onloadedmetadata = () => {
+        const durMs = Number.isFinite(el.duration) && el.duration > 0 ? el.duration * 1000 : 12000;
+        clearTimeout(watchdog);
+        watchdog = setTimeout(() => done(true), durMs + 3000);
+      };
+      el.onended = () => done(true);
+      el.onerror = () => done(false);
+      watchdog = setTimeout(() => done(false), 16000);
+      const p = el.play();
+      if (p && typeof p.catch === 'function') {
+        p.catch(() => done(false));
+      }
+    });
+    if (ok || seq !== speakSeq) return ok;
+  }
+
+  // Secondary path: WebAudio decodeAudioData
   const ctx = getAudioCtx();
-  if (ctx) {
+  if (ctx && seq === speakSeq) {
     try {
       if (ctx.state === 'suspended') await ctx.resume();
       const decoded = await ctx.decodeAudioData(buf.slice(0));
@@ -342,32 +447,22 @@ async function playBuffer(buf, seq) {
         src.buffer = decoded;
         src.connect(ctx.destination);
         activeSource = src;
+        const guard = setTimeout(() => {
+          if (activeSource === src) activeSource = null;
+          resolve(true);
+        }, (decoded.duration || 8) * 1000 + 2000);
         src.onended = () => {
+          clearTimeout(guard);
           if (activeSource === src) activeSource = null;
           resolve(true);
         };
         src.start(0);
       });
     } catch {
-      // Fall through to HTMLAudioElement if decodeAudioData fails.
+      return false;
     }
   }
-  if (typeof Audio === 'undefined' || seq !== speakSeq) return false;
-  return await new Promise((resolve) => {
-    const blob = new Blob([buf], { type: 'audio/mpeg' });
-    const url = URL.createObjectURL(blob);
-    const el = new Audio(url);
-    el._blobUrl = url;
-    activeAudioEl = el;
-    const done = (ok) => {
-      if (activeAudioEl === el) activeAudioEl = null;
-      URL.revokeObjectURL(url);
-      resolve(ok);
-    };
-    el.onended = () => done(true);
-    el.onerror = () => done(false);
-    el.play().catch(() => done(false));
-  });
+  return false;
 }
 
 function playDeviceSpeech(spoken, seq) {
@@ -380,9 +475,12 @@ function playDeviceSpeech(spoken, seq) {
       if (chosen) utter.voice = chosen;
       utter.rate = rate;
       let done = false;
+      const maxWait = Math.max(4000, estimateReadMs(spoken, { minMs: 3500, msPerWord: 520, maxMs: 22000 }));
+      const guard = setTimeout(() => finish(true), maxWait);
       const finish = (ok) => {
         if (done) return;
         done = true;
+        clearTimeout(guard);
         resolve(ok);
       };
       utter.onend = () => finish(true);
@@ -405,21 +503,39 @@ export function estimateReadMs(text, { minMs = 1800, msPerWord = 310, maxMs = 75
 export const voice = {
   NEURAL_VOICES,
 
+  /**
+   * Call inside user gestures (touchstart/touchend/click). Safe to call repeatedly:
+   * once iOS confirms play() succeeded on the silent WAV, stops re-priming.
+   */
   unlock() {
-    if (unlocked) return;
-    unlocked = true;
-    const ctx = getAudioCtx();
-    if (ctx) {
-      try {
-        if (ctx.state === 'suspended') ctx.resume();
-        const buf = ctx.createBuffer(1, 1, ctx.sampleRate);
-        const src = ctx.createBufferSource();
-        src.buffer = buf;
-        src.connect(ctx.destination);
-        src.start(0);
-      } catch { /* ignore */ }
+    if (!unlockedMedia) {
+      const el = getSharedAudio();
+      if (el && !state.speaking && !state.loading) {
+        try {
+          el.src = SILENT_WAV;
+          el.muted = true;
+          const p = el.play();
+          if (p && typeof p.then === 'function') {
+            p.then(() => {
+              el.pause();
+              el.muted = false;
+              unlockedMedia = true;
+            }).catch(() => {
+              el.muted = false;
+            });
+          } else {
+            el.muted = false;
+            unlockedMedia = true;
+          }
+        } catch { /* will retry on next tap */ }
+      }
     }
-    if (hasSynthesis) {
+    const ctx = getAudioCtx();
+    if (ctx && ctx.state === 'suspended') {
+      try { ctx.resume(); } catch { /* ignore */ }
+    }
+    if (!unlockedSynth && hasSynthesis) {
+      unlockedSynth = true;
       try {
         const utter = new SpeechSynthesisUtterance('');
         utter.volume = 0;
@@ -442,7 +558,7 @@ export const voice = {
     return history.slice();
   },
 
-  /** Quietly warm the cache for upcoming narration (lessons, demos, review). */
+  /** Quietly warm the cache for upcoming narration (lessons, demos, openings, review). */
   prefetch(text) {
     if (!enabled || !text) return;
     const neuralId = resolveNeuralVoice();
@@ -527,23 +643,31 @@ export const voice = {
   },
 
   /**
-   * Speak aloud when voice is ON (with a safe timeout bound), or pause for a comfortable
-   * human reading pace when voice is muted so silent readers never miss auto-playing notes.
+   * Speaks aloud when voice is ON and waits until playback genuinely finishes (never
+   * cuts off Coach Elias mid-sentence while buffering!). When voice is muted, pauses
+   * for a comfortable cancellable human reading duration.
    */
-  readPause(text, { inline = true, minMs = 1800, msPerWord = 310, maxMs = 7500, extraMs = 0 } = {}) {
+  async readPause(text, { inline = true, minMs = 1800, msPerWord = 310, maxMs = 7500, extraMs = 0 } = {}) {
     const raw = String(text || '').trim();
-    if (!raw) return Promise.resolve();
+    if (!raw) return;
     if (enabled) {
-      const bound = Math.max(3000, estimateReadMs(raw, { minMs: 2500, msPerWord: 440, maxMs: 14000 })) + extraMs;
-      return Promise.race([
-        voice.speak(raw, { inline }),
-        new Promise((resolve) => setTimeout(resolve, bound)),
-      ]);
+      // Wait for speak() itself (which already has per-stage network + audio-duration watchdogs).
+      await voice.speak(raw, { inline });
+      if (extraMs > 0 && state.text === raw) {
+        await new Promise((resolve) => {
+          activeReadResolve = resolve;
+          activeReadTimer = setTimeout(() => {
+            activeReadTimer = null;
+            activeReadResolve = null;
+            resolve();
+          }, extraMs);
+        });
+      }
+      return;
     }
-    // Emit text visually even when muted, then wait a cancellable reading pause.
     voice.speak(raw, { inline });
     const waitMs = estimateReadMs(raw, { minMs, msPerWord, maxMs }) + extraMs;
-    return new Promise((resolve) => {
+    await new Promise((resolve) => {
       activeReadResolve = resolve;
       activeReadTimer = setTimeout(() => {
         activeReadTimer = null;
@@ -587,12 +711,12 @@ export const voice = {
     }));
     const device = availableDeviceVoices()
       .filter((v) => (v.lang || '').toLowerCase().startsWith('en'))
-      .sort((a, b) => voiceScore(b) - voiceScore(a))
+      .sort((a, b) => scoreDeviceVoice(b) - scoreDeviceVoice(a))
       .map((v) => ({
         id: `device:${v.name}`,
         name: v.name,
         lang: v.lang,
-        quality: voiceScore(v) >= 6 ? 'enhanced' : 'device',
+        quality: scoreDeviceVoice(v) >= 12 ? 'enhanced' : 'device',
         style: 'On-device offline',
       }));
     return [...neural, ...device];
@@ -635,17 +759,9 @@ export const voice = {
       onResult?.(result[0].transcript.trim(), result.isFinal);
     };
     recognizer.onend = () => onEnd?.();
-    try {
-      recognizer.start();
-    } catch {
-      // Already running or blocked by the browser.
-    }
+    try { recognizer.start(); } catch { /* ignore */ }
     return () => {
-      try {
-        recognizer.stop();
-      } catch {
-        // Already stopped.
-      }
+      try { recognizer.stop(); } catch { /* ignore */ }
     };
   },
 };

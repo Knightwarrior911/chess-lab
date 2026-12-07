@@ -825,6 +825,13 @@ async function renderLearn(root, params) {
     endActions.replaceChildren();
     summaryEl.replaceChildren();
     const wrap = p === n ? showEnd() : '';
+    // Prefetch upcoming 3 move notes so neural voice plays with zero buffering lag.
+    if (!ui.learnMuted) {
+      for (let k = p + 1; k <= Math.min(n, p + 3); k++) {
+        const upcoming = noteFor(k);
+        if (upcoming?.t) voice.prefetch(upcoming.t);
+      }
+    }
     return say ? speak(wrap ? `${nt.t} ${wrap}` : nt.t) : Promise.resolve();
   }
 

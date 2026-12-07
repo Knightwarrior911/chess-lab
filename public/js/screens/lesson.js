@@ -482,7 +482,9 @@ async function renderLesson(root, { id }, query = {}) {
         const note = p > 0 ? notes[p - 1] : null;
         if (note) say(note, { speak: speakNote });
         else if (p === 0) say(step.say || '', { speak: false });
-        if (notes[p]) voice.prefetch(notes[p]);
+        for (let k = p; k < Math.min(notes.length, p + 3); k++) {
+          if (notes[k]) voice.prefetch(notes[k]);
+        }
         renderStrip();
         prevB.disabled = p === 0;
         nextB.disabled = p >= sans.length;
@@ -494,13 +496,18 @@ async function renderLesson(root, { id }, query = {}) {
         const my = ++autoSeq;
         playing = true;
         playB.replaceChildren(icon('pause', 20));
-        if (fromStart) { show(0, false); say(step.say || '', { speak: false }); await speakBounded(step.say, 300); }
+        if (fromStart) {
+          show(0, false);
+          for (let k = 0; k < Math.min(notes.length, 3); k++) if (notes[k]) voice.prefetch(notes[k]);
+          say(step.say || '', { speak: false });
+          await speakBounded(step.say, 250);
+        }
         else if (pos >= sans.length) { show(0, false); await sleep(600); }
         while (alive(my) && pos < sans.length) {
-          await sleep(650);
+          await sleep(550);
           if (!alive(my)) return;
-          const note = show(pos + 1, true);
-          await Promise.all([sleep(note ? 900 : 1100), note ? speakBounded(note) : null]);
+          const note = show(pos + 1, false);
+          await Promise.all([sleep(note ? 850 : 1050), note ? speakBounded(note) : null]);
         }
         if (alive(my)) { stopAuto(); demoDone(); }
       };
