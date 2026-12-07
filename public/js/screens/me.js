@@ -157,6 +157,8 @@ function renderSettings(root) {
   const { body } = frame(root, { title: 'Settings', back: '/' });
   const S = (k) => store.get(`settings.${k}`);
   const set = (k) => (v) => store.set(`settings.${k}`, v);
+  // The release number is the `?v=N` on index.html's main.js, i.e. the version this device actually loaded.
+  const appVersion = new URL(document.querySelector('script[type="module"][src*="/js/main.js"]')?.src || location.href).searchParams.get('v');
 
   const sampleText = 'Hi, I am Coach Elias. Nf3 develops smoothly toward the center, and O-O keeps your king safe.';
   const voiceSelect = h('select', { class: 'select', 'aria-label': 'Coach voice' });
@@ -288,7 +290,7 @@ function renderSettings(root) {
       h('button', { class: 'btn btn-secondary', onclick: () => copy(store.exportJSON(), 'Progress copied as JSON') }, 'Copy progress (JSON)'),
       h('button', { class: 'btn btn-secondary', onclick: importSheet }, 'Import progress'),
       h('button', { class: 'btn btn-danger', onclick: resetSheet }, 'Reset progress…')),
-    h('div', { class: 'muted', style: { textAlign: 'center', fontSize: '12px', margin: '18px 0 6px' } }, 'Chess Lab · Stockfish 19 (GPLv3) · Puzzles & openings: Lichess open data (CC0)'),
+    h('div', { class: 'muted', style: { textAlign: 'center', fontSize: '12px', margin: '18px 0 6px' } }, `Chess Lab${appVersion ? ` v${appVersion}` : ''} · Stockfish 19 (GPLv3) · Puzzles & openings: Lichess open data (CC0)`),
   );
 
   return () => { voicePill.destroy(); unsubPreview(); };
