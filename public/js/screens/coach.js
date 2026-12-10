@@ -520,7 +520,7 @@ function renderDrillPlay(root, drills, key) {
       btn([icon('refresh', 18), 'Restart'], () => begin()),
       btn([icon('flag', 18), 'Give up'], () => { demoToken++; session.giveUp(); }, 'ghost'));
   };
-  function begin() { demoToken++; hintBusy = false; say(intro); playing(); session.start(); }
+  function begin() { demoToken++; hintBusy = false; say(intro); session.start(); playing(); }
   begin();
 
   return () => {

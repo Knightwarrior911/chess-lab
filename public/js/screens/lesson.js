@@ -119,6 +119,17 @@ export class PlaySession {
     Object.assign(this, { board, startFen: fen, goal, maxMoves: maxMoves || 40, engineCfg: engine, onStatus, onEnd, onMoveCb: onMove });
     this.epoch = 0;
     this.dead = false;
+    this.chess = new Chess(this.startFen);
+    this.history = [];
+    this.moves = 0;
+    this.ended = false;
+    this.busy = false;
+    this.drawish = 0;
+    this.hintLevel = 0;
+    this.hintBest = null;
+    this.startAdv = materialAdv(this.chess, this.student);
+    this.startCp = null;
+    this._baseBusy = false;
   }
 
   get student() { return this.startFen.split(' ')[1] === 'b' ? 'b' : 'w'; }
@@ -157,7 +168,7 @@ export class PlaySession {
   }
 
   canUndo() {
-    return !this.busy && this.history.length > 0;
+    return !this.busy && Array.isArray(this.history) && this.history.length > 0;
   }
 
   undo() {

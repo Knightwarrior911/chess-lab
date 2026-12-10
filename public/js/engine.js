@@ -188,7 +188,7 @@ export class Engine {
   // Armed while a search or an isready is outstanding; any engine output restarts the countdown.
   _settleWatchdog() {
     clearTimeout(this._watchdog);
-    if (this._current || this._readyWaiters.length) this._watchdog = setTimeout(() => this._restart(), STALL_MS);
+    if (!this._destroyed && (this._current || this._readyWaiters.length)) this._watchdog = setTimeout(() => this._restart(), STALL_MS);
   }
 
   _onLine(rawLine) {
@@ -334,8 +334,10 @@ export class Engine {
   }
 
   destroy() {
-    clearTimeout(this._watchdog);
+    this._destroyed = true;
     this.stop();
+    this._readyWaiters = [];
+    clearTimeout(this._watchdog);
     this._transport.terminate();
   }
 }

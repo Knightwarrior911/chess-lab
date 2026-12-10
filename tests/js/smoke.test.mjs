@@ -1,0 +1,349 @@
+// Automated screen-mount & interaction smoke tests across all core routes.
+// Catches initialization-order bugs (like accessing uninitialized fields before start()),
+// broken imports/exports, null dereferences, and runtime crashes across every screen.
+import './helpers/setup.mjs';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { test, after } from 'node:test';
+import { createNodeTransport } from './helpers/engineTransport.mjs';
+
+const PUBLIC_DIR = path.resolve('public');
+
+// ---- Minimal DOM + Web API shims for headless screen rendering in Node ----
+
+function makeClassList(el) {
+  const set = new Set();
+  const sync = () => { el._className = [...set].join(' '); };
+  return {
+    add(...cls) { for (const c of cls) if (c) set.add(c); sync(); },
+    remove(...cls) { for (const c of cls) set.delete(c); sync(); },
+    toggle(c, force) {
+      if (force === undefined) { if (set.has(c)) { set.delete(c); sync(); return false; } set.add(c); sync(); return true; }
+      if (force) set.add(c); else set.delete(c); sync(); return !!force;
+    },
+    contains(c) { return set.has(c); },
+    _setFromString(s) { set.clear(); String(s || '').split(/\s+/).filter(Boolean).forEach((c) => set.add(c)); sync(); },
+  };
+}
+
+class FakeNode {
+  constructor(tag, text = '') {
+    this.nodeType = tag === '#text' ? 3 : tag === '#fragment' ? 11 : 1;
+    this.tagName = tag.toUpperCase();
+    this.children = [];
+    this.parentNode = null;
+    this.attrs = {};
+    this.dataset = {};
+    this.style = { setProperty(k, v) { this[k] = v; } };
+    this.listeners = new Map();
+    this.hidden = false;
+    this.disabled = false;
+    this.value = '';
+    this.scrollLeft = 0;
+    this.scrollTop = 0;
+    this.scrollWidth = 400;
+    this.clientWidth = 360;
+    this.offsetLeft = 0;
+    this.offsetWidth = 60;
+    this._text = text;
+    this._className = '';
+    this.classList = makeClassList(this);
+  }
+  get isConnected() { return true; }
+  get className() { return this._className; }
+  set className(v) { this.classList._setFromString(v); }
+  get textContent() {
+    if (this.nodeType === 3) return this._text;
+    return this.children.map((c) => c.textContent).join('');
+  }
+  set textContent(v) {
+    this.children = [];
+    if (this.nodeType === 3) { this._text = String(v ?? ''); return; }
+    if (v != null && v !== '') this.appendChild(new FakeNode('#text', String(v)));
+  }
+  set innerHTML(v) { this.children = []; if (v) this._text = String(v); }
+  get innerHTML() { return this._text; }
+  get lastChild() { return this.children[this.children.length - 1] || null; }
+  appendChild(child) {
+    if (!child) return child;
+    if (child.nodeType === 11) {
+      for (const c of child.children.slice()) this.appendChild(c);
+      child.children = [];
+      return child;
+    }
+    child.parentNode = this;
+    this.children.push(child);
+    return child;
+  }
+  append(...kids) {
+    for (const k of kids) {
+      if (typeof k === 'string' || typeof k === 'number') this.appendChild(new FakeNode('#text', String(k)));
+      else if (k && k.nodeType) this.appendChild(k);
+    }
+  }
+  replaceChildren(...kids) {
+    this.children = [];
+    this.append(...kids);
+  }
+  replaceWith(...nodes) {
+    if (!this.parentNode) return;
+    const i = this.parentNode.children.indexOf(this);
+    if (i >= 0) this.parentNode.children.splice(i, 1, ...nodes);
+  }
+  remove() {
+    if (!this.parentNode) return;
+    const i = this.parentNode.children.indexOf(this);
+    if (i >= 0) this.parentNode.children.splice(i, 1);
+    this.parentNode = null;
+  }
+  setAttribute(k, v) {
+    this.attrs[k] = String(v);
+    if (k === 'class') this.className = v;
+    if (k === 'disabled') this.disabled = true;
+  }
+  getAttribute(k) { return this.attrs[k] ?? null; }
+  addEventListener(ev, fn) {
+    if (!this.listeners.has(ev)) this.listeners.set(ev, []);
+    this.listeners.get(ev).push(fn);
+  }
+  removeEventListener(ev, fn) {
+    const arr = this.listeners.get(ev);
+    if (!arr) return;
+    const i = arr.indexOf(fn);
+    if (i >= 0) arr.splice(i, 1);
+  }
+  click() {
+    if (this.disabled) return;
+    const ev = { preventDefault() {}, stopPropagation() {}, target: this, currentTarget: this };
+    for (const fn of this.listeners.get('click') || []) fn(ev);
+  }
+  contains(node) {
+    if (!node) return false;
+    if (node === this) return true;
+    return this.children.some((c) => c.contains?.(node));
+  }
+  getBoundingClientRect() { return { left: 0, top: 0, width: 352, height: 352, right: 352, bottom: 352 }; }
+  scrollTo() {}
+  scrollIntoView() {}
+  focus() {}
+  blur() {}
+  animate() { return { cancel() {}, onfinish: null, oncancel: null }; }
+  _walk(out = []) {
+    for (const c of this.children) {
+      if (c.nodeType === 1) { out.push(c); c._walk(out); }
+    }
+    return out;
+  }
+  _matches(sel) {
+    if (sel.startsWith('.')) return this.classList.contains(sel.slice(1));
+    if (sel.startsWith('#')) return this.attrs.id === sel.slice(1);
+    return this.tagName === sel.toUpperCase();
+  }
+  querySelector(sel) { return this._walk().find((n) => n._matches(sel)) || null; }
+  querySelectorAll(sel) { return this._walk().filter((n) => n._matches(sel)); }
+}
+
+const fakeBody = new FakeNode('body');
+const fakeTabbar = new FakeNode('nav');
+fakeTabbar.setAttribute('id', 'tabbar');
+fakeBody.appendChild(fakeTabbar);
+const fakeDocEl = new FakeNode('html');
+const memStore = new Map();
+
+globalThis.document = {
+  body: fakeBody,
+  documentElement: fakeDocEl,
+  hidden: false,
+  title: 'Chess Lab',
+  createElement: (tag) => new FakeNode(tag),
+  createElementNS: (_ns, tag) => new FakeNode(tag),
+  createTextNode: (t) => new FakeNode('#text', String(t)),
+  createDocumentFragment: () => new FakeNode('#fragment'),
+  getElementById: (id) => (id === 'tabbar' ? fakeTabbar : null),
+  querySelector: (sel) => fakeBody.querySelector(sel),
+  querySelectorAll: (sel) => fakeBody.querySelectorAll(sel),
+  addEventListener() {},
+  removeEventListener() {},
+};
+globalThis.window = {
+  location: { hash: '#/', pathname: '/', search: '', origin: 'http://127.0.0.1' },
+  history: { replaceState() {}, pushState() {}, back() {} },
+  addEventListener() {},
+  removeEventListener() {},
+  matchMedia: () => ({ matches: false, addEventListener() {} }),
+  innerWidth: 390,
+  innerHeight: 844,
+};
+globalThis.location = globalThis.window.location;
+globalThis.history = globalThis.window.history;
+globalThis.requestAnimationFrame = (fn) => { const t = setTimeout(fn, 0); t.unref?.(); return t; };
+globalThis.cancelAnimationFrame = (id) => clearTimeout(id);
+globalThis.localStorage = {
+  getItem: (k) => (memStore.has(k) ? memStore.get(k) : null),
+  setItem: (k, v) => memStore.set(k, String(v)),
+  removeItem: (k) => memStore.delete(k),
+  clear: () => memStore.clear(),
+};
+globalThis.fetch = async (url) => {
+  const clean = String(url).split('?')[0];
+  if (clean.startsWith('/data/') || clean.startsWith('/img/')) {
+    const file = path.join(PUBLIC_DIR, clean.slice(1));
+    if (fs.existsSync(file)) {
+      const txt = fs.readFileSync(file, 'utf8');
+      return { ok: true, status: 200, json: async () => JSON.parse(txt), text: async () => txt };
+    }
+  }
+  return { ok: false, status: 404, json: async () => null, text: async () => '' };
+};
+
+const { Engine } = await import('/js/engine.js');
+Engine.resetShared();
+const engine = Engine.shared({ transport: createNodeTransport() });
+after(() => {
+  try { engine.stop(); } catch { /* idle */ }
+  engine.destroy();
+});
+await engine.ready();
+
+const { store } = await import('/js/store.js');
+store.set('settings.voice', false);
+store.set('settings.sound', false);
+store.set('settings.analysis', 'fast');
+
+const { Board } = await import('/js/board.js');
+const lessonMod = await import('/js/screens/lesson.js');
+const { PlaySession } = lessonMod;
+const coachMod = await import('/js/screens/coach.js');
+const gameMod = await import('/js/screens/game.js');
+const reviewMod = await import('/js/screens/review.js');
+const openingsMod = await import('/js/screens/openings.js');
+const mastersMod = await import('/js/screens/masters.js');
+const analysisMod = await import('/js/screens/analysis.js');
+const homeMod = await import('/js/screens/home.js');
+
+function findRoute(mod, routePath) {
+  const r = mod.routes.find((x) => x.path === routePath);
+  assert.ok(r, `route ${routePath} not found`);
+  return r;
+}
+
+test('PlaySession methods work safely before and after start() (regression for drills crash)', () => {
+  const host = new FakeNode('div');
+  const board = new Board(host, { fen: 'r2q1rk1/pp2bppp/2p1pn2/3p4/3P4/2NBPN2/PP3PPP/R2Q1RK1 w - - 0 13' });
+  const ps = new PlaySession({ board, fen: 'r2q1rk1/pp2bppp/2p1pn2/3p4/3P4/2NBPN2/PP3PPP/R2Q1RK1 w - - 0 13', goal: 'win', maxMoves: 30 });
+  // Must NOT throw before start()
+  assert.equal(ps.canUndo(), false);
+  assert.equal(ps.undo(), false);
+  ps.start();
+  assert.equal(ps.canUndo(), false);
+  ps.giveUp();
+  ps.destroy();
+  board.destroy();
+});
+
+test('Drills screen renders all categories including Middlegame and launches every middlegame drill cleanly', async () => {
+  const rDrills = findRoute(coachMod, '/coach/drills');
+  const root = new FakeNode('main');
+  await rDrills.render(root, {}, { cat: 'middlegame' });
+  assert.ok(root.textContent.includes('Middlegame drills'));
+
+  const drillsData = JSON.parse(fs.readFileSync(path.join(PUBLIC_DIR, 'data/drills.json'), 'utf8'));
+  const midDrills = drillsData.drills.filter((d) => d.category === 'middlegame');
+  assert.equal(midDrills.length, 12);
+
+  for (const d of midDrills) {
+    const playRoot = new FakeNode('main');
+    const cleanup = await rDrills.render(playRoot, {}, { play: d.id });
+    assert.ok(playRoot.textContent.includes(d.title), `failed to render drill ${d.id}`);
+    // Exercise Restart & Give up buttons on the first drill to ensure zero runtime errors
+    if (d.id === midDrills[0].id) {
+      const restartBtn = playRoot.querySelectorAll('button').find((b) => b.textContent.includes('Restart'));
+      const giveUpBtn = playRoot.querySelectorAll('button').find((b) => b.textContent.includes('Give up'));
+      assert.ok(restartBtn && giveUpBtn, 'Restart and Give up buttons should render');
+      restartBtn.click();
+      giveUpBtn.click();
+      assert.ok(playRoot.textContent.includes('Watch line'), 'Watch line button should appear after Give up');
+    }
+    cleanup?.();
+  }
+});
+
+test('Play Coach mounts, enters/exits Planning Mode, and cleans up cleanly', async () => {
+  const rPlay = findRoute(gameMod, '/play');
+  const root = new FakeNode('main');
+  const handle = rPlay.render(root, {}, { coach: '1', color: 'white', moves: 'e4 e5' });
+  await new Promise((r) => setTimeout(r, 80));
+  const planBtn = root.querySelectorAll('button').find((b) => b.textContent.includes('Plan'));
+  assert.ok(planBtn, 'Plan button should exist');
+  planBtn.click();
+  assert.ok(root.textContent.includes('Planning mode'), 'Planning banner should open');
+  const backBtn = root.querySelectorAll('button').find((b) => b.textContent.includes('Back to game'));
+  backBtn?.click();
+  handle?.destroy?.();
+});
+
+test('Game Review mounts Summary and enters Step View + controls without errors', async () => {
+  const sampleGame = {
+    id: 'smoke-g1',
+    ms: Date.now(),
+    mode: 'coach',
+    opp: { id: 'coach', name: 'Coach Elias', elo: 800 },
+    color: 'white',
+    result: '0-1',
+    reason: 'checkmate',
+    moves: ['f3', 'e5', 'g4', 'Qh4#'],
+    tc: 'none',
+  };
+  store.set('games', [sampleGame]);
+  const rRev = findRoute(reviewMod, '/review');
+  const root = new FakeNode('main');
+  const cleanup = await rRev.render(root, {}, { game: sampleGame.id, narrate: '1' });
+  // Poll until 4-move review analysis completes (fast budget)
+  let startBtn = null;
+  for (let i = 0; i < 40; i++) {
+    startBtn = root.querySelectorAll('button').find((b) => b.textContent.includes('Start Coach Review'));
+    if (startBtn && !startBtn.disabled) break;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  assert.ok(startBtn && !startBtn.disabled, 'Start Coach Review button should be ready after analysis');
+  startBtn.click();
+  assert.ok(root.textContent.includes('Game overview'), 'Step view should open on Move 0 overview');
+  const fwdBtn = root.querySelectorAll('button').find((b) => b.textContent.includes('Forward'));
+  assert.ok(fwdBtn, 'Forward button should exist');
+  fwdBtn.click();
+  fwdBtn.click();
+  fwdBtn.click();
+  const showBetterBtn = root.querySelectorAll('button').find((b) => b.textContent.includes('Show better'));
+  if (showBetterBtn) showBetterBtn.click();
+  cleanup?.();
+});
+
+test('Openings, Learn, Practice, Explorer, Master Games, Lessons, Analysis, and Home routes all render without throwing', async () => {
+  const course = JSON.parse(fs.readFileSync(path.join(PUBLIC_DIR, 'data/openings/courses/italian-game.json'), 'utf8'));
+  const firstLineId = course.lines[0].id;
+  for (const [mod, routePath, params, query] of [
+    [homeMod, '/', {}, {}],
+    [coachMod, '/coach', {}, {}],
+    [lessonMod, '/lesson/:id', { id: 'u05-l01' }, {}],
+    [openingsMod, '/openings', {}, {}],
+    [openingsMod, '/openings/course/:id', { id: 'italian-game' }, {}],
+    [openingsMod, '/openings/learn/:id/:line', { id: 'italian-game', line: firstLineId }, {}],
+    [openingsMod, '/openings/practice/:id', { id: 'italian-game' }, {}],
+    [openingsMod, '/openings/explorer', {}, { moves: 'e4 e5 Nf3' }],
+    [openingsMod, '/openings/catalog', {}, {}],
+    [mastersMod, '/masters', {}, {}],
+    [mastersMod, '/masters/:collection', { collection: 'famous' }, {}],
+    [mastersMod, '/masters/:collection/:gameId', { collection: 'famous', gameId: 'immortal-game' }, {}],
+    [mastersMod, '/masters/:collection/:gameId', { collection: 'famous', gameId: 'immortal-game' }, { mode: 'guess' }],
+    [mastersMod, '/masters/:collection/:gameId', { collection: 'famous', gameId: 'immortal-game' }, { mode: 'replay' }],
+    [analysisMod, '/analysis', {}, { moves: 'e4 e5 Nf3' }],
+  ]) {
+    const r = findRoute(mod, routePath);
+    const root = new FakeNode('main');
+    const cleanup = await r.render(root, params, query);
+    assert.ok(root.children.length > 0, `Route ${routePath} rendered empty`);
+    if (typeof cleanup === 'function') cleanup();
+    else if (cleanup && typeof cleanup.destroy === 'function') cleanup.destroy();
+  }
+});
