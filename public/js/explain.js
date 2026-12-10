@@ -482,18 +482,27 @@ export function threats(fen) {
   }
 
   const hangingPieces = hanging(fen, mover);
-  let text, arrows = [], marks = [];
+  let text, arrows = [], marks = [], threatUci = null;
   if (mateThreat) {
     text = `Danger — if ${colorWord(opponent)} got to move again, ${mateThreat.san} would be checkmate. Make sure your next move stops it.`;
     arrows = [{ from: mateThreat.from, to: mateThreat.to, color: 'r' }];
+    threatUci = mateThreat.from + mateThreat.to + (mateThreat.promotion || '');
   } else if (hangingPieces.length) {
     const h = hangingPieces[0];
     text = `Watch out — your ${pieceName(h.piece)} on ${h.square} is hanging; ${colorWord(opponent)} can win it.`;
     marks = hangingPieces.map((hp) => ({ square: hp.square, color: 'r' }));
+    const capturer = leastValuableAttacker(nullChess, h.square, opponent);
+    if (capturer) {
+      const capMove = nullChess.moves({ square: capturer, verbose: true }).find((m) => m.to === h.square);
+      if (capMove) {
+        arrows = [{ from: capMove.from, to: capMove.to, color: 'r' }];
+        threatUci = capMove.from + capMove.to + (capMove.promotion || '');
+      }
+    }
   } else {
     text = 'No immediate threats against you right now.';
   }
-  return { text, arrows, marks };
+  return { text, arrows, marks, threatUci };
 }
 
 // --- hints -------------------------------------------------------------------

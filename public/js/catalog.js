@@ -3,6 +3,7 @@ import { Chess } from '/js/vendor/chess.js';
 
 let catalogPromise = null;
 let positionIndexPromise = null;
+let movesIndexPromise = null;
 
 function posKey3(fen) {
   return fen.split(' ').slice(0, 3).join(' ');
@@ -30,23 +31,30 @@ async function positionIndex() {
   return positionIndexPromise;
 }
 
-function isPrefix(prefix, arr) {
-  if (prefix.length > arr.length) return false;
-  for (let i = 0; i < prefix.length; i++) {
-    if (prefix[i] !== arr[i]) return false;
+async function movesIndex() {
+  if (!movesIndexPromise) {
+    movesIndexPromise = loadCatalog().then((catalog) => {
+      const map = new Map();
+      let maxLen = 0;
+      for (const e of catalog) {
+        const key = e.moves.join(' ');
+        if (!map.has(key)) map.set(key, e);
+        if (e.moves.length > maxLen) maxLen = e.moves.length;
+      }
+      return { map, maxLen };
+    });
   }
-  return true;
+  return movesIndexPromise;
 }
 
 export async function identify(sanMoves) {
-  const catalog = await loadCatalog();
-  let best = null;
-  for (const e of catalog) {
-    if (isPrefix(e.moves, sanMoves)) {
-      if (!best || e.moves.length > best.moves.length) best = e;
-    }
+  if (!sanMoves?.length) return null;
+  const { map: mMap, maxLen } = await movesIndex();
+  const top = Math.min(sanMoves.length, maxLen);
+  for (let len = top; len >= 1; len--) {
+    const e = mMap.get(sanMoves.slice(0, len).join(' '));
+    if (e) return { eco: e.eco, name: e.name, ply: e.moves.length };
   }
-  if (best) return { eco: best.eco, name: best.name, ply: best.moves.length };
 
   // Transposition: replay the game and look up each reached position,
   // deepest first, against every catalog line's final position.

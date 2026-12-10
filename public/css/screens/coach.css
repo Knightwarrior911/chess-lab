@@ -207,7 +207,10 @@
 /* ---------------- Drills ---------------- */
 .coach-drills-hero { display: flex; align-items: center; gap: 14px; }
 .coach-drills-hero-text { flex: 1; }
-.coach-drills-tabs { margin: 14px 0 4px; }
+.coach-drills-tabs { margin: 14px 0 8px; }
+.coach-drill-filters { margin: 0 0 6px; padding-bottom: 4px; }
+.coach-drill-filters[hidden] { display: none; }
+.coach-drill-cta { background: var(--hero-bg); border-color: var(--hero-border); text-decoration: none; color: var(--text); }
 .coach-drill-head { display: flex; justify-content: space-between; }
 .coach-drill { align-items: center; color: var(--text); text-decoration: none; }
 .coach-drill .mini-board { width: 64px; height: 64px; border-radius: 4px; }

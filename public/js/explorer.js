@@ -49,6 +49,11 @@ function uciToSan(chess, uci) {
   }
 }
 
+export function prefetch(fen) {
+  if (!fen) return;
+  loadShard(shardHex(positionKey(fen)));
+}
+
 export async function lookup(fen) {
   const key = positionKey(fen);
   const data = await loadShard(shardHex(key));

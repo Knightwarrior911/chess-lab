@@ -1,6 +1,7 @@
 // Coach section: coach home (/coach), unit detail (/coach/unit/:id) and drills (/coach/drills).
 import { h, icon, avatar, progressRing, segmented, toast, formatCoachText, coachVoicePill } from '/js/ui.js';
 import { Board } from '/js/board.js';
+import { Chess } from '/js/vendor/chess.js';
 import { store } from '/js/store.js';
 import { voice } from '/js/voice.js';
 import { navigate, frame, headerButton, back, buildPath } from '/js/router.js';
@@ -8,7 +9,7 @@ import { miniBoard } from '/js/mini.js';
 import { getJSON } from '/js/screens/home.js';
 import {
   LEVELS, levelName, loadIndex, flatLessons, lessonProgress, nextLesson, getCoach, boardSettings,
-  PlaySession, GOAL_LABEL, starRow,
+  PlaySession, GOAL_LABEL, starRow, sleep, moveSound,
 } from '/js/screens/lesson.js';
 
 // ----------------------------------------------------------------------- helpers ---
@@ -127,7 +128,7 @@ async function renderCoach(root) {
         if (!lastGame) { toast('Play a game first — then I can walk you through it.'); return; }
         navigate(buildPath('/review', { game: lastGame.id, narrate: 1 }));
       }, lastGame ? '' : 'dim'),
-      tile('flag', 'Drills', 'Practical positions', () => navigate('/coach/drills')),
+      tile('flag', 'Drills', 'Opening, middlegame & endgame', () => navigate('/coach/drills')),
       tile('trophy', 'Master Games', 'Guess the move', () => navigate('/masters')),
       tile('puzzle', 'Practice my weaknesses', weak.length ? weak.map((t) => prettyTheme(t.key, names)).join(', ') : 'Solve puzzles to find them', () => navigate(weakPath))));
 
@@ -216,11 +217,12 @@ async function renderUnit(root, { id }) {
 // ---------------------------------------------------------------- /coach/drills ---
 
 const CATEGORIES = [
-  { id: 'checkmate', name: 'Checkmate drills' },
-  { id: 'endgame', name: 'Endgame drills' },
-  { id: 'attack', name: 'Attacking drills' },
-  { id: 'defense', name: 'Defensive drills' },
-  { id: 'opening', name: 'Opening drills' },
+  { id: 'opening', name: 'Opening drills', short: 'Opening' },
+  { id: 'middlegame', name: 'Middlegame drills', short: 'Middlegame' },
+  { id: 'attack', name: 'Attacking drills', short: 'Attacking' },
+  { id: 'defense', name: 'Defensive drills', short: 'Defensive' },
+  { id: 'endgame', name: 'Endgame drills', short: 'Endgame' },
+  { id: 'checkmate', name: 'Checkmate drills', short: 'Checkmate' },
 ];
 
 function pieceCount(fen) { return (fen.split(' ')[0].match(/[a-zA-Z]/g) || []).length; }
@@ -229,7 +231,7 @@ function categorize(step, fen) {
   if (step.goal === 'draw') return pieceCount(fen) <= 12 ? 'endgame' : 'defense';
   if (pieceCount(fen) <= 12 || step.goal === 'promote') return 'endgame';
   if ((Number(fen.split(' ')[5]) || 1) <= 12 && pieceCount(fen) >= 26) return 'opening';
-  return 'attack';
+  return 'middlegame';
 }
 
 let drillsCachePromise = null;
@@ -260,7 +262,10 @@ async function loadDrills() {
       });
     }
     return list;
-  })();
+  })().catch((err) => {
+    drillsCachePromise = null;
+    throw err;
+  });
   return drillsCachePromise;
 }
 
@@ -289,33 +294,78 @@ function drillRow(d) {
 }
 
 let drillsTab = 'classic';
+let drillsCat = 'all';
+let drillsUnsolved = false;
 
 async function renderDrills(root, params, query) {
   const drills = await loadDrills();
   if (query.play) return renderDrillPlay(root, drills, query.play);
+  if (query.cat && CATEGORIES.some((c) => c.id === query.cat)) {
+    drillsTab = 'classic';
+    drillsCat = query.cat;
+  }
 
   const f = frame(root, { title: 'Drills', back: '/coach', bodyClass: 'coach-drills' });
   const res = store.get('coach.drills') || {};
   const solved = drills.filter((d) => res[d.key]?.ok).length;
+  const filterRow = h('div', { class: 'chip-row coach-drill-filters' });
   const content = h('div');
   f.body.append(
     h('div', { class: 'card coach-drills-hero' },
       h('div', { class: 'coach-drills-hero-text' },
         h('div', { class: 'home-card-title' }, 'Practical drills'),
-        h('div', { class: 'home-card-sub' }, 'Play key positions out against Stockfish until you reach the goal. Technique you can trust in your own games.')),
+        h('div', { class: 'home-card-sub' }, 'Play opening, middlegame & endgame positions out against Stockfish until you reach the goal.')),
       progressRing(drills.length ? (solved / drills.length) * 100 : 0, 56)),
     h('div', { class: 'coach-drills-tabs' }, segmented([{ value: 'classic', label: 'Classic positions' }, { value: 'lessons', label: 'From lessons' }], drillsTab, (v) => { drillsTab = v; draw(); })),
+    filterRow,
     content);
 
+  function renderFilters() {
+    filterRow.hidden = drillsTab !== 'classic';
+    if (drillsTab !== 'classic') return;
+    const catChips = [{ id: 'all', short: 'All' }, ...CATEGORIES].map((c) => h('button', {
+      class: `chip${drillsCat === c.id ? ' active' : ''}`,
+      onclick: () => { drillsCat = c.id; draw(); },
+    }, c.short));
+    catChips.push(h('button', {
+      class: `chip${drillsUnsolved ? ' active' : ''}`,
+      onclick: () => { drillsUnsolved = !drillsUnsolved; draw(); },
+    }, 'Unsolved'));
+    filterRow.replaceChildren(...catChips);
+  }
+
+  function middlegamePuzzlesBanner() {
+    return h('a', {
+      class: 'list-item coach-drill-cta',
+      href: `#${buildPath('/puzzles/practice', { themes: 'middlegame', count: 15, title: 'Middlegame puzzles' })}`,
+    },
+    h('span', { class: 'coach-action-icon', style: { marginBottom: 0 } }, icon('puzzle', 20)),
+    h('div', { class: 'coach-drill-main' },
+      h('div', { class: 'list-item-title' }, 'Middlegame tactical puzzles'),
+      h('div', { class: 'coach-drill-desc' }, '3,240 rated middlegame puzzles — sharpen tactics & calculation')),
+    h('span', { class: 'list-item-chevron' }, icon('chevron', 18)));
+  }
+
   function draw() {
+    renderFilters();
     content.replaceChildren();
     if (drillsTab === 'classic') {
-      for (const cat of CATEGORIES) {
-        const ds = drills.filter((d) => d.source === 'classic' && d.category === cat.id);
-        if (!ds.length) continue;
-        const done = ds.filter((d) => res[d.key]?.ok).length;
-        content.append(h('div', { class: 'section-title coach-drill-head' }, h('span', cat.name), h('span', { class: 'muted' }, `${done}/${ds.length}`)),
-          h('div', { class: 'list' }, ds.map(drillRow)));
+      const cats = drillsCat === 'all' ? CATEGORIES : CATEGORIES.filter((c) => c.id === drillsCat);
+      let shownAny = false;
+      for (const cat of cats) {
+        const allCat = drills.filter((d) => d.source === 'classic' && d.category === cat.id);
+        const ds = drillsUnsolved ? allCat.filter((d) => !res[d.key]?.ok) : allCat;
+        if (!ds.length && !(cat.id === 'middlegame' && drillsCat === 'middlegame')) continue;
+        shownAny = true;
+        const done = allCat.filter((d) => res[d.key]?.ok).length;
+        content.append(h('div', { class: 'section-title coach-drill-head' }, h('span', cat.name), h('span', { class: 'muted' }, `${done}/${allCat.length}`)));
+        if (ds.length) content.append(h('div', { class: 'list' }, ds.map(drillRow)));
+        if (cat.id === 'middlegame') content.append(h('div', { class: 'list', style: { marginTop: '8px' } }, middlegamePuzzlesBanner()));
+      }
+      if (!shownAny) {
+        content.append(h('div', { class: 'card empty-state' },
+          h('div', { class: 'muted' }, 'Every drill in this filter is already solved!'),
+          h('button', { class: 'btn btn-secondary', onclick: () => { drillsUnsolved = false; draw(); } }, 'Show solved drills')));
       }
     } else {
       const lessonDrills = drills.filter((d) => d.source === 'lesson');
@@ -344,14 +394,20 @@ function renderDrillPlay(root, drills, key) {
   const list = drills.filter((x) => x.source === d.source && (d.source === 'lesson' || x.category === d.category));
   const nextDrill = list[list.indexOf(d) + 1] || null;
 
+  let currentText = '';
+  let hintBusy = false;
+  let demoToken = 0;
+  let dead = false;
+
   const header = h('header', { class: 'screen-header' },
     h('button', { class: 'screen-header-back', 'aria-label': 'Back', onclick: () => back('/coach/drills') }, icon('back')),
     h('div', { class: 'screen-header-title' }, d.title),
-    h('div', { class: 'screen-header-right' }, headerButton('volume', () => voice.speak(bubbleText.textContent), 'Replay voice')));
+    h('div', { class: 'screen-header-right' },
+      headerButton('flip', () => board.flip(), 'Flip board'),
+      headerButton('volume', () => currentText && voice.speak(currentText, { inline: true }), 'Replay voice')));
   const info = h('div', { class: 'lesson-play-info' });
   const boardEl = h('div', { class: 'lesson-board' });
   const bubbleText = h('div', { class: 'lesson-bubble-text' });
-  let currentText = '';
   const drillPill = coachVoicePill({ voice, store, getText: () => currentText, label: 'Coach Elias' });
   const bubble = h('div', { class: 'lesson-bubble' }, drillPill.el, bubbleText);
   const actions = h('div', { class: 'lesson-actions' });
@@ -374,30 +430,102 @@ function renderDrillPlay(root, drills, key) {
   const btn = (label, onclick, kind = 'secondary') => h('button', { class: `btn btn-${kind}`, onclick }, label);
   const intro = d.tip || (d.source === 'classic' ? `${GOAL_LABEL[d.goal]} — ${d.description}` : d.description) || `${GOAL_LABEL[d.goal]}.`;
 
+  async function watchBestLine(fen, pv, restoreInteractive = false) {
+    if (!fen || !pv?.length || dead) return;
+    const tk = ++demoToken;
+    const savedFen = session.chess.fen();
+    const savedLast = board._lastMove ? [...board._lastMove] : null;
+    board.setInteractive('none');
+    board.clearAnnotations();
+    board.setPosition(fen, { animate: true });
+    await sleep(420);
+    const c = new Chess(fen);
+    for (let i = 0; i < Math.min(4, pv.length); i++) {
+      if (dead || tk !== demoToken) return;
+      const u = pv[i];
+      const m = { from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] };
+      let mv = null;
+      try { mv = c.move(m); } catch { mv = null; }
+      if (!mv) break;
+      board.setArrows([{ from: mv.from, to: mv.to, color: i === 0 ? 'g' : 'b' }]);
+      board.pulse(mv.from);
+      await sleep(380);
+      if (dead || tk !== demoToken) return;
+      board.setArrows([]);
+      board.playMove(m, { animate: true });
+      moveSound(mv, c);
+      await sleep(i === Math.min(4, pv.length) - 1 ? 900 : 680);
+    }
+    if (dead || tk !== demoToken) return;
+    board.setPosition(savedFen, { animate: true, lastMove: savedLast });
+    if (restoreInteractive && !session.ended && !session.busy) {
+      board.setInteractive(session.student === 'w' ? 'white' : 'black');
+    }
+  }
+
+  let undoBtn = null;
+  let hintBtn = null;
+
   const session = new PlaySession({
     board, fen: d.fen, goal: d.goal, maxMoves: d.maxMoves, engine: d.engine,
-    onStatus: ({ moves, maxMoves, thinking }) => info.replaceChildren(
-      h('span', { class: 'muted' }, `Move ${Math.min(moves + 1, maxMoves)} of ${maxMoves}`),
-      thinking ? h('span', { class: 'lesson-thinking' }, 'Thinking…') : null),
+    onStatus: ({ moves, maxMoves, thinking, canUndo }) => {
+      info.replaceChildren(
+        h('span', { class: 'muted' }, `Move ${Math.min(moves + 1, maxMoves)} of ${maxMoves}`),
+        thinking ? h('span', { class: 'lesson-thinking' }, 'Thinking…') : null);
+      if (undoBtn) undoBtn.disabled = !canUndo;
+      if (hintBtn) hintBtn.disabled = thinking || hintBusy;
+    },
     onEnd: ({ ok, reason, moves }) => {
+      demoToken++;
       const prev = drillResult(d.key) || { ok: false, best: null, tries: 0 };
       const best = ok && d.goal !== 'draw' ? (prev.best ? Math.min(prev.best, moves) : moves) : prev.best;
       store.set(`coach.drills.${d.key}`, { ok: prev.ok || ok, best, tries: (prev.tries || 0) + 1, ms: Date.now() });
       const record = ok && d.goal !== 'draw' && (!prev.best || moves < prev.best) && prev.ok ? ' A new personal best!' : '';
       say(`${reason}${ok ? record : ' Have another go — you will get it.'}`, ok ? 'good' : 'bad');
-      actions.replaceChildren(
+      const watchBtn = !ok ? btn([icon('play', 16), 'Watch line'], async () => {
+        watchBtn.disabled = true;
+        const line = await session.bestLine(true);
+        watchBtn.disabled = false;
+        if (line && !dead) watchBestLine(line.fen, line.pv, false);
+      }) : null;
+      actions.replaceChildren(...[
+        watchBtn,
         btn([icon('refresh', 18), ok ? 'Again' : 'Try again'], () => begin(), ok ? 'secondary' : 'primary'),
-        nextDrill ? btn(['Next drill', icon('chevron', 18)], () => navigate(buildPath('/coach/drills', { play: nextDrill.key }), { replace: true }), ok ? 'primary' : 'secondary') : btn('All drills', () => navigate('/coach/drills'), ok ? 'primary' : 'secondary'));
+        nextDrill ? btn(['Next drill', icon('chevron', 18)], () => navigate(buildPath('/coach/drills', { play: nextDrill.key }), { replace: true }), ok ? 'primary' : 'secondary') : btn('All drills', () => navigate('/coach/drills'), ok ? 'primary' : 'secondary'),
+      ].filter(Boolean));
     },
   });
-  const playing = () => actions.replaceChildren(
-    btn([icon('lightbulb', 18), 'Hint'], async () => { const x = await session.hint(); if (x) say(x.text); }),
-    btn([icon('refresh', 18), 'Restart'], () => begin()),
-    btn([icon('flag', 18), 'Give up'], () => session.giveUp(), 'ghost'));
-  function begin() { say(intro); playing(); session.start(); }
+  const playing = () => {
+    hintBtn = btn([icon('lightbulb', 18), 'Hint'], async () => {
+      if (hintBusy || session.busy || session.ended) return;
+      hintBusy = true;
+      hintBtn.disabled = true;
+      const x = await session.hint();
+      hintBusy = false;
+      if (dead) return;
+      hintBtn.disabled = session.busy || session.ended;
+      if (x) {
+        say(x.text);
+        if (x.level >= 2 && x.pv?.length) watchBestLine(x.fen, x.pv, true);
+      }
+    });
+    undoBtn = btn([icon('undo', 18), 'Undo'], () => {
+      demoToken++;
+      if (session.undo()) say('Move taken back — try a stronger plan.', '', false);
+    });
+    undoBtn.disabled = !session.canUndo();
+    actions.replaceChildren(
+      hintBtn,
+      undoBtn,
+      btn([icon('refresh', 18), 'Restart'], () => begin()),
+      btn([icon('flag', 18), 'Give up'], () => { demoToken++; session.giveUp(); }, 'ghost'));
+  };
+  function begin() { demoToken++; hintBusy = false; say(intro); playing(); session.start(); }
   begin();
 
   return () => {
+    dead = true;
+    demoToken++;
     drillPill.destroy();
     unsubDrill();
     session.destroy();

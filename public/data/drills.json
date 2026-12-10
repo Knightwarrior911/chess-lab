@@ -606,6 +606,150 @@
    },
    "description": "Clean classical development with healthy central control. Complete development, coordinate rooks, and press on the kingside.",
    "tip": "Bring out your queenside pieces, fight for the e5 outpost or c-file, and avoid weakening pawns in front of your king."
+  },
+  {
+   "id": "mid-convert-piece",
+   "title": "Convert an extra piece",
+   "category": "middlegame",
+   "level": "beginner",
+   "fen": "r2q1rk1/pp2bppp/2p1pn2/3p4/3P4/2NBPN2/PP3PPP/R2Q1RK1 w - - 0 13",
+   "goal": "win",
+   "maxMoves": 35,
+   "description": "You are a full knight ahead in a calm middlegame. Trade pieces cleanly, keep your king safe, and convert without giving counterplay.",
+   "tip": "When ahead in material, look for fair piece trades — especially queens — and avoid unnecessary pawn weaknesses in front of your king."
+  },
+  {
+   "id": "mid-knight-outpost",
+   "title": "Dominate the d5 outpost",
+   "category": "middlegame",
+   "level": "novice",
+   "fen": "r2q1rk1/1p2bppp/p2p1n2/3Np3/4P3/1B3Q2/PPP2PPP/R4RK1 w - - 0 15",
+   "goal": "win",
+   "maxMoves": 35,
+   "description": "Your knight sits on an eternal d5 outpost eyeing the backward d6 pawn. Pile up on d6 and use your superior piece activity to break through.",
+   "tip": "Bring your rooks to the d-file, keep control of d5 even if Black trades on it, and pressure the weak d6 pawn."
+  },
+  {
+   "id": "mid-open-c-file",
+   "title": "Seize the open file & 7th rank",
+   "category": "middlegame",
+   "level": "novice",
+   "fen": "2r2rk1/pp2qppp/3p4/3Pp3/4P3/2Q5/PP3PPP/2RR2K1 w - - 0 20",
+   "goal": "win",
+   "maxMoves": 35,
+   "description": "The c-file is wide open. Fight for control of the file, trade or chase Black's rook, and invade the seventh rank.",
+   "tip": "Challenge the open c-file with your heavy pieces and look to land a rook on c7 where it attacks the b7 and f7 pawns."
+  },
+  {
+   "id": "mid-king-stuck-center",
+   "title": "Punish the uncastled king",
+   "category": "middlegame",
+   "level": "novice",
+   "fen": "r1b1k2r/ppp2ppp/2n2n2/3qp3/1b6/2N2N2/PPP1BPPP/R1BQ1RK1 w kq - 0 9",
+   "goal": "win",
+   "maxMoves": 30,
+   "engine": {
+    "depth": 7
+   },
+   "description": "Your king is safe while Black's king is still in the center and the queen is exposed on d5. Seize the initiative before Black can castle.",
+   "tip": "Win time against the queen and open central lines — bring a rook to e1 or trade into an overwhelming lead in development."
+  },
+  {
+   "id": "mid-minority-attack",
+   "title": "Carlsbad minority attack",
+   "category": "middlegame",
+   "level": "intermediate",
+   "fen": "r2q1rk1/pp3ppp/2p1pn2/3p4/1P1P4/2P1PN2/P2Q1PPP/R1R3K1 w - - 0 15",
+   "goal": "win",
+   "maxMoves": 40,
+   "description": "Classic Queen's Gambit structure: push your queenside pawns (a4, b5) against Black's c6–d5 chain to create a permanent backward target.",
+   "tip": "Prepare b5 (often with a4 and Rab1) so that bxc6 leaves Black with an isolated or backward pawn on the c-file for your rooks to attack."
+  },
+  {
+   "id": "mid-iqp-blockade",
+   "title": "Blockade the isolated pawn",
+   "category": "middlegame",
+   "level": "intermediate",
+   "fen": "r2q1rk1/pp3ppp/2n1p3/3p4/3N4/2P1P3/PP3PPP/R2Q1RK1 b - - 0 14",
+   "goal": "win",
+   "maxMoves": 40,
+   "description": "Playing as Black: activate your pieces, control the central squares, and convert your sound structure into a winning endgame.",
+   "tip": "Fight for the c-file and central outposts, avoid unnecessary pawn holes, and look for favorable trades into a winning ending."
+  },
+  {
+   "id": "mid-good-knight-bad-bishop",
+   "title": "Good knight vs bad bishop",
+   "category": "middlegame",
+   "level": "intermediate",
+   "fen": "2r2rk1/pp1b1ppp/2n1p3/3pP3/3P4/2PB1N2/PP3PPP/2R2RK1 w - - 0 16",
+   "goal": "win",
+   "maxMoves": 40,
+   "description": "Black's light-squared bishop on d7 is hemmed in by its own pawns on d5 and e6. Keep the structure favorable and press on the kingside.",
+   "tip": "Avoid helping Black trade off the bad bishop on d7; activate your rooks and look for a kingside build-up with Ng5 or f4–f5."
+  },
+  {
+   "id": "mid-opposite-castling",
+   "title": "Opposite-side castling storm",
+   "category": "middlegame",
+   "level": "intermediate",
+   "fen": "2kr1b1r/ppp1qppp/2n1bn2/3p4/4P1P1/2N1BP2/PPP1Q2P/2KR1B1R w - - 0 12",
+   "goal": "win",
+   "maxMoves": 35,
+   "engine": {
+    "depth": 7
+   },
+   "description": "Both kings are castled long with sharp central tension. Strike first in the center and on the wings to tear open Black's shelter.",
+   "tip": "In opposite-wing or sharp middlegames, speed matters most — open files toward the enemy king with pawn pushes and central breaks."
+  },
+  {
+   "id": "mid-weak-dark-squares",
+   "title": "Attack dark-square holes",
+   "category": "middlegame",
+   "level": "intermediate",
+   "fen": "r2q1rk1/pp2ppbp/2np2pB/8/3NP3/2N5/PPP1QPPP/R3K2R w KQ - 0 12",
+   "goal": "win",
+   "maxMoves": 35,
+   "engine": {
+    "depth": 7
+   },
+   "description": "Your bishop on h6 is ready to remove Black's fianchettoed defender on g7. Castle queenside, trade the dark-squared bishops, and storm the h-file.",
+   "tip": "Bxg7 eliminates the key defender of the dark squares around Black's king; then castle long and push h4–h5 to rip open the kingside."
+  },
+  {
+   "id": "mid-bishop-pair",
+   "title": "Unleash the bishop pair",
+   "category": "middlegame",
+   "level": "advanced",
+   "fen": "r3r1k1/pb3pp1/1p1q3p/2pP4/7n/3Q3P/PPB2PP1/3R1RK1 w - - 0 22",
+   "goal": "win",
+   "maxMoves": 30,
+   "engine": {
+    "depth": 8
+   },
+   "description": "Your queen and light-squared bishop aim straight at h7 while Black's pieces are scattered. Seize the decisive middlegame attack.",
+   "tip": "Look at the h7 square and the open lines around Black's king — Qh7+ forces the king out and initiates a crushing attack."
+  },
+  {
+   "id": "mid-passed-d-pawn",
+   "title": "Push a protected passed pawn",
+   "category": "middlegame",
+   "level": "advanced",
+   "fen": "2r2rk1/pp2qppp/3b4/3Pp3/4P3/2N1B3/PP2QPPP/2R2RK1 w - - 0 18",
+   "goal": "win",
+   "maxMoves": 40,
+   "description": "Your passed d5-pawn cramps Black and ties down their pieces. Improve your knight and rooks, contest the c-file, and advance when ready.",
+   "tip": "A passed pawn in the middlegame is a powerful lever: use it to tie down defenders while your pieces infiltrate on the queenside."
+  },
+  {
+   "id": "mid-counterattack-black",
+   "title": "Central counterattack as Black",
+   "category": "middlegame",
+   "level": "advanced",
+   "fen": "r1b2rk1/pp2qppp/2n1pn2/2bp4/3P4/2NBPN2/PP1B1PPP/R2QK2R b KQ - 0 10",
+   "goal": "win",
+   "maxMoves": 40,
+   "description": "Playing as Black: your king is already castled while White is still in the center. Open lines with ...e5 and seize the middlegame initiative.",
+   "tip": "Retreat or trade actively and strike in the center with ...e5 before White finishes consolidating — active piece play is your trump card."
   }
  ]
 }

@@ -12,6 +12,9 @@ import { navigate, frame, back, buildPath } from '/js/router.js';
 import { miniBoard } from '/js/mini.js';
 import { getJSON } from '/js/screens/home.js';
 import { getCoach, boardSettings, moveSound, sleep, speakBounded } from '/js/screens/lesson.js';
+import { budget } from '/js/screens/game.js';
+
+const masterReviewCache = new Map(); // gameId -> Review (session cache)
 
 // ---------------------------------------------------------------------- helpers ---
 
@@ -90,7 +93,7 @@ async function renderLibrary(root) {
   const f = frame(root, { title: 'Master Games', back: '/coach', bodyClass: 'masters-home' });
   const cols = await loadCollections();
   const prog = store.get('masters') || {};
-  const doneIn = (col) => Object.keys(prog).filter((k) => k.startsWith(col.id + '-')).length;
+  const doneIn = (col) => Object.entries(prog).filter(([k, v]) => v?.col === col.id || k.startsWith(col.id + '-')).length;
   const famous = cols.filter((c) => !c.legend);
   const legends = cols.filter((c) => c.legend);
   const studiedAll = Object.values(prog);
@@ -104,12 +107,15 @@ async function renderLibrary(root) {
     h('div', { class: 'masters-intro-stat' }, h('div', { class: 'v' }, String(studiedAll.length)), h('div', { class: 'l' }, avg != null ? `games · ${avg}%` : 'games'))));
 
   for (const c of famous) {
+    const cnt = c.id === 'famous'
+      ? Object.entries(prog).filter(([k, v]) => v?.col === 'famous' || (!v?.col && !legends.some((l) => k.startsWith(l.id + '-')))).length
+      : doneIn(c);
     f.body.append(h('a', { class: 'card masters-featured', href: `#/masters/${c.id}` },
       h('div', { class: 'masters-featured-main' },
         h('div', { class: 'home-card-kicker' }, 'Collection'),
         h('div', { class: 'home-card-title' }, c.name),
         h('div', { class: 'home-card-sub' }, c.description || ''),
-        h('div', { class: 'masters-count' }, `${c.count} games · ${famousDone(c, prog)} studied`)),
+        h('div', { class: 'masters-count' }, `${c.count} games · ${cnt} studied`)),
       h('span', { class: 'list-item-chevron' }, icon('chevron', 18))));
   }
   if (legends.length) {
@@ -122,7 +128,6 @@ async function renderLibrary(root) {
           h('div', { class: 'list-item-sub' }, `${c.count} games${doneIn(c) ? ` · ${doneIn(c)} studied` : ''}`)),
         h('span', { class: 'list-item-chevron' }, icon('chevron', 18))))));
   }
-  function famousDone(c, p) { return Object.keys(p).filter((k) => !legends.some((l) => k.startsWith(l.id + '-'))).length; }
 }
 
 // ---------------------------------------------------------- /masters/:collection ---
@@ -160,7 +165,8 @@ async function renderCollection(root, { collection }) {
   filterSeg.append(segmented([{ value: 'all', label: 'All' }, { value: 'new', label: 'New' }, { value: 'done', label: 'Studied' }], filter, (v) => { filter = v; shown = 40; draw(); }));
   f.body.append(h('div', { class: 'masters-tools' }, input, randomBtn), filterSeg, countEl, listEl, moreBtn);
   let shown = 40;
-  input.addEventListener('input', () => { shown = 40; draw(); });
+  let searchDeb = 0;
+  input.addEventListener('input', () => { clearTimeout(searchDeb); searchDeb = setTimeout(() => { shown = 40; draw(); }, 120); });
   moreBtn.addEventListener('click', () => { shown += 60; draw(); });
 
   function draw() {
@@ -187,7 +193,8 @@ async function renderCollection(root, { collection }) {
     if (!rows.length) listEl.append(h('div', { class: 'list-item muted' }, 'No games match.'));
     moreBtn.hidden = rows.length <= shown;
   }
-  draw();
+    draw();
+  return () => clearTimeout(searchDeb);
 }
 
 // ------------------------------------------------- /masters/:collection/:gameId ---
@@ -283,10 +290,65 @@ async function renderGame(root, { collection, gameId }, query) {
     const sideColor = side;
     let dead = false;
     let seq = 0;
+    let watchSeq = 0;
     let ply = 0;
     let score = 0;
     let total = 0;
     const log = [];
+    const preCache = new Map(); // ply -> Promise<{ best, bestScore, masterScore, pv }|null>
+
+    function preanalyse(p) {
+      if (p < 0 || p >= moves.length || preCache.has(p)) return preCache.get(p);
+      const fenBefore = fens[p];
+      const masterUci = uciOf(moves[p]);
+      const prom = (async () => {
+        try {
+          const eng = Engine.shared();
+          const res = await eng.analyse(fenBefore, { depth: 11 });
+          if (dead) return null;
+          const best = res.bestmove;
+          const bestScore = res.lines[0]?.score || { cp: 0 };
+          const pv = res.lines[0]?.pv || (best ? [best] : []);
+          const masterScore = masterUci === best ? bestScore : await evalAfter(fens[p + 1], 10);
+          if (dead) return null;
+          return { best, bestScore, masterScore, pv };
+        } catch {
+          preCache.delete(p);
+          return null;
+        }
+      })();
+      preCache.set(p, prom);
+      return prom;
+    }
+
+    async function watchLine(startFen, pv, restoreFen, restoreLast, restoreArrows, restoreBadge) {
+      if (!startFen || !pv?.length || dead) return;
+      const tk = ++watchSeq;
+      board.clearAnnotations();
+      board.setPosition(startFen, { animate: true });
+      await sleep(420);
+      const c = new Chess(startFen);
+      for (let i = 0; i < Math.min(4, pv.length); i++) {
+        if (dead || tk !== watchSeq) return;
+        const u = pv[i];
+        const m = { from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] };
+        let mv = null;
+        try { mv = c.move(m); } catch { mv = null; }
+        if (!mv) break;
+        board.setArrows([{ from: mv.from, to: mv.to, color: i === 0 ? 'g' : 'b' }]);
+        board.pulse(mv.from);
+        await sleep(380);
+        if (dead || tk !== watchSeq) return;
+        board.setArrows([]);
+        board.playMove(m, { animate: true });
+        moveSound(mv, c);
+        await sleep(i === Math.min(4, pv.length) - 1 ? 950 : 680);
+      }
+      if (dead || tk !== watchSeq) return;
+      board.setPosition(restoreFen, { animate: true, lastMove: restoreLast });
+      if (restoreArrows) board.setArrows(restoreArrows);
+      if (restoreBadge) board.setBadge(restoreBadge.sq, restoreBadge.kind);
+    }
     const scoreEl = h('div', { class: 'masters-scorebox' });
     const progEl = h('div', { class: 'lesson-progress-fill' });
     top.append(h('div', { class: 'masters-scoreline' }, scoreEl, h('div', { class: 'lesson-progress-bar' }, progEl)));
@@ -303,6 +365,7 @@ async function renderGame(root, { collection, gameId }, query) {
 
     async function advance() {
       const my = ++seq;
+      watchSeq++;
       board.setInteractive('none');
       board.clearAnnotations();
       actions.replaceChildren();
@@ -317,6 +380,8 @@ async function renderGame(root, { collection, gameId }, query) {
         updateScore();
       }
       if (ply >= moves.length) return summary();
+      // Pre-analyse this position in the background while the student thinks so feedback is instant.
+      preanalyse(ply);
       say(`Your move. What did ${master} play here?`, { speak: log.length < 2 });
       board.setInteractive(sideColor === 'w' ? 'white' : 'black');
       actions.replaceChildren(h('button', { class: 'btn btn-ghost', onclick: () => reveal(null) }, 'Reveal (0 pts)'),
@@ -345,12 +410,9 @@ async function renderGame(root, { collection, gameId }, query) {
       actions.replaceChildren(h('div', { class: 'masters-checking' }, h('span', { class: 'spinner' }), 'Elias is checking…'));
       let best, bestScore, masterScore, guessScore, pv = [];
       try {
-        const eng = Engine.shared();
-        const res = await eng.analyse(fenBefore, { depth: 11 });
-        if (dead || my !== seq) return;
-        best = res.bestmove; bestScore = res.lines[0]?.score || { cp: 0 }; pv = res.lines[0]?.pv || [best];
-        masterScore = masterUci === best ? bestScore : await evalAfter(fens[ply + 1], 10);
-        if (dead || my !== seq) return;
+        const pre = await preanalyse(ply);
+        if (dead || my !== seq || !pre) return;
+        ({ best, bestScore, masterScore, pv } = pre);
         if (guess && !exact) guessScore = uciOf(guess) === best ? bestScore : await evalAfter(guess.after, 10);
         if (dead || my !== seq) return;
       } catch { return; }
@@ -391,33 +453,48 @@ async function renderGame(root, { collection, gameId }, query) {
           h('div', { class: 'masters-fb-row' }, h('span', { class: 'muted' }, 'Master'), h('b', mm.san), CLASSIFICATIONS[kind] ? h('span', { class: 'masters-kind', style: { color: CLASSIFICATIONS[kind].color } }, `${CLASSIFICATIONS[kind].glyph} ${CLASSIFICATIONS[kind].label}`) : null),
           guess && !exact ? h('div', { class: 'masters-fb-row' }, h('span', { class: 'muted' }, 'You'), h('b', guess.san), h('span', { class: 'muted' }, formatScore(guessScore))) : null,
           h('div', { class: 'masters-fb-row' }, h('span', { class: 'muted' }, 'Engine'), h('b', bestSan || '—'), h('span', { class: 'muted' }, `${formatScore(bestScore)} · ${engineLine}`)))));
-      actions.replaceChildren(h('button', { class: 'btn btn-primary btn-block', onclick: () => advance() }, ply >= moves.length ? 'See summary' : ['Next', icon('chevron', 18)]));
+      const restoreFen = fens[ply];
+      const restoreLast = [mm.from, mm.to];
+      const restoreBadge = { sq: mm.to, kind };
+      const watchBtn = pv.length >= 2
+        ? h('button', { class: 'btn btn-secondary', onclick: () => watchLine(fenBefore, pv, restoreFen, restoreLast, arrows, restoreBadge) }, icon('play', 16), 'Watch line')
+        : null;
+      actions.replaceChildren(...[
+        watchBtn,
+        h('button', { class: 'btn btn-primary', onclick: () => advance() }, ply >= moves.length ? 'See summary' : ['Next', icon('chevron', 18)]),
+      ].filter(Boolean));
     }
 
     function summary() {
       seq++;
+      watchSeq++;
       board.setInteractive('none');
       const pct = total ? Math.round((score / total) * 100) : 0;
       if (total) {
         const prev = studied(game.id);
-        store.set(`masters.${game.id}`, { ms: Date.now(), score, total, side: sideColor, bestPct: Math.max(pct, prev?.bestPct || 0) });
+        store.set(`masters.${game.id}`, { col: col.id, ms: Date.now(), score, total, side: sideColor, bestPct: Math.max(pct, prev?.bestPct || 0) });
       }
       const level = pct >= 85 ? 'Grandmaster intuition' : pct >= 70 ? 'Master-level understanding' : pct >= 55 ? 'Strong club player' : pct >= 40 ? 'Solid — keep studying' : 'A tough one — replay it and try again';
       const matched = log.filter((x) => x.pts === 5);
       const counts = [5, 4, 2, 0].map((p) => log.filter((x) => x.pts === p).length);
       const text = total ? `You scored ${score} out of ${total} — ${pct} percent. ${level}.` : 'No guesses made in this game.';
       sound.play('end');
-      voice.speak(text);
+      voice.speak(text, { inline: true });
       root.replaceChildren();
       showTabbar(true);
       const f = frame(root, { title: 'Summary', back: backTo, bodyClass: 'masters-summary' });
       const nextGame = games[games.indexOf(game) + 1];
+      const sumAv = avatar(coach.avatar, 40);
+      const sumPill = coachVoicePill({ voice, store, getText: () => text, label: coach.name || 'Coach Elias' });
+      const unsubSum = voice.subscribe((st) => sumAv.classList.toggle('speaking', st.speaking && st.text === text));
+      const origCleanup = cleanupMode;
+      cleanupMode = () => { sumPill.destroy(); unsubSum(); origCleanup?.(); };
       f.body.append(
         h('div', { class: 'card masters-sum-hero' },
           h('div', { class: 'masters-sum-pct' }, `${pct}%`),
           h('div', { class: 'masters-sum-score' }, `${score} / ${total} points`),
           h('div', { class: 'masters-sum-level' }, level),
-          h('div', { class: 'lesson-coach' }, avatar(coach.avatar, 40), h('div', { class: 'lesson-bubble' }, h('div', { class: 'lesson-bubble-text' }, text)))),
+          h('div', { class: 'lesson-coach', dataset: { coachInline: '1' } }, sumAv, h('div', { class: 'lesson-bubble' }, sumPill.el, h('div', { class: 'lesson-bubble-text' }, formatCoachText(text))))),
         h('div', { class: 'masters-sum-grid' },
           sumStat(counts[0], 'Master moves', 'p5'), sumStat(counts[1], 'Engine-equal', 'p4'), sumStat(counts[2], 'Good', 'p2'), sumStat(counts[3], 'Missed', 'p0')),
         log.length ? h('div', { class: 'section-title' }, 'Your guesses') : null,
@@ -451,8 +528,9 @@ async function renderGame(root, { collection, gameId }, query) {
     let dead = false;
     let pos = 0;
     let autoSeq = 0;
+    let watchSeq = 0;
     let playing = false;
-    let review = null;
+    let review = masterReviewCache.get(game.id) || null;
     const ctrl = new AbortController();
     const status = h('div', { class: 'masters-review-status' });
     top.append(h('div', { class: 'masters-players' },
@@ -518,7 +596,37 @@ async function renderGame(root, { collection, gameId }, query) {
       if (speak && playing) return speakBounded(spokenSan(moves[pos - 1].san));
       return Promise.resolve();
     }
-    function stop() { autoSeq++; playing = false; buttons(); }
+    function stop() { autoSeq++; watchSeq++; playing = false; buttons(); }
+
+    async function watchReplayBest(r) {
+      if (!r?.best?.pv?.length || dead) return;
+      stop();
+      voice.stop();
+      const tk = ++watchSeq;
+      const startFen = r.fenBefore;
+      board.clearAnnotations();
+      board.setPosition(startFen, { animate: true });
+      await sleep(420);
+      const c = new Chess(startFen);
+      for (let i = 0; i < Math.min(4, r.best.pv.length); i++) {
+        if (dead || tk !== watchSeq) return;
+        const u = r.best.pv[i];
+        const m = { from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] };
+        let mv = null;
+        try { mv = c.move(m); } catch { mv = null; }
+        if (!mv) break;
+        board.setArrows([{ from: mv.from, to: mv.to, color: i === 0 ? 'g' : 'b' }]);
+        board.pulse(mv.from);
+        await sleep(380);
+        if (dead || tk !== watchSeq) return;
+        board.setArrows([]);
+        board.playMove(m, { animate: true });
+        moveSound(mv, c);
+        await sleep(i === Math.min(4, r.best.pv.length) - 1 ? 950 : 680);
+      }
+      if (dead || tk !== watchSeq) return;
+      go(pos, { speak: false, animate: true });
+    }
     async function autoplay() {
       const my = ++autoSeq;
       playing = true;
@@ -535,29 +643,42 @@ async function renderGame(root, { collection, gameId }, query) {
     function buttons() {
       const ib = (name, label, fn, dis = false) => h('button', { class: 'btn btn-secondary lesson-icon-btn', 'aria-label': label, disabled: dis, onclick: fn }, icon(name, 20));
       const nk = nextKey();
-      actions.replaceChildren(
+      const curRev = pos > 0 ? review?.moves[pos - 1] : null;
+      const canWatchBest = !!(curRev && curRev.best?.pv?.length && curRev.best.uci !== curRev.uci && ['mistake', 'blunder', 'miss', 'inaccuracy'].includes(curRev.kind));
+      actions.replaceChildren(...[
         h('div', { class: 'lesson-demo-ctrls' },
           ib('first', 'First move', () => { stop(); go(0, { speak: false }); }, pos === 0),
           ib('prev', 'Previous move', () => { stop(); voice.stop(); go(pos - 1, { speak: false }); }, pos === 0),
           ib(playing ? 'pause' : 'play', 'Play or pause', () => { if (playing) { stop(); voice.stop(); } else autoplay(); }),
           ib('next', 'Next move', () => { stop(); go(pos + 1); }, pos >= moves.length),
           ib('last', 'Last move', () => { stop(); go(moves.length, { speak: false }); }, pos >= moves.length)),
-        h('button', { class: 'btn btn-primary masters-keybtn', disabled: !nk, onclick: () => { stop(); if (nk) go(nk, { speak: narrate, animate: nk === pos + 1 }); } }, review ? 'Next key moment' : 'Key moments…'));
+        canWatchBest ? h('button', { class: 'btn btn-secondary', onclick: () => watchReplayBest(curRev) }, icon('play', 16), 'Watch best') : null,
+        h('button', { class: 'btn btn-primary masters-keybtn', disabled: !nk, onclick: () => { stop(); if (nk) go(nk, { speak: narrate, animate: nk === pos + 1 }); } }, review ? 'Next key moment' : 'Key moments…'),
+      ].filter(Boolean));
     }
 
     go(0, { speak: narrate });
-    status.textContent = 'Elias is finding the key moments… 0%';
-    reviewGame({ moves: moves.map((m) => m.san), depth: 10, signal: ctrl.signal, onProgress: (i, n) => { if (!dead) status.textContent = `Elias is finding the key moments… ${Math.round((i / n) * 100)}%`; } })
-      .then((r) => {
-        if (dead) return;
-        review = r;
-        status.textContent = `${r.keyMoments.length} key moments · accuracy ${Math.round(r.accuracy.white)}% / ${Math.round(r.accuracy.black)}%`;
-        renderStrip();
-        buttons();
-      })
-      .catch(() => { if (!dead) status.textContent = ''; });
+    if (review) {
+      status.textContent = `${review.keyMoments.length} key moments · accuracy ${Math.round(review.accuracy.white)}% / ${Math.round(review.accuracy.black)}%`;
+      renderStrip();
+      buttons();
+    } else {
+      const rb = budget('review');
+      status.textContent = 'Elias is finding the key moments… 0%';
+      reviewGame({ moves: moves.map((m) => m.san), depth: Math.min(rb.depth, 11), movetime: rb.movetime, signal: ctrl.signal, onProgress: (i, n) => { if (!dead) status.textContent = `Elias is finding the key moments… ${Math.round((i / n) * 100)}%`; } })
+        .then((r) => {
+          if (dead) return;
+          review = r;
+          masterReviewCache.set(game.id, r);
+          status.textContent = `${r.keyMoments.length} key moments · accuracy ${Math.round(r.accuracy.white)}% / ${Math.round(r.accuracy.black)}%`;
+          renderStrip();
+          if (pos > 0) go(pos, { speak: false, animate: false });
+          else buttons();
+        })
+        .catch(() => { if (!dead) status.textContent = ''; });
+    }
 
-    cleanupMode = () => { dead = true; autoSeq++; ctrl.abort(); try { Engine.shared().stop(); } catch { /* idle */ } board.destroy(); voice.stop(); };
+    cleanupMode = () => { dead = true; autoSeq++; watchSeq++; ctrl.abort(); try { Engine.shared().stop(); } catch { /* idle */ } board.destroy(); voice.stop(); };
   }
 
   if (query.mode === 'guess') startGuess(query.side === 'b' ? 'b' : query.side === 'w' ? 'w' : winner, query.skip !== '0');

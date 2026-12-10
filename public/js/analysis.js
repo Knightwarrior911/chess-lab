@@ -289,6 +289,7 @@ export async function reviewGame({ moves, startFen = START_FEN, depth = 12, move
       evalBefore,
       evalAfter,
       best,
+      replyPv: analysisAfter.lines[0].pv || [],
       kind,
       wpLoss,
       explanation,

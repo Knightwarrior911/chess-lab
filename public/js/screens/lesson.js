@@ -125,7 +125,9 @@ export class PlaySession {
 
   start() {
     this.epoch++;
+    try { Engine.shared().stop(); } catch { /* idle */ }
     this.chess = new Chess(this.startFen);
+    this.history = [];
     this.moves = 0;
     this.ended = false;
     this.busy = false;
@@ -142,28 +144,61 @@ export class PlaySession {
     this.board.onMove = (m) => this._onStudentMove(m);
     this.board.setInteractive(st === 'w' ? 'white' : 'black');
     this._status();
-    // Baseline eval for "the win slipped away" detection.
+    // Baseline eval for "the win slipped away" detection; cancelled cleanly if the student moves immediately.
     const ep = this.epoch;
     if (this.goal === 'win' || this.goal === 'promote') {
+      this._baseBusy = true;
       Engine.shared().analyse(this.startFen, { depth: 8 }).then((r) => {
         if (ep === this.epoch && this.startCp == null) this.startCp = cpFor(r.lines[0]?.score, st);
-      }).catch(() => {});
+      }).catch(() => {}).finally(() => {
+        if (ep === this.epoch) this._baseBusy = false;
+      });
     }
   }
 
+  canUndo() {
+    return !this.busy && this.history.length > 0;
+  }
+
+  undo() {
+    if (!this.canUndo()) return false;
+    this.epoch++;
+    try { Engine.shared().stop(); } catch { /* idle */ }
+    const snap = this.history.pop();
+    this.chess = new Chess(snap.fen);
+    this.moves = snap.moves;
+    this.ended = false;
+    this.busy = false;
+    this.drawish = 0;
+    this.hintLevel = 0;
+    this.hintBest = null;
+    this.board.clearAnnotations();
+    this.board.setPosition(snap.fen, { animate: true, lastMove: snap.lastMove || null });
+    this.board.setInteractive(this.student === 'w' ? 'white' : 'black');
+    this._status();
+    return true;
+  }
+
   _status(extra) {
-    this.onStatus?.({ moves: this.moves, maxMoves: this.maxMoves, thinking: this.busy, text: extra || null });
+    this.onStatus?.({ moves: this.moves, maxMoves: this.maxMoves, thinking: this.busy, canUndo: this.canUndo(), text: extra || null });
   }
 
   _onStudentMove({ from, to, promotion }) {
     if (this.ended || this.busy || this.dead) return false;
+    const prevFen = this.chess.fen();
+    const prevLast = this.board._lastMove ? [...this.board._lastMove] : null;
     let mv;
     try { mv = this.chess.move({ from, to, promotion }); } catch { mv = null; }
     if (!mv) return false;
+    this.history.push({ fen: prevFen, moves: this.moves, lastMove: prevLast });
     this.busy = true;
     this.board.clearAnnotations();
     this.hintLevel = 0;
     this.hintBest = null;
+    if (this._baseBusy) {
+      this._baseBusy = false;
+      try { Engine.shared().stop(); } catch { /* idle */ }
+    }
     const ep = this.epoch;
     setTimeout(() => { if (ep === this.epoch && !this.dead) this._afterStudent(mv, ep); }, 20);
     return true;
@@ -187,12 +222,19 @@ export class PlaySession {
     try {
       const depth = this.engineCfg?.depth || 8;
       res = await Engine.shared().analyse(fen, { depth: Math.max(1, Math.min(18, depth)) });
-    } catch { return; }
+    } catch {
+      if (ep === this.epoch && !this.dead && !this.ended) {
+        this.busy = false;
+        this.board.setInteractive(st === 'w' ? 'white' : 'black');
+        this._status();
+      }
+      return;
+    }
     if (ep !== this.epoch || this.dead) return;
     const sp = cpFor(res.lines[0]?.score, st);
     const myAdv = materialAdv(c, st);
 
-    if (this.goal === 'win' && sp >= 500 && myAdv >= Math.max(5, this.startAdv + 3)) {
+    if (this.goal === 'win' && ((sp >= 500 && myAdv >= Math.max(4, this.startAdv + 3)) || (sp >= 750 && this.moves >= 4))) {
       return this._finish(true, 'Decisive advantage — that position is a clean win.');
     }
     let promoTo = null;
@@ -252,7 +294,7 @@ export class PlaySession {
     this.onEnd?.({ ok, reason, moves: this.moves });
   }
 
-  /** Progressive hint for the student's current move → {text} (marks/arrows drawn on the board). */
+  /** Progressive hint for the student's current move → {text, level, fen, pv} (marks/arrows drawn on the board). */
   async hint() {
     if (this.ended || this.busy) return null;
     const ep = this.epoch;
@@ -264,12 +306,26 @@ export class PlaySession {
       this.hintBest = { uci: res.bestmove, pv: res.lines[0]?.pv || [res.bestmove] };
     }
     const list = engineHints(fen, this.hintBest);
-    const step = list[Math.min(this.hintLevel, list.length - 1)];
+    const level = Math.min(this.hintLevel, list.length - 1);
+    const step = list[level];
     this.hintLevel = Math.min(this.hintLevel + 1, list.length - 1);
     this.board.setMarks(step.marks || []);
     this.board.setArrows(step.arrows || []);
     if (step.marks?.[0]) this.board.pulse(step.marks[0].square);
-    return step;
+    return { ...step, level, fen, pv: this.hintBest.pv || [] };
+  }
+
+  /** Fetch the engine's best continuation from the current (or starting) position for visual playback. */
+  async bestLine(useStart = false) {
+    const fen = useStart ? this.startFen : this.chess.fen();
+    if (!useStart && this.hintBest?.pv?.length) return { fen, pv: this.hintBest.pv };
+    try {
+      const res = await Engine.shared().analyse(fen, { depth: 11 });
+      const pv = res.lines[0]?.pv || (res.bestmove ? [res.bestmove] : []);
+      return pv.length ? { fen, pv } : null;
+    } catch {
+      return null;
+    }
   }
 
   giveUp() {

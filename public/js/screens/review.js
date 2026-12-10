@@ -473,8 +473,11 @@ async function render(root, params, query) {
         : null;
       setText(d.head, d.text, { kind: d.kind, score: d.score, extra: bestLine });
       const canRetry = m && m.color === me && RETRYABLE.has(m.kind);
+      const canShowBest = !!(m && m.best?.pv?.length);
+      const canShowWhy = !!(m && BAD.has(m.kind) && m.replyPv?.length);
       setActions([
-        m && m.best?.pv?.length ? { label: 'Best', onClick: () => playBest() } : null,
+        canShowBest ? { label: 'Watch best', onClick: () => playBest() } : null,
+        canShowWhy ? { label: 'Watch why', onClick: () => playRefutation() } : null,
         canRetry ? { label: 'Retry', kind: 'primary', onClick: () => startRetry() } : null,
         retryMode && retryList.length ? { label: 'Next mistake', onClick: () => nextMistake() } : null,
       ].filter(Boolean));
@@ -513,26 +516,73 @@ async function render(root, params, query) {
       startRetry();
     }
 
+    async function animateLine({ fen, pv, head, kind = 'best', score = null, lastMove = null, tone = 'good', maxPlies = 6, onReplay = null, autoBack = false } = {}) {
+      if (!fen || !pv?.length) return;
+      const token = ++stepToken;
+      mode = 'best';
+      board.clearAnnotations();
+      board.setPosition(fen, { animate: true, lastMove });
+      const sans = pvSan(fen, pv.slice(0, maxPlies));
+      if (!sans.length) return;
+      const chipEls = sans.map((s) => h('span', { class: 'rv-pv-chip' }, s));
+      const chipsWrap = h('div', { class: 'rv-pv-chips' }, chipEls);
+      if (!autoBack) {
+        setText(head, '', { kind, score, extra: chipsWrap });
+        setActions([
+          onReplay ? { label: 'Replay', onClick: () => onReplay() } : null,
+          { label: 'Back to game', kind: 'primary', onClick: () => go(cur, { animate: true }) },
+        ].filter(Boolean));
+      }
+      await sleep(460);
+      for (let idx = 0; idx < sans.length; idx++) {
+        if (destroyed || token !== stepToken) return;
+        const uci = pv[idx];
+        const mObj = splitUci(uci);
+        chipEls.forEach((el, k) => {
+          el.classList.toggle('active', k === idx);
+          el.classList.toggle('done', k < idx);
+        });
+        board.setArrows([{ from: mObj.from, to: mObj.to, color: tone === 'bad' ? 'r' : (idx === 0 ? 'g' : 'b') }]);
+        board.pulse(mObj.from);
+        await sleep(380);
+        if (destroyed || token !== stepToken) return;
+        board.setArrows([]);
+        const mv = board.playMove(mObj, { animate: true });
+        if (!mv) break;
+        sound.play(soundForMove(mv, board.game.inCheck()));
+        await sleep(idx === sans.length - 1 ? 900 : 680);
+      }
+      if (autoBack && !destroyed && token === stepToken) {
+        const m = moves[cur - 1];
+        if (m) {
+          board.setPosition(m.fenAfter, { animate: true, lastMove: [m.uci.slice(0, 2), m.uci.slice(2, 4)] });
+          board.setBadge(m.to || m.uci.slice(2, 4), m.kind);
+          if (m.best?.uci && m.best.uci !== m.uci) board.setArrows([{ ...splitUci(m.best.uci), color: 'g' }]);
+        }
+        mode = 'browse';
+      }
+    }
+
     async function playBest() {
       const m = moves[cur - 1];
       if (!m?.best?.pv?.length) return;
       stopNarration();
-      const token = ++stepToken;
-      mode = 'best';
-      board.clearAnnotations();
-      board.setPosition(m.fenBefore, { animate: true, lastMove: cur > 1 ? [moves[cur - 2].uci.slice(0, 2), moves[cur - 2].uci.slice(2, 4)] : null });
-      const sans = pvSan(m.fenBefore, m.best.pv.slice(0, 8));
-      setText('Best line', sans.map((s, i) => (i === 0 ? s : s)).join(' '), { kind: 'best', score: m.evalBefore });
-      setActions([{ label: 'Back to game', onClick: () => go(cur, { animate: true }) }]);
-      await sleep(500);
-      for (const uci of m.best.pv.slice(0, 8)) {
-        if (destroyed || token !== stepToken) return;
-        const mv = board.playMove(splitUci(uci), { animate: true });
-        if (!mv) break;
-        sound.play(soundForMove(mv, board.game.inCheck()));
-        board.setArrows([]);
-        await sleep(850);
-      }
+      await animateLine({
+        fen: m.fenBefore, pv: m.best.pv, head: 'Best line', kind: 'best', score: m.evalBefore,
+        lastMove: cur > 1 ? [moves[cur - 2].uci.slice(0, 2), moves[cur - 2].uci.slice(2, 4)] : null,
+        tone: 'good', maxPlies: 6, onReplay: () => playBest(),
+      });
+    }
+
+    async function playRefutation() {
+      const m = moves[cur - 1];
+      if (!m?.replyPv?.length) return;
+      stopNarration();
+      await animateLine({
+        fen: m.fenAfter, pv: m.replyPv, head: `Why ${m.san} slips`, kind: m.kind, score: m.evalAfter,
+        lastMove: [m.uci.slice(0, 2), m.uci.slice(2, 4)],
+        tone: 'bad', maxPlies: 4, onReplay: () => playRefutation(),
+      });
     }
 
     function startRetry() {
@@ -650,8 +700,18 @@ async function render(root, params, query) {
           const d = describe(i);
           await sleep(450);
           if (!alive()) return;
-          await say(`${d.head}. ${d.text}`);
-          await sleep(500);
+          const speechPromise = say(`${d.head}. ${d.text}`);
+          // Visually animate the better move right on the board while Elias explains a mistake/miss.
+          if (BAD.has(m.kind) && m.best?.pv?.length && m.best.uci !== m.uci) {
+            await animateLine({
+              fen: m.fenBefore, pv: m.best.pv, head: 'Best line', kind: 'best',
+              lastMove: i > 1 ? [moves[i - 2].uci.slice(0, 2), moves[i - 2].uci.slice(2, 4)] : null,
+              tone: 'good', maxPlies: 3, autoBack: true,
+            });
+          }
+          await speechPromise;
+          if (!alive()) return;
+          await sleep(450);
         } else {
           await sleep(m.kind === 'book' ? 550 : 900);
         }

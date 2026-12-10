@@ -224,7 +224,7 @@ export async function evaluateWith(q, fenBefore, uci, { depth = 12, movetime, pl
     fenBefore, uci, kind, best, evalBefore: bl.score, evalAfter, color: mover,
     replyPv: afterLine?.pv || [], secondBest: before.lines[1] ? before.lines[1].score : null,
   });
-  return { kind, evalBefore: bl.score, evalAfter, best, wpLoss, explanation, fenAfter };
+  return { kind, evalBefore: bl.score, evalAfter, best, wpLoss, explanation, fenBefore, fenAfter, replyPv: afterLine?.pv || [] };
 }
 
 /** Number of plies since the standard start implied by a FEN's move counters. */
@@ -433,6 +433,8 @@ function createGame(root, rawOpts, { rematch }) {
   let overSheet = null;
   let reviewAbort = null;
   let plan = null; // { basePly, baseFen, baseLast, chess, plies, fens, cursor }
+  let coachDemo = null; // active or last visual piece animation from coach suggestion
+  let demoToken = 0;
 
   // clocks
   const clock = o.tc ? { w: o.tc.base, b: o.tc.base, running: null, last: 0 } : null;
@@ -471,6 +473,7 @@ function createGame(root, rawOpts, { rematch }) {
   const feedbackEl = h('div', { class: 'play-feedback', hidden: true });
   const bubbleAvatar = h('div', { class: 'play-bubble-avatar' });
   const bubbleText = h('div', { class: 'play-bubble-text' });
+  const demoBar = h('div', { class: 'play-demo-bar', hidden: true });
   const bubbleActions = h('div', { class: 'play-bubble-actions' });
   let currentBubbleText = '';
   const bubblePill = coachVoicePill({ voice, store, getText: () => currentBubbleText, label: o.coach ? 'Coach Elias' : 'Coach' });
@@ -478,7 +481,7 @@ function createGame(root, rawOpts, { rematch }) {
     const av = bubbleAvatar.querySelector('.avatar');
     av?.classList.toggle('speaking', st.speaking && st.text === currentBubbleText);
   });
-  const bubbleRow = h('div', { class: 'play-bubble-row', hidden: true, dataset: { coachInline: '1' } }, bubbleAvatar, h('div', { class: 'play-bubble' }, bubblePill.el, bubbleText, bubbleActions));
+  const bubbleRow = h('div', { class: 'play-bubble-row', hidden: true, dataset: { coachInline: '1' } }, bubbleAvatar, h('div', { class: 'play-bubble' }, bubblePill.el, bubbleText, demoBar, bubbleActions));
   const planTurnEl = h('span', { class: 'play-plan-turn' });
   const planBodyEl = h('div', { class: 'play-plan-body' });
   const planActionsEl = h('div', { class: 'play-plan-actions' });
@@ -541,6 +544,7 @@ function createGame(root, rawOpts, { rematch }) {
   }
   function setBubble({ who = 'bot', text = '', kind = null, actions = [], items = null, speak = false } = {}) {
     if (destroyed) return;
+    stopCoachDemo({ restore: false });
     hintBubble = false;
     bubbleRow.hidden = !text;
     if (!text) return;
@@ -702,6 +706,10 @@ function createGame(root, rawOpts, { rematch }) {
   }
 
   function updateInteractive() {
+    if (coachDemo?.running) {
+      board.setInteractive('none');
+      return;
+    }
     if (plan) {
       board.setInteractive(plan.chess.isGameOver() ? 'none' : 'both');
       return;
@@ -710,9 +718,122 @@ function createGame(root, rawOpts, { rematch }) {
     board.setInteractive(phase === 'player' && live ? colorName(playerColor) : 'none');
   }
 
+  // ---- coach visual line demonstration (animates suggested/threat moves directly on the board)
+  function renderDemoBar() {
+    if (!coachDemo) {
+      demoBar.hidden = true;
+      demoBar.replaceChildren();
+      screen.classList.remove('demoing', 'demoing-bad');
+      return;
+    }
+    demoBar.hidden = false;
+    screen.classList.toggle('demoing', !!coachDemo.running);
+    screen.classList.toggle('demoing-bad', !!coachDemo.running && coachDemo.tone === 'bad');
+    const chips = coachDemo.steps.map((st, idx) => h('span', {
+      class: `play-demo-chip${idx === coachDemo.activeIdx ? ' active' : ''}${idx < coachDemo.activeIdx ? ' done' : ''}`,
+    }, st.label));
+    const ctrl = coachDemo.running
+      ? h('button', { class: 'play-demo-ctl', type: 'button', onclick: () => stopCoachDemo({ restore: true, keepBar: true }) }, 'Stop')
+      : h('button', { class: 'play-demo-ctl', type: 'button', onclick: () => animateCoachLine(coachDemo.opts) }, icon('play', 12), 'Replay');
+    setKids(demoBar,
+      h('span', { class: `play-demo-tag ${coachDemo.tone}` }, coachDemo.running ? h('i', { class: 'play-demo-dot' }) : null, coachDemo.title),
+      h('div', { class: 'play-demo-chips' }, chips),
+      ctrl,
+    );
+  }
+
+  function stopCoachDemo({ restore = true, keepBar = false } = {}) {
+    const wasRunning = !!coachDemo?.running;
+    demoToken++;
+    if (!keepBar) coachDemo = null;
+    else if (coachDemo) { coachDemo.running = false; coachDemo.activeIdx = -1; }
+    renderDemoBar();
+    if (restore && wasRunning && !plan && !destroyed) {
+      const p = plies[viewPly - 1];
+      board.setPosition(fens[viewPly], { animate: true, lastMove: p ? [p.from, p.to] : null });
+      if (clock && clock.running) clock.last = performance.now();
+      updateInteractive();
+      refreshAnnotations();
+    }
+  }
+
+  async function animateCoachLine(opts) {
+    const {
+      startFen, ucis = [], title = 'Better line', tone = 'good',
+      lastMove = null, maxPlies = 4, autoRestore = true, delayMs = 0,
+    } = opts || {};
+    if (destroyed || plan || !startFen || !ucis?.length) return;
+    const c = new Chess(startFen);
+    const steps = [];
+    const startBlack = sideOf(startFen) === 'b';
+    let num = Number(startFen.split(' ')[5]) || 1;
+    for (const uci of ucis.slice(0, maxPlies)) {
+      let mv = null;
+      try { mv = c.move(splitUci(uci)); } catch { mv = null; }
+      if (!mv) break;
+      const isW = mv.color === 'w';
+      const prefix = isW ? `${num}.` : (steps.length === 0 ? `${num}…` : '');
+      steps.push({ mv, uci, san: mv.san, label: `${prefix}${mv.san}`, check: c.inCheck() });
+      if (!isW) num++;
+    }
+    if (!steps.length) return;
+
+    const tk = ++demoToken;
+    coachDemo = {
+      running: true,
+      title,
+      tone,
+      steps,
+      activeIdx: -1,
+      opts: { startFen, ucis, title, tone, lastMove, maxPlies, autoRestore, delayMs: 0 },
+    };
+    renderDemoBar();
+    updateInteractive();
+    if (coachDock) requestAnimationFrame(() => board.resize());
+
+    if (delayMs > 0) {
+      await sleep(delayMs);
+      if (destroyed || plan || tk !== demoToken) return;
+    }
+
+    board.clearAnnotations();
+    board.setPosition(startFen, { animate: true, lastMove });
+    await sleep(460);
+    if (destroyed || plan || tk !== demoToken) return;
+
+    for (let i = 0; i < steps.length; i++) {
+      if (destroyed || plan || tk !== demoToken) return;
+      const st = steps[i];
+      coachDemo.activeIdx = i;
+      renderDemoBar();
+      const arrowColor = tone === 'bad' ? 'r' : (i === 0 ? 'g' : 'b');
+      board.setArrows([{ from: st.mv.from, to: st.mv.to, color: arrowColor }]);
+      board.pulse(st.mv.from);
+      await sleep(420);
+      if (destroyed || plan || tk !== demoToken) return;
+      board.setArrows([]);
+      board.playMove({ from: st.mv.from, to: st.mv.to, promotion: st.mv.promotion }, { animate: true });
+      sound.play(soundForMove(st.mv, st.check));
+      await sleep(i === steps.length - 1 ? 1050 : 720);
+    }
+
+    if (destroyed || plan || tk !== demoToken) return;
+    coachDemo.running = false;
+    coachDemo.activeIdx = -1;
+    renderDemoBar();
+    if (autoRestore) {
+      const p = plies[viewPly - 1];
+      board.setPosition(fens[viewPly], { animate: true, lastMove: p ? [p.from, p.to] : null });
+      if (clock && clock.running) clock.last = performance.now();
+    }
+    updateInteractive();
+    refreshAnnotations();
+  }
+
   // ---- planning mode (move either side freely without affecting the live game)
   function enterPlan() {
     if (plan || destroyed || phase === 'loading' || phase === 'bot') return;
+    stopCoachDemo({ restore: false });
     voice.stop();
     const basePly = viewPly;
     const baseFen = fens[basePly];
@@ -772,7 +893,7 @@ function createGame(root, rawOpts, { rematch }) {
   }
 
   function refreshAnnotations() {
-    if (destroyed || plan) return;
+    if (destroyed || plan || coachDemo?.running) return;
     const live = viewPly === plies.length;
     if (!live) {
       board.clearAnnotations();
@@ -805,7 +926,13 @@ function createGame(root, rawOpts, { rematch }) {
       }
     } else if (lastFeedback && lastFeedback.ply === plies.length && (phase === 'bot' || phase === 'coach')) {
       const ev = lastFeedback.ev;
-      if (arrowOn('arrowBest') && BAD_KINDS.has(ev.kind) && ev.best?.uci && (o.coach || ev.kind !== 'inaccuracy')) arrows.push({ ...splitUci(ev.best.uci), color: 'g' });
+      if (phase === 'coach' && BAD_KINDS.has(ev.kind)) {
+        if (ev.explanation?.arrows?.length) arrows.push(...ev.explanation.arrows);
+        else if (ev.best?.uci) arrows.push({ ...splitUci(ev.best.uci), color: 'g' });
+        if (ev.explanation?.marks?.length) marks.push(...ev.explanation.marks);
+      } else if (arrowOn('arrowBest') && BAD_KINDS.has(ev.kind) && ev.best?.uci && (o.coach || ev.kind !== 'inaccuracy')) {
+        arrows.push({ ...splitUci(ev.best.uci), color: 'g' });
+      }
     }
     board.setArrows(arrows);
     board.setMarks(marks);
@@ -816,6 +943,7 @@ function createGame(root, rawOpts, { rematch }) {
 
   function browse(i) {
     if (i < 0 || i > plies.length || i === viewPly) return;
+    stopCoachDemo({ restore: false });
     viewPly = i;
     const p = plies[i - 1];
     board.setPosition(fens[i], { animate: true, lastMove: p ? [p.from, p.to] : null });
@@ -844,7 +972,7 @@ function createGame(root, rawOpts, { rematch }) {
   function tickClock() {
     if (!clock || !clock.running || phase === 'over' || destroyed) return;
     const now = performance.now();
-    if (plan || phase === 'coach' || document.hidden) { clock.last = now; return; }
+    if (plan || coachDemo?.running || phase === 'coach' || document.hidden) { clock.last = now; return; }
     clock[clock.running] -= now - clock.last;
     clock.last = now;
     if (clock.running === playerColor && clock[playerColor] < 10000) {
@@ -927,6 +1055,7 @@ function createGame(root, rawOpts, { rematch }) {
 
   async function afterPlayerMove(mv, fenBefore) {
     if (destroyed) return;
+    stopCoachDemo({ restore: false });
     q.cancel();
     resetHint();
     lastFeedback = null;
@@ -978,6 +1107,20 @@ function createGame(root, rawOpts, { rematch }) {
     const bad = BAD_KINDS.has(ev.kind);
     const showText = bad || ev.kind === 'brilliant' || ev.kind === 'great';
     const actions = [];
+    if (bad && ev.best?.pv?.length && ev.fenBefore) {
+      const prevPly = plies[plies.length - 2];
+      actions.push(h('button', {
+        class: 'btn btn-secondary btn-sm',
+        onclick: () => animateCoachLine({
+          startFen: ev.fenBefore,
+          ucis: ev.best.pv,
+          title: 'Better line',
+          tone: 'good',
+          lastMove: prevPly ? [prevPly.from, prevPly.to] : null,
+          maxPlies: 4,
+        }),
+      }, icon('play', 13), 'Show better'));
+    }
     if (bad && (ev.kind === 'blunder' || ev.kind === 'mistake') && o.assist.has('takebacks')) {
       actions.push(h('button', { class: 'btn btn-secondary btn-sm', onclick: () => takeback() }, 'Take back'));
     }
@@ -1005,13 +1148,36 @@ function createGame(root, rawOpts, { rematch }) {
       renderAll();
       refreshAnnotations();
       const text = ev.explanation.text;
-      setBubble({
-        who: 'coach', kind, text, speak: true,
-        actions: [
-          { label: 'Take back & try again', kind: 'primary', onClick: () => { voice.stop(); takeback({ coach: true }); } },
-          { label: 'Continue', kind: 'secondary', onClick: () => { voice.stop(); continueAfterCoach(); } },
-        ],
+      const prevPly = plies[plies.length - 2];
+      const prevLast = prevPly ? [prevPly.from, prevPly.to] : null;
+      const hasBest = !!(ev.best?.pv?.length && ev.fenBefore && ev.best.uci !== (mv.from + mv.to + (mv.promotion || '')));
+      const hasReply = !!(ev.replyPv?.length && ev.fenAfter && kind !== 'inaccuracy');
+      const watchBetter = () => animateCoachLine({
+        startFen: ev.fenBefore, ucis: ev.best.pv, title: `Better: ${ev.best.san || ''}`.trim(),
+        tone: 'good', lastMove: prevLast, maxPlies: 4, autoRestore: true,
       });
+      const watchWhy = () => animateCoachLine({
+        startFen: ev.fenAfter, ucis: ev.replyPv, title: `Why ${san} slips`,
+        tone: 'bad', lastMove: [mv.from, mv.to], maxPlies: 3, autoRestore: true,
+      });
+      const actions = [
+        { label: 'Take back & try again', kind: 'primary', onClick: () => { stopCoachDemo({ restore: false }); voice.stop(); takeback({ coach: true }); } },
+        hasBest ? { label: 'Watch better', kind: 'secondary', onClick: () => watchBetter() } : null,
+        hasReply ? { label: 'Watch threat', kind: 'secondary', onClick: () => watchWhy() } : null,
+        { label: 'Continue', kind: 'secondary', onClick: () => { stopCoachDemo({ restore: true }); voice.stop(); continueAfterCoach(); } },
+      ].filter(Boolean);
+      setBubble({ who: 'coach', kind, text, speak: true, actions });
+      if (hasBest) {
+        animateCoachLine({
+          startFen: ev.fenBefore, ucis: ev.best.pv, title: `Better: ${ev.best.san || ''}`.trim(),
+          tone: 'good', lastMove: prevLast, maxPlies: 4, autoRestore: true, delayMs: 650,
+        });
+      } else if (hasReply) {
+        animateCoachLine({
+          startFen: ev.fenAfter, ucis: ev.replyPv, title: `Why ${san} slips`,
+          tone: 'bad', lastMove: [mv.from, mv.to], maxPlies: 3, autoRestore: true, delayMs: 650,
+        });
+      }
       return true;
     }
     let text = null;
@@ -1028,6 +1194,7 @@ function createGame(root, rawOpts, { rematch }) {
 
   async function continueAfterCoach() {
     if (phase !== 'coach') return;
+    stopCoachDemo({ restore: true });
     phase = 'bot';
     setBubble({ who: 'coach', text: 'Alright, let\'s play on.' });
     renderAll();
@@ -1128,11 +1295,20 @@ function createGame(root, rawOpts, { rematch }) {
   // ---- assists
   async function showHint() {
     if (!o.assist.has('hints') || phase !== 'player' || viewPly !== plies.length) return;
+    stopCoachDemo({ restore: true });
     voice.unlock();
     const fen = chess.fen();
-    if (!hintState || hintState.fen !== fen) hintState = { fen, level: -1, list: null };
+    if (!hintState || hintState.fen !== fen) hintState = { fen, level: -1, list: null, pv: null };
     if (hintState.level >= 2) {
-      setBubble({ who: o.coach ? 'coach' : 'hint', text: hintState.list[2].text });
+      const watchHint = hintState.pv?.length ? () => animateCoachLine({
+        startFen: fen, ucis: hintState.pv, title: 'Suggested line', tone: 'good',
+        lastMove: plies.length ? [plies.at(-1).from, plies.at(-1).to] : null, maxPlies: 4, autoRestore: true,
+      }) : null;
+      setBubble({
+        who: o.coach ? 'coach' : 'hint', text: hintState.list[2].text,
+        actions: watchHint ? [{ label: 'Watch line', kind: 'secondary', onClick: watchHint }] : [],
+      });
+      watchHint?.();
       return;
     }
     if (!hintState.list) {
@@ -1146,6 +1322,7 @@ function createGame(root, rawOpts, { rematch }) {
       }
       if (destroyed || epoch !== q.epoch || chess.fen() !== fen || !hintState || hintState.fen !== fen) return;
       const l = res.lines[0];
+      hintState.pv = l.pv || [];
       hintState.list = hintsFor(fen, { uci: l.pv[0], pv: l.pv, san: l.san[0] });
     }
     hintState.level++;
@@ -1154,11 +1331,24 @@ function createGame(root, rawOpts, { rematch }) {
       if (o.coach) store.update('coach.assists', (a) => ({ ...(a || {}), hints: ((a || {}).hints || 0) + 1 }));
     }
     const hnt = hintState.list[hintState.level];
-    setBubble({ who: o.coach ? 'coach' : 'hint', text: hnt.text, speak: o.coach });
+    const watchHint = hintState.level >= 2 && hintState.pv?.length ? () => animateCoachLine({
+      startFen: fen, ucis: hintState.pv, title: 'Suggested line', tone: 'good',
+      lastMove: plies.length ? [plies.at(-1).from, plies.at(-1).to] : null, maxPlies: 4, autoRestore: true,
+    }) : null;
+    setBubble({
+      who: o.coach ? 'coach' : 'hint', text: hnt.text, speak: o.coach,
+      actions: watchHint ? [{ label: 'Watch line', kind: 'secondary', onClick: watchHint }] : [],
+    });
     hintBubble = true;
     btnHint.querySelector('span').textContent = hintState.level >= 2 ? 'Hint 3/3' : `Hint ${hintState.level + 2}/3`;
     if (hintState.level === 0 && hnt.marks?.[0]) board.pulse(hnt.marks[0].square);
     refreshAnnotations();
+    if (watchHint) {
+      animateCoachLine({
+        startFen: fen, ucis: hintState.pv, title: 'Suggested line', tone: 'good',
+        lastMove: plies.length ? [plies.at(-1).from, plies.at(-1).to] : null, maxPlies: 4, autoRestore: true, delayMs: 350,
+      });
+    }
   }
 
   function canTakeback() {
@@ -1172,6 +1362,7 @@ function createGame(root, rawOpts, { rematch }) {
   function takeback({ coach = false } = {}) {
     if (phase === 'over' || phase === 'loading') return;
     if (!o.assist.has('takebacks') && !coach) return;
+    stopCoachDemo({ restore: false });
     const n = canTakeback();
     if (!n) { toast('Nothing to take back'); return; }
     q.cancel();
@@ -1204,11 +1395,32 @@ function createGame(root, rawOpts, { rematch }) {
 
   function coachThreat() {
     if (phase !== 'player' || viewPly !== plies.length) return;
-    const t = threatsOf(chess.fen());
+    stopCoachDemo({ restore: true });
+    const fen = chess.fen();
+    const t = threatsOf(fen);
     resetHint();
-    toolAnno = { fen: chess.fen(), arrows: t.arrows || [], marks: t.marks || [] };
+    toolAnno = { fen, arrows: t.arrows || [], marks: t.marks || [] };
     refreshAnnotations();
-    setBubble({ who: 'coach', text: t.text, speak: true });
+    const oppFen = (() => {
+      const parts = fen.split(' ');
+      parts[1] = parts[1] === 'w' ? 'b' : 'w';
+      parts[3] = '-';
+      return parts.join(' ');
+    })();
+    const showThreatAnim = t.threatUci ? () => animateCoachLine({
+      startFen: oppFen, ucis: [t.threatUci], title: "Opponent's threat", tone: 'bad',
+      lastMove: plies.length ? [plies.at(-1).from, plies.at(-1).to] : null, maxPlies: 1, autoRestore: true,
+    }) : null;
+    setBubble({
+      who: 'coach', text: t.text, speak: true,
+      actions: showThreatAnim ? [{ label: 'Watch threat', kind: 'secondary', onClick: showThreatAnim }] : [],
+    });
+    if (showThreatAnim) {
+      animateCoachLine({
+        startFen: oppFen, ucis: [t.threatUci], title: "Opponent's threat", tone: 'bad',
+        lastMove: plies.length ? [plies.at(-1).from, plies.at(-1).to] : null, maxPlies: 1, autoRestore: true, delayMs: 320,
+      });
+    }
     store.update('coach.assists', (a) => ({ ...(a || {}), threats: ((a || {}).threats || 0) + 1 }));
   }
 
@@ -1328,6 +1540,7 @@ function createGame(root, rawOpts, { rematch }) {
 
   function endGame({ winner, reason, silent = false }) {
     if (phase === 'over' || destroyed) return;
+    stopCoachDemo({ restore: false });
     if (plan) {
       plan = null;
       const lp = plies[plies.length - 1];
@@ -1550,6 +1763,7 @@ function createGame(root, rawOpts, { rematch }) {
         saveRecord(buildRecord({ result: '*', reason: 'abandoned' }));
       }
       destroyed = true;
+      stopCoachDemo({ restore: false });
       q.cancel();
       if (reviewAbort) reviewAbort.abort();
       for (const t of timers) clearTimeout(t);

@@ -11,7 +11,7 @@ import { miniBoard } from '/js/mini.js';
 import { getJSON, estimateStrength } from '/js/screens/home.js';
 import { spokenSan } from '/js/explain.js';
 import { loadCatalog, identify, search as searchCatalog } from '/js/catalog.js';
-import { lookup } from '/js/explorer.js';
+import { lookup, prefetch as prefetchExplorer } from '/js/explorer.js';
 
 const DAY = 86400000;
 const DUE_SLACK = 2 * 3600000; // a line reviewed at 9pm is due again by 7pm the next day
@@ -229,33 +229,12 @@ function levelLabel(l) {
   return l ? l[0].toUpperCase() + l.slice(1) : '';
 }
 
-/** Mini board that starts on the index's first moves and upgrades to the main line's final position when visible. */
-function courseThumb(c, size, observer) {
+/** Mini board rendered directly from index.json's opening moves (zero extra per-course fetches). */
+function courseThumb(c, size) {
   const wrap = h('div', { class: 'op-thumb', style: { width: `${size}px`, height: `${size}px` } });
-  const set = (sans) => {
-    const { fen, lastMove } = finalFen(sans);
-    wrap.replaceChildren(miniBoard(fen, { orientation: c.side, size, lastMove }));
-  };
-  set((c.first || '').split(' ').filter(Boolean));
-  wrap._upgrade = async () => {
-    const course = await loadCourse(c.id);
-    if (course?.lines?.[0]?.moves) set(course.lines[0].moves);
-  };
-  if (observer) observer.observe(wrap);
-  else wrap._upgrade();
+  const { fen, lastMove } = finalFen((c.first || '').split(' ').filter(Boolean));
+  wrap.replaceChildren(miniBoard(fen, { orientation: c.side, size, lastMove }));
   return wrap;
-}
-
-function lazyThumbObserver() {
-  if (typeof IntersectionObserver === 'undefined') return null;
-  const io = new IntersectionObserver((entries) => {
-    for (const e of entries) {
-      if (!e.isIntersecting) continue;
-      io.unobserve(e.target);
-      e.target._upgrade?.();
-    }
-  }, { rootMargin: '200px' });
-  return io;
 }
 
 /** Opening-puzzle slug for a course (manifest of puzzledb), or null. */
@@ -305,7 +284,6 @@ function coachBubble(avatarSrc) {
 async function renderHome(root) {
   const f = frame(root, { title: 'Openings', back: false, bodyClass: 'op-home' });
   const index = await loadIndex();
-  const observer = lazyThumbObserver();
   const st = ui.home;
 
   const input = h('input', {
@@ -341,7 +319,7 @@ async function renderHome(root) {
         .map((c) => ({ c, p: courseProgress(c.id, c.lines) }))
         .sort((a, b) => b.p.due - a.p.due || b.p.pct - a.p.pct)
         .map(({ c, p }) => h('a', { class: 'op-my-card', href: `#/openings/course/${c.id}` },
-          courseThumb(c, 120, observer),
+          courseThumb(c, 120),
           h('div', { class: 'op-my-name' }, c.name),
           progressBar(p.pct),
           h('div', { class: 'op-my-sub' }, `${p.learned}/${p.total} learned`, p.due ? h('span', { class: 'op-due-dot' }, `${p.due} due`) : null)))));
@@ -373,7 +351,7 @@ async function renderHome(root) {
   function courseCard(c) {
     const p = courseProgress(c.id, c.lines);
     return h('a', { class: 'card op-course', href: `#/openings/course/${c.id}` },
-      courseThumb(c, 84, observer),
+      courseThumb(c, 84),
       h('div', { class: 'op-course-main' },
         h('div', { class: 'op-course-name' }, c.name),
         h('div', { class: 'op-course-meta' }, sideBadge(c.side), h('span', { class: 'op-eco' }, c.eco), stars(c.popularity || 0)),
@@ -428,7 +406,7 @@ async function renderHome(root) {
   clearBtn.addEventListener('click', () => { input.value = ''; runSearch(); input.focus(); });
   if (st.q) runSearch();
 
-  return () => { clearTimeout(deb); observer?.disconnect(); };
+  return () => { clearTimeout(deb); };
 }
 
 function catalogRow(e) {
@@ -628,9 +606,22 @@ function ecoInRange(eco, range) {
   });
 }
 
+let masterGamesPoolPromise = null;
+function loadMasterGamesPool() {
+  if (!masterGamesPoolPromise) {
+    masterGamesPoolPromise = (async () => {
+      const idx = (await getJSON('/data/masters/index.json')) || [];
+      return Promise.all(idx.map(async (col) => ({ col, games: (await getJSON(`/data/masters/${col.file}`)) || [] })));
+    })().catch((e) => {
+      masterGamesPoolPromise = null;
+      throw e;
+    });
+  }
+  return masterGamesPoolPromise;
+}
+
 async function findModelGames(course) {
-  const idx = (await getJSON('/data/masters/index.json')) || [];
-  const files = await Promise.all(idx.map(async (col) => ({ col, games: (await getJSON(`/data/masters/${col.file}`)) || [] })));
+  const files = await loadMasterGamesPool();
   const prefixes = [...(course.lines || []), ...(course.traps || [])].map((l) => l.moves.slice(0, Math.min(l.moves.length, 8)).join(' '));
   const first4 = (course.lines?.[0]?.moves || (course.first || '').split(' ')).slice(0, 4).join(' ');
   const nameKey = course.name.split(':')[0].toLowerCase();
@@ -926,8 +917,15 @@ async function renderLearn(root, params) {
  */
 async function practiceSession(root, { title, back, items: initialItems }) {
   const coach = await coachAvatar();
-  const scr = boardScreen(root, { title, back, right: [] });
-  const board = makeBoard(scr.boardEl, { interactive: 'none', onMove: (m) => onMove(m) });
+  let board = null;
+  const flipBtn = headerButton('flip', () => board?.flip(), 'Flip board');
+  const muteBtn = headerButton(ui.learnMuted ? 'volume-off' : 'volume', () => {
+    ui.learnMuted = !ui.learnMuted;
+    muteBtn.replaceChildren(icon(ui.learnMuted ? 'volume-off' : 'volume'));
+    if (ui.learnMuted) voice.stop(); else if (bubble.text) voice.speak(bubble.text, { inline: true });
+  }, 'Coach voice');
+  const scr = boardScreen(root, { title, back, right: [flipBtn, muteBtn] });
+  board = makeBoard(scr.boardEl, { interactive: 'none', onMove: (m) => onMove(m) });
   const status = h('div', { class: 'op-status' });
   scr.strip.replaceWith(status);
   const bubble = coachBubble(coach);
@@ -1054,8 +1052,10 @@ async function practiceSession(root, { title, back, items: initialItems }) {
       updateStatus();
       if (alt) bubble.set('Also in this course', `${mv.san} is the ${alt.name}, but here we're practising the ${item.line.name}. Play ${exp.san}.`);
       else {
-        bubble.set('Not quite', `${mv.san} isn't the move here. The book move is ${exp.san} — play it to continue.`, 'op-bad');
-        voice.speak(`Not quite. The move is ${spokenSan(exp.san, sColor)}.`, { inline: true });
+        const why = noteAt(idx);
+        const msg = why ? `${mv.san} isn't the move here. Play ${exp.san} — ${why}` : `${mv.san} isn't the move here. The book move is ${exp.san} — play it to continue.`;
+        bubble.set('Not quite', msg, 'op-bad');
+        if (!ui.learnMuted) voice.speak(`Not quite. The move is ${spokenSan(exp.san, sColor)}.`, { inline: true });
       }
     }, 10);
     later(() => {
@@ -1090,7 +1090,8 @@ async function practiceSession(root, { title, back, items: initialItems }) {
       bubble.set('Hint', exp.flags.includes('k') || exp.flags.includes('q') ? 'Think about your king\u2019s safety.' : `Move your ${piece} on ${exp.from}.`);
     } else {
       board.setArrows([{ from: exp.from, to: exp.to, color: 'g' }]);
-      bubble.set('Hint', `Play ${exp.san}.`);
+      const why = noteAt(idx);
+      bubble.set('Hint', why ? `Play ${exp.san} — ${why}` : `Play ${exp.san}.`);
     }
   }
 
@@ -1106,7 +1107,7 @@ async function practiceSession(root, { title, back, items: initialItems }) {
     const text = `${q === 5 ? 'You played every move from memory.' : `${errors} mistake${errors === 1 ? '' : 's'} this time.`} Next review ${fmtDue(srs.due)}.`;
     bubble.set(title, text, q === 5 ? 'op-good' : q === 1 ? 'op-bad' : '');
     sound.play(q === 5 ? 'correct' : 'notify');
-    voice.speak(`${title} ${q === 5 ? '' : `${errors} mistake${errors === 1 ? '' : 's'}.`}`, { inline: true });
+    if (!ui.learnMuted) voice.speak(`${title} ${q === 5 ? '' : `${errors} mistake${errors === 1 ? '' : 's'}.`}`, { inline: true });
     const last = cur >= items.length - 1;
     actions.replaceChildren(
       h('button', { class: 'btn btn-primary', onclick: () => (last ? summary() : startItem(cur + 1)) }, last ? 'Finish' : 'Next line'),
@@ -1229,44 +1230,51 @@ async function renderReview(root) {
 async function renderExplorer(root, params, query) {
   const initial = (query.moves || '').split(/\s+/).filter(Boolean);
   let line = [];
+  let states = [{ fen: START_FEN, last: null, check: false }];
   {
     const c = new Chess();
     for (const san of initial) {
-      try { line.push(c.move(san).san); } catch { break; }
+      try {
+        const mv = c.move(san);
+        line.push(mv.san);
+        states.push({ fen: c.fen(), last: mv, check: c.inCheck() });
+      } catch { break; }
     }
   }
   let pos = line.length;
+  let lastOpeningName = null;
   const flipBtn = headerButton('flip', () => { board.flip(); refresh(); }, 'Flip board');
   const f = frame(root, { title: 'Explorer', back: '/openings', right: [flipBtn], bodyClass: 'op-explorer' });
   const boardEl = h('div', { class: 'op-board' });
   const nameEl = h('div', { class: 'op-ex-name' });
   const strip = h('div', { class: 'op-strip' });
   const table = h('div', { class: 'op-ex-table' });
-  const analyse = h('a', { class: 'op-ctl op-ctl-wide', href: '#/analysis' }, icon('analysis', 20), h('span', 'Analyse'));
+  const playCoach = h('a', { class: 'op-ctl op-ctl-wide', href: '#/play?coach=1' }, icon('coach', 18), h('span', 'Play'));
+  const analyse = h('a', { class: 'op-ctl op-ctl-wide', href: '#/analysis' }, icon('analysis', 18), h('span', 'Analyse'));
   const ctl = h('div', { class: 'op-controls op-ex-controls' },
     h('button', { class: 'op-ctl', 'aria-label': 'Reset', onclick: () => go(0) }, icon('refresh')),
     h('button', { class: 'op-ctl', 'aria-label': 'Back', onclick: () => go(pos - 1) }, icon('prev')),
     h('button', { class: 'op-ctl', 'aria-label': 'Forward', onclick: () => go(pos + 1) }, icon('next')),
+    playCoach,
     analyse);
   f.body.append(h('div', { class: 'op-board-wrap' }, boardEl), nameEl, strip, ctl, table);
   const board = makeBoard(boardEl, { interactive: 'both', onMove: (m) => onMove(m) });
 
-  const fenAt = (p) => {
-    const c = new Chess();
-    let last = null;
-    for (let i = 0; i < p; i++) last = c.move(line[i]);
-    return { fen: c.fen(), last, check: c.inCheck() };
-  };
+  const fenAt = (p) => states[p] || states[0];
 
   let seq = 0;
   async function refresh() {
     const s = ++seq;
     const cur = fenAt(pos);
+    const activeMoves = line.slice(0, pos).join(' ');
     renderStrip(strip, line, pos, (to) => go(to));
-    analyse.setAttribute('href', `#${buildPath('/analysis', { moves: line.slice(0, pos).join(' '), orient: board.orientation })}`);
+    analyse.setAttribute('href', `#${buildPath('/analysis', { moves: activeMoves, orient: board.orientation })}`);
+    playCoach.setAttribute('href', `#${buildPath('/play', { coach: 1, moves: activeMoves || null, color: board.orientation, from: lastOpeningName || null })}`);
     table.replaceChildren(h('div', { class: 'op-ex-loading muted' }, 'Loading master games…'));
     const [rows, id] = await Promise.all([lookup(cur.fen).catch(() => null), pos ? identify(line.slice(0, pos)).catch(() => null) : null]);
     if (s !== seq) return;
+    lastOpeningName = id?.name || null;
+    playCoach.setAttribute('href', `#${buildPath('/play', { coach: 1, moves: activeMoves || null, color: board.orientation, from: lastOpeningName || null })}`);
     nameEl.replaceChildren(...(pos === 0
       ? [h('span', { class: 'muted' }, 'Starting position — make a move or tap one below')]
       : id ? [h('span', { class: 'op-eco-tag' }, id.eco), h('span', { class: 'op-ex-title' }, id.name), id.ply < pos ? h('span', { class: 'muted op-small' }, `+${pos - id.ply}`) : null].filter(Boolean)
@@ -1278,6 +1286,13 @@ async function renderExplorer(root, params, query) {
       return;
     }
     const total = rows.reduce((a, r) => a + r.n, 0);
+    // Prefetch shards for top 2 master continuations so tapping them feels instant.
+    for (const top of rows.slice(0, 2)) {
+      try {
+        const tmp = new Chess(cur.fen);
+        if (tmp.move(top.san)) prefetchExplorer(tmp.fen());
+      } catch { /* ignore */ }
+    }
     table.replaceChildren(
       h('div', { class: 'op-ex-head' }, h('span', 'Move'), h('span', 'Games'), h('span', 'White / Draw / Black')),
       ...rows.map((r) => {
@@ -1294,12 +1309,20 @@ async function renderExplorer(root, params, query) {
       h('div', { class: 'op-ex-foot muted' }, `${fmtCount(total)} master games`));
   }
 
+  function pushMoveState(mv, c) {
+    if (line[pos] !== mv.san) {
+      line = line.slice(0, pos).concat(mv.san);
+      states = states.slice(0, pos + 1);
+      states.push({ fen: c.fen(), last: mv, check: c.inCheck() });
+    }
+    pos++;
+  }
+
   function onMove({ from, to, promotion }) {
     const c = new Chess(fenAt(pos).fen);
     let mv;
     try { mv = c.move({ from, to, promotion }); } catch { return false; }
-    if (line[pos] !== mv.san) line = line.slice(0, pos).concat(mv.san);
-    pos++;
+    pushMoveState(mv, c);
     sound.play(soundForMove(mv, c.inCheck()));
     setTimeout(refresh, 0);
     return true;
@@ -1309,8 +1332,7 @@ async function renderExplorer(root, params, query) {
     const c = new Chess(fenAt(pos).fen);
     let mv;
     try { mv = c.move(san); } catch { return; }
-    if (line[pos] !== mv.san) line = line.slice(0, pos).concat(mv.san);
-    pos++;
+    pushMoveState(mv, c);
     board.playMove({ from: mv.from, to: mv.to, promotion: mv.promotion });
     sound.play(soundForMove(mv, c.inCheck()));
     refresh();
