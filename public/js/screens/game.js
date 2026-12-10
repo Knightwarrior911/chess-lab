@@ -432,6 +432,7 @@ function createGame(root, rawOpts, { rematch }) {
   let quickReview = null;
   let overSheet = null;
   let reviewAbort = null;
+  let plan = null; // { basePly, baseFen, baseLast, chess, plies, fens, cursor }
 
   // clocks
   const clock = o.tc ? { w: o.tc.base, b: o.tc.base, running: null, last: 0 } : null;
@@ -478,6 +479,16 @@ function createGame(root, rawOpts, { rematch }) {
     av?.classList.toggle('speaking', st.speaking && st.text === currentBubbleText);
   });
   const bubbleRow = h('div', { class: 'play-bubble-row', hidden: true, dataset: { coachInline: '1' } }, bubbleAvatar, h('div', { class: 'play-bubble' }, bubblePill.el, bubbleText, bubbleActions));
+  const planTurnEl = h('span', { class: 'play-plan-turn' });
+  const planBodyEl = h('div', { class: 'play-plan-body' });
+  const planActionsEl = h('div', { class: 'play-plan-actions' });
+  const planBanner = h('div', { class: 'play-plan-banner', hidden: true },
+    h('div', { class: 'play-plan-head' },
+      h('span', { class: 'play-plan-title' }, icon('compass', 16), h('span', 'Planning mode')),
+      planTurnEl),
+    planBodyEl,
+    planActionsEl);
+
   const coachDock = o.coach ? h('div', { class: 'play-coach-dock' }, bubbleRow) : null;
   const chatArea = o.coach
     ? h('div', { class: 'play-chat play-chat-coach' }, coachTools, feedbackEl)
@@ -488,11 +499,12 @@ function createGame(root, rawOpts, { rematch }) {
     return b;
   };
   const btnOptions = barBtn('settings', 'Options', () => openOptions());
+  const btnPlan = barBtn('compass', 'Plan', () => (plan ? exitPlan() : enterPlan()));
   const btnHint = barBtn('lightbulb', 'Hint', () => showHint());
-  const btnTakeback = barBtn('undo', 'Takeback', () => takeback());
-  const btnPrev = barBtn('prev', 'Back', () => browse(viewPly - 1));
-  const btnNext = barBtn('next', 'Forward', () => browse(viewPly + 1));
-  const bottomBar = h('div', { class: 'play-bar' }, btnOptions,
+  const btnTakeback = barBtn('undo', 'Takeback', () => (plan ? resetPlan() : takeback()));
+  const btnPrev = barBtn('prev', 'Back', () => (plan ? planStep(plan.cursor - 1) : browse(viewPly - 1)));
+  const btnNext = barBtn('next', 'Forward', () => (plan ? planStep(plan.cursor + 1) : browse(viewPly + 1)));
+  const bottomBar = h('div', { class: 'play-bar' }, btnOptions, btnPlan,
     o.assist.has('hints') ? btnHint : null,
     o.assist.has('takebacks') ? btnTakeback : null,
     btnPrev, btnNext);
@@ -500,6 +512,7 @@ function createGame(root, rawOpts, { rematch }) {
   if (o.coach) topStrip.el.classList.add('play-strip-compact');
   const screen = h('div', { class: `screen play-screen${o.coach ? ' is-coach' : ''}${o.embedded ? ' embedded' : ''}` },
     header,
+    planBanner,
     coachDock,
     h('div', { class: 'play-main' }, topStrip.el, boardRow, bottomStrip.el, moveList),
     chatArea,
@@ -564,7 +577,8 @@ function createGame(root, rawOpts, { rematch }) {
 
   // ---- rendering
   function renderStrips() {
-    const fen = fens[viewPly];
+    const fen = plan ? plan.fens[plan.cursor] : fens[viewPly];
+    const turn = plan ? plan.chess.turn() : chess.turn();
     const topColor = board.orientation === 'white' ? 'b' : 'w';
     const fill = (strip, color) => {
       const isBot = color === botColor;
@@ -574,7 +588,7 @@ function createGame(root, rawOpts, { rematch }) {
         strip.rating.textContent = bot?.elo ? `(${bot.elo})` : '';
         setKids(strip.extra,
           bot?.country ? h('span', { class: 'play-flag' }, bot.country) : null,
-          phase === 'bot' ? h('span', { class: 'play-thinking' }, h('i'), h('i'), h('i')) : null);
+          !plan && phase === 'bot' ? h('span', { class: 'play-thinking' }, h('i'), h('i'), h('i')) : null);
       } else {
         strip.av.replaceChildren(avatar(null, 36));
         strip.name.textContent = store.get('profile.name') || 'You';
@@ -583,7 +597,7 @@ function createGame(root, rawOpts, { rematch }) {
         strip.extra.replaceChildren();
       }
       strip.captured.replaceChildren(...capturedRow(fen, color, o.startFen));
-      strip.el.classList.toggle('to-move', phase !== 'over' && chess.turn() === color);
+      strip.el.classList.toggle('to-move', (plan ? !plan.chess.isGameOver() : phase !== 'over') && turn === color);
     };
     fill(topStrip, topColor);
     fill(bottomStrip, topColor === 'w' ? 'b' : 'w');
@@ -596,11 +610,20 @@ function createGame(root, rawOpts, { rematch }) {
     for (const [strip, c] of [[topStrip, topColor], [bottomStrip, topColor === 'w' ? 'b' : 'w']]) {
       strip.clk.textContent = formatClock(clock[c]);
       strip.clk.classList.toggle('low', clock[c] < Math.min(20000, o.tc.base / 6));
-      strip.clk.classList.toggle('running', clock.running === c && phase !== 'over');
+      strip.clk.classList.toggle('running', !plan && clock.running === c && phase !== 'over');
     }
   }
 
   function renderMoves() {
+    if (plan) {
+      renderMoveList(moveList, plan.plies, {
+        startFen: plan.baseFen, current: plan.cursor,
+        onSelect: (i) => planStep(i),
+      });
+      btnPrev.disabled = plan.cursor <= 0;
+      btnNext.disabled = plan.cursor >= plan.plies.length;
+      return;
+    }
     renderMoveList(moveList, plies, {
       startFen: o.startFen, current: viewPly,
       onSelect: (i) => browse(i),
@@ -609,11 +632,66 @@ function createGame(root, rawOpts, { rematch }) {
     btnNext.disabled = viewPly >= plies.length;
   }
 
+  function renderPlanBanner() {
+    planBanner.hidden = !plan;
+    if (coachDock) coachDock.hidden = !!plan;
+    screen.classList.toggle('planning', !!plan);
+    if (!plan) return;
+
+    const c = plan.chess;
+    if (c.isCheckmate()) planTurnEl.textContent = `Checkmate (${c.turn() === 'w' ? 'Black' : 'White'} wins)`;
+    else if (c.isStalemate()) planTurnEl.textContent = 'Stalemate';
+    else if (c.isDraw()) planTurnEl.textContent = 'Draw';
+    else planTurnEl.textContent = c.turn() === 'w' ? 'White to move' : 'Black to move';
+
+    if (!plan.plies.length) {
+      planBodyEl.replaceChildren(h('div', { class: 'play-plan-hint' }, 'Move either side to test variations. Your live game is paused safely.'));
+    } else {
+      const startParts = plan.baseFen.split(' ');
+      let num = Number(startParts[5]) || 1;
+      const startBlack = startParts[1] === 'b';
+      const lineParts = [];
+      plan.plies.forEach((p, idx) => {
+        const isW = startBlack ? idx % 2 === 1 : idx % 2 === 0;
+        if (isW) lineParts.push(`${num}.`);
+        else if (idx === 0) lineParts.push(`${num}…`);
+        lineParts.push(p.san);
+        if (!isW) num++;
+      });
+      planBodyEl.replaceChildren(h('div', { class: 'play-plan-line' }, lineParts.join(' ')));
+    }
+
+    const canCommitFirst = plan.basePly === plies.length
+      && phase === 'player'
+      && plan.plies.length >= 1
+      && plan.plies[0].color === playerColor;
+    const firstMove = canCommitFirst ? plan.plies[0] : null;
+
+    setKids(planActionsEl,
+      h('button', { class: 'btn btn-secondary btn-sm', disabled: plan.plies.length === 0, onclick: () => resetPlan() }, icon('refresh', 15), 'Reset'),
+      firstMove ? h('button', { class: 'btn btn-secondary btn-sm play-plan-commit', onclick: () => exitPlan({ playFirst: firstMove }) }, `Play ${firstMove.san}`) : null,
+      h('button', { class: 'btn btn-primary btn-sm', onclick: () => exitPlan() }, 'Back to game'),
+    );
+  }
+
   function renderButtons() {
     const live = viewPly === plies.length;
+    btnPlan.disabled = phase === 'loading' || phase === 'bot';
+    btnPlan.classList.toggle('on', !!plan);
+    btnPlan.querySelector('span').textContent = plan ? 'Live' : 'Plan';
+    if (plan) {
+      btnHint.disabled = true;
+      btnTakeback.disabled = plan.plies.length === 0;
+      btnTakeback.querySelector('span').textContent = 'Reset';
+      for (const b of coachTools.querySelectorAll('button')) b.disabled = true;
+      renderPlanBanner();
+      return;
+    }
+    btnTakeback.querySelector('span').textContent = 'Takeback';
     btnHint.disabled = !(phase === 'player' && live);
     btnTakeback.disabled = !(phase !== 'over' && phase !== 'loading' && canTakeback() > 0);
     for (const b of coachTools.querySelectorAll('button')) b.disabled = !(phase === 'player' && live);
+    renderPlanBanner();
   }
 
   function renderAll() {
@@ -624,12 +702,77 @@ function createGame(root, rawOpts, { rematch }) {
   }
 
   function updateInteractive() {
+    if (plan) {
+      board.setInteractive(plan.chess.isGameOver() ? 'none' : 'both');
+      return;
+    }
     const live = viewPly === plies.length;
     board.setInteractive(phase === 'player' && live ? colorName(playerColor) : 'none');
   }
 
+  // ---- planning mode (move either side freely without affecting the live game)
+  function enterPlan() {
+    if (plan || destroyed || phase === 'loading' || phase === 'bot') return;
+    voice.stop();
+    const basePly = viewPly;
+    const baseFen = fens[basePly];
+    const prev = plies[basePly - 1];
+    plan = {
+      basePly,
+      baseFen,
+      baseLast: prev ? [prev.from, prev.to] : null,
+      chess: new Chess(baseFen),
+      plies: [],
+      fens: [baseFen],
+      cursor: 0,
+    };
+    board.clearAnnotations();
+    board.setPosition(baseFen, { animate: false, lastMove: plan.baseLast });
+    renderAll();
+    requestAnimationFrame(() => board.resize());
+  }
+
+  function planStep(i) {
+    if (!plan) return;
+    i = Math.max(0, Math.min(plan.plies.length, i));
+    if (i === plan.cursor) return;
+    plan.cursor = i;
+    plan.chess = new Chess(plan.fens[i]);
+    const p = i > 0 ? plan.plies[i - 1] : null;
+    board.setPosition(plan.fens[i], { animate: true, lastMove: p ? [p.from, p.to] : plan.baseLast });
+    renderAll();
+  }
+
+  function resetPlan() {
+    if (!plan) return;
+    plan.plies = [];
+    plan.fens = [plan.baseFen];
+    plan.cursor = 0;
+    plan.chess = new Chess(plan.baseFen);
+    board.setPosition(plan.baseFen, { animate: true, lastMove: plan.baseLast });
+    renderAll();
+  }
+
+  function exitPlan({ playFirst = null } = {}) {
+    if (!plan) return;
+    const targetPly = playFirst ? plies.length : viewPly;
+    plan = null;
+    viewPly = targetPly;
+    const p = plies[viewPly - 1];
+    board.setPosition(fens[viewPly], { animate: !playFirst, lastMove: p ? [p.from, p.to] : null });
+    if (clock && clock.running) clock.last = performance.now();
+    renderAll();
+    refreshAnnotations();
+    requestAnimationFrame(() => board.resize());
+    if (playFirst && phase === 'player' && viewPly === plies.length) {
+      const m = { from: playFirst.from, to: playFirst.to, promotion: playFirst.uci.slice(4) || undefined };
+      const played = board.playMove(m, { animate: true });
+      if (played) onUserMove(m);
+    }
+  }
+
   function refreshAnnotations() {
-    if (destroyed) return;
+    if (destroyed || plan) return;
     const live = viewPly === plies.length;
     if (!live) {
       board.clearAnnotations();
@@ -701,7 +844,7 @@ function createGame(root, rawOpts, { rematch }) {
   function tickClock() {
     if (!clock || !clock.running || phase === 'over' || destroyed) return;
     const now = performance.now();
-    if (phase === 'coach' || document.hidden) { clock.last = now; return; }
+    if (plan || phase === 'coach' || document.hidden) { clock.last = now; return; }
     clock[clock.running] -= now - clock.last;
     clock.last = now;
     if (clock.running === playerColor && clock[playerColor] < 10000) {
@@ -738,7 +881,23 @@ function createGame(root, rawOpts, { rematch }) {
   }
 
   function onUserMove({ from, to, promotion }) {
-    if (phase !== 'player' || viewPly !== plies.length || destroyed) return false;
+    if (destroyed) return false;
+    if (plan) {
+      if (plan.cursor < plan.plies.length) {
+        plan.plies.length = plan.cursor;
+        plan.fens.length = plan.cursor + 1;
+      }
+      let mv = null;
+      try { mv = plan.chess.move({ from, to, promotion }); } catch { mv = null; }
+      if (!mv) return false;
+      plan.plies.push({ san: mv.san, uci: mv.from + mv.to + (mv.promotion || ''), from: mv.from, to: mv.to, color: mv.color });
+      plan.fens.push(plan.chess.fen());
+      plan.cursor = plan.plies.length;
+      sound.play(soundForMove(mv, plan.chess.inCheck()));
+      later(() => renderAll(), 0);
+      return true;
+    }
+    if (phase !== 'player' || viewPly !== plies.length) return false;
     voice.unlock();
     const fenBefore = chess.fen();
     let mv = null;
@@ -1169,6 +1328,12 @@ function createGame(root, rawOpts, { rematch }) {
 
   function endGame({ winner, reason, silent = false }) {
     if (phase === 'over' || destroyed) return;
+    if (plan) {
+      plan = null;
+      const lp = plies[plies.length - 1];
+      viewPly = plies.length;
+      board.setPosition(fens[viewPly], { animate: false, lastMove: lp ? [lp.from, lp.to] : null });
+    }
     phase = 'over';
     q.cancel();
     if (clock) clock.running = null;

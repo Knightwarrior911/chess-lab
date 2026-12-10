@@ -38,10 +38,66 @@
   background: var(--bg);
   border-bottom: 1px solid var(--line);
 }
+.play-coach-dock[hidden], .play-plan-banner[hidden] { display: none; }
 .play-coach-dock .play-bubble { padding: 9px 12px; font-size: 14px; line-height: 1.42; }
 .play-coach-dock .play-bubble-actions:not(:empty) { margin-top: 8px; }
-.play-screen.is-coach .play-board-row { width: min(100%, calc(100dvh - 385px)); }
+.play-screen.is-coach .play-board-row,
+.play-screen.planning .play-board-row { width: min(100%, calc(100dvh - 385px)); }
 .play-chat-coach { padding: 6px 12px; flex: 0 1 auto; }
+
+/* Planning mode (scratchpad variation explorer inside a live game) */
+.play-plan-banner {
+  flex-shrink: 0;
+  padding: 9px 12px 10px;
+  background: linear-gradient(155deg, rgba(73, 135, 207, .14) 0%, var(--panel) 80%);
+  border-bottom: 1px solid rgba(73, 135, 207, .34);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.play-plan-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.play-plan-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: .05em;
+  text-transform: uppercase;
+  color: #2c6cb8;
+}
+:root[data-theme="dark"] .play-plan-title { color: #7bb8f8; }
+.play-plan-turn {
+  font-size: 12px;
+  font-weight: 800;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  color: var(--text-2);
+}
+.play-plan-hint { font-size: 13.5px; color: var(--text-2); line-height: 1.38; }
+.play-plan-line {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 5px 9px;
+  white-space: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+  font-variant-numeric: tabular-nums;
+}
+.play-plan-line::-webkit-scrollbar { display: none; }
+.play-plan-actions { display: flex; gap: 8px; align-items: center; }
+.play-plan-actions .btn { padding: 7px 11px; font-size: 13px; margin-bottom: 0; }
+.play-plan-actions .btn-primary { margin-left: auto; }
+.play-plan-commit { border-color: var(--hero-border); color: var(--green-ink); background: var(--green-soft); box-shadow: none; }
+.play-screen.planning .board {
+  box-shadow: 0 0 0 3px #4987cf, 0 8px 24px rgba(44, 108, 184, .24);
+}
 .play-strip.to-move .play-strip-avatar .avatar { box-shadow: 0 0 0 2px var(--green), 0 0 12px rgba(129, 182, 76, .35); }
 .play-strip-avatar { flex-shrink: 0; }
 .play-strip-avatar .avatar { border-radius: 10px; }
