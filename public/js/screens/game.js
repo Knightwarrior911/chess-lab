@@ -723,7 +723,7 @@ function createGame(root, rawOpts, { rematch }) {
   }
 
   function updateInteractive() {
-    if (coachDemo?.running) {
+    if (coachDemo?.running || coachDemo?.holding) {
       board.setInteractive('none');
       return;
     }
@@ -735,7 +735,7 @@ function createGame(root, rawOpts, { rematch }) {
     board.setInteractive(phase === 'player' && live ? colorName(playerColor) : 'none');
   }
 
-  // ---- coach visual line demonstration (animates suggested/threat moves directly on the board)
+  // ---- coach visual line demonstration (calm, step-by-step playback that holds so you can study it)
   function renderDemoBar() {
     if (!coachDemo) {
       demoBar.hidden = true;
@@ -744,28 +744,63 @@ function createGame(root, rawOpts, { rematch }) {
       return;
     }
     demoBar.hidden = false;
-    screen.classList.toggle('demoing', !!coachDemo.running);
-    screen.classList.toggle('demoing-bad', !!coachDemo.running && coachDemo.tone === 'bad');
-    const chips = coachDemo.steps.map((st, idx) => h('span', {
+    const showing = coachDemo.running || coachDemo.holding;
+    screen.classList.toggle('demoing', showing);
+    screen.classList.toggle('demoing-bad', showing && coachDemo.tone === 'bad');
+    const chips = coachDemo.steps.map((st, idx) => h('button', {
+      type: 'button',
       class: `play-demo-chip${idx === coachDemo.activeIdx ? ' active' : ''}${idx < coachDemo.activeIdx ? ' done' : ''}`,
+      onclick: () => jumpCoachDemo(idx),
     }, st.label));
     const ctrl = coachDemo.running
-      ? h('button', { class: 'play-demo-ctl', type: 'button', onclick: () => stopCoachDemo({ restore: true, keepBar: true }) }, 'Stop')
-      : h('button', { class: 'play-demo-ctl', type: 'button', onclick: () => animateCoachLine(coachDemo.opts) }, icon('play', 12), 'Replay');
+      ? h('button', { class: 'play-demo-ctl', type: 'button', onclick: () => pauseCoachDemo() }, 'Pause')
+      : h('div', { class: 'rv-demo-nav' },
+          h('button', { class: 'play-demo-ctl', type: 'button', onclick: () => animateCoachLine(coachDemo.opts) }, icon('play', 12), 'Replay'),
+          coachDemo.holding ? h('button', { class: 'play-demo-ctl', type: 'button', onclick: () => stopCoachDemo({ restore: true }) }, 'Back') : null);
     setKids(demoBar,
-      h('span', { class: `play-demo-tag ${coachDemo.tone}` }, coachDemo.running ? h('i', { class: 'play-demo-dot' }) : null, coachDemo.title),
+      h('div', { class: 'rv-demo-top' },
+        h('span', { class: `play-demo-tag ${coachDemo.tone}` }, coachDemo.running ? h('i', { class: 'play-demo-dot' }) : null, coachDemo.running ? coachDemo.title : `${coachDemo.title} · Tap any move`),
+        ctrl),
       h('div', { class: 'play-demo-chips' }, chips),
-      ctrl,
     );
   }
 
+  function pauseCoachDemo() {
+    if (!coachDemo) return;
+    demoToken++;
+    coachDemo.running = false;
+    coachDemo.holding = true;
+    renderDemoBar();
+  }
+
+  function jumpCoachDemo(idx) {
+    if (!coachDemo || destroyed || plan) return;
+    idx = Math.max(0, Math.min(coachDemo.steps.length - 1, idx));
+    demoToken++;
+    coachDemo.running = false;
+    coachDemo.holding = true;
+    const prevIdx = coachDemo.activeIdx;
+    coachDemo.activeIdx = idx;
+    const st = coachDemo.steps[idx];
+    board.clearAnnotations();
+    if (idx === prevIdx + 1 && board.fen === st.fenBefore) {
+      const mv = board.playMove(splitUci(st.uci), { animate: true });
+      if (mv) sound.play(soundForMove(mv, st.check));
+    } else {
+      board.setPosition(st.fenAfter, { animate: Math.abs(idx - prevIdx) <= 1, lastMove: [st.mv.from, st.mv.to] });
+    }
+    board.setArrows([{ from: st.mv.from, to: st.mv.to, color: coachDemo.tone === 'bad' ? 'r' : (idx === 0 ? 'g' : 'b'), opacity: 0.72 }]);
+    renderDemoBar();
+    updateInteractive();
+  }
+
   function stopCoachDemo({ restore = true, keepBar = false } = {}) {
-    const wasRunning = !!coachDemo?.running;
+    const wasShowing = !!(coachDemo?.running || coachDemo?.holding);
     demoToken++;
     if (!keepBar) coachDemo = null;
-    else if (coachDemo) { coachDemo.running = false; coachDemo.activeIdx = -1; }
+    else if (coachDemo) { coachDemo.running = false; coachDemo.holding = false; coachDemo.activeIdx = -1; }
     renderDemoBar();
-    if (restore && wasRunning && !plan && !destroyed) {
+    if (restore && wasShowing && !plan && !destroyed) {
       const p = plies[viewPly - 1];
       board.setPosition(fens[viewPly], { animate: true, lastMove: p ? [p.from, p.to] : null });
       if (clock && clock.running) clock.last = performance.now();
@@ -777,12 +812,12 @@ function createGame(root, rawOpts, { rematch }) {
   async function animateCoachLine(opts) {
     const {
       startFen, ucis = [], title = 'Better line', tone = 'good',
-      lastMove = null, maxPlies = 4, autoRestore = true, delayMs = 0,
+      lastMove = null, maxPlies = 4, autoRestore = false, delayMs = 0,
     } = opts || {};
     if (destroyed || plan || !startFen || !ucis?.length) return;
+    voice.stop();
     const c = new Chess(startFen);
     const steps = [];
-    const startBlack = sideOf(startFen) === 'b';
     let num = Number(startFen.split(' ')[5]) || 1;
     for (const uci of ucis.slice(0, maxPlies)) {
       let mv = null;
@@ -790,7 +825,8 @@ function createGame(root, rawOpts, { rematch }) {
       if (!mv) break;
       const isW = mv.color === 'w';
       const prefix = isW ? `${num}.` : (steps.length === 0 ? `${num}…` : '');
-      steps.push({ mv, uci, san: mv.san, label: `${prefix}${mv.san}`, check: c.inCheck() });
+      const fenBefore = steps.length ? steps[steps.length - 1].fenAfter : startFen;
+      steps.push({ mv, uci, san: mv.san, fenBefore, fenAfter: c.fen(), label: `${prefix}${mv.san}`, check: c.inCheck() });
       if (!isW) num++;
     }
     if (!steps.length) return;
@@ -798,6 +834,7 @@ function createGame(root, rawOpts, { rematch }) {
     const tk = ++demoToken;
     coachDemo = {
       running: true,
+      holding: true,
       title,
       tone,
       steps,
@@ -806,7 +843,6 @@ function createGame(root, rawOpts, { rematch }) {
     };
     renderDemoBar();
     updateInteractive();
-    if (coachDock) requestAnimationFrame(() => board.resize());
 
     if (delayMs > 0) {
       await sleep(delayMs);
@@ -815,7 +851,7 @@ function createGame(root, rawOpts, { rematch }) {
 
     board.clearAnnotations();
     board.setPosition(startFen, { animate: true, lastMove });
-    await sleep(460);
+    await sleep(520);
     if (destroyed || plan || tk !== demoToken) return;
 
     for (let i = 0; i < steps.length; i++) {
@@ -826,25 +862,31 @@ function createGame(root, rawOpts, { rematch }) {
       const arrowColor = tone === 'bad' ? 'r' : (i === 0 ? 'g' : 'b');
       board.setArrows([{ from: st.mv.from, to: st.mv.to, color: arrowColor }]);
       board.pulse(st.mv.from);
-      await sleep(420);
+      await sleep(500);
       if (destroyed || plan || tk !== demoToken) return;
       board.setArrows([]);
       board.playMove({ from: st.mv.from, to: st.mv.to, promotion: st.mv.promotion }, { animate: true });
       sound.play(soundForMove(st.mv, st.check));
-      await sleep(i === steps.length - 1 ? 1050 : 720);
+      if (i < steps.length - 1) await sleep(1000);
     }
 
     if (destroyed || plan || tk !== demoToken) return;
     coachDemo.running = false;
-    coachDemo.activeIdx = -1;
-    renderDemoBar();
     if (autoRestore) {
+      await sleep(1100);
+      if (destroyed || plan || tk !== demoToken) return;
+      coachDemo.holding = false;
+      coachDemo.activeIdx = -1;
       const p = plies[viewPly - 1];
       board.setPosition(fens[viewPly], { animate: true, lastMove: p ? [p.from, p.to] : null });
       if (clock && clock.running) clock.last = performance.now();
+    } else {
+      const lastSt = steps[steps.length - 1];
+      board.setArrows([{ from: lastSt.mv.from, to: lastSt.mv.to, color: tone === 'bad' ? 'r' : 'b', opacity: 0.65 }]);
     }
+    renderDemoBar();
     updateInteractive();
-    refreshAnnotations();
+    if (autoRestore) refreshAnnotations();
   }
 
   // ---- planning mode (move either side freely without affecting the live game)
@@ -994,7 +1036,7 @@ function createGame(root, rawOpts, { rematch }) {
   function tickClock() {
     if (!clock || !clock.running || phase === 'over' || destroyed) return;
     const now = performance.now();
-    if (plan || coachDemo?.running || phase === 'coach' || document.hidden) { clock.last = now; return; }
+    if (plan || coachDemo?.running || coachDemo?.holding || phase === 'coach' || document.hidden) { clock.last = now; return; }
     clock[clock.running] -= now - clock.last;
     clock.last = now;
     if (clock.running === playerColor && clock[playerColor] < 10000) {
@@ -1176,30 +1218,20 @@ function createGame(root, rawOpts, { rematch }) {
       const hasReply = !!(ev.replyPv?.length && ev.fenAfter && kind !== 'inaccuracy');
       const watchBetter = () => animateCoachLine({
         startFen: ev.fenBefore, ucis: ev.best.pv, title: `Better: ${ev.best.san || ''}`.trim(),
-        tone: 'good', lastMove: prevLast, maxPlies: 4, autoRestore: true,
+        tone: 'good', lastMove: prevLast, maxPlies: 4, autoRestore: false,
       });
       const watchWhy = () => animateCoachLine({
         startFen: ev.fenAfter, ucis: ev.replyPv, title: `Why ${san} slips`,
-        tone: 'bad', lastMove: [mv.from, mv.to], maxPlies: 3, autoRestore: true,
+        tone: 'bad', lastMove: [mv.from, mv.to], maxPlies: 3, autoRestore: false,
       });
       const actions = [
         { label: 'Take back & try again', kind: 'primary', onClick: () => { stopCoachDemo({ restore: false }); voice.stop(); takeback({ coach: true }); } },
-        hasBest ? { label: 'Watch better', kind: 'secondary', onClick: () => watchBetter() } : null,
-        hasReply ? { label: 'Watch threat', kind: 'secondary', onClick: () => watchWhy() } : null,
+        hasBest ? { label: 'Show better', kind: 'secondary', onClick: () => watchBetter() } : null,
+        hasReply ? { label: 'Show why', kind: 'secondary', onClick: () => watchWhy() } : null,
         { label: 'Continue', kind: 'secondary', onClick: () => { stopCoachDemo({ restore: true }); voice.stop(); continueAfterCoach(); } },
       ].filter(Boolean);
+      // Keep the board still with clear arrows while Elias explains; let the student tap Show better / Show why at their own pace.
       setBubble({ who: 'coach', kind, text, speak: true, actions });
-      if (hasBest) {
-        animateCoachLine({
-          startFen: ev.fenBefore, ucis: ev.best.pv, title: `Better: ${ev.best.san || ''}`.trim(),
-          tone: 'good', lastMove: prevLast, maxPlies: 4, autoRestore: true, delayMs: 650,
-        });
-      } else if (hasReply) {
-        animateCoachLine({
-          startFen: ev.fenAfter, ucis: ev.replyPv, title: `Why ${san} slips`,
-          tone: 'bad', lastMove: [mv.from, mv.to], maxPlies: 3, autoRestore: true, delayMs: 650,
-        });
-      }
       return true;
     }
     let text = null;

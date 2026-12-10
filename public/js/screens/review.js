@@ -290,8 +290,7 @@ async function render(root, params, query) {
       runAnalysis().then((res) => {
         progressListeners.delete(upd);
         if (!res || destroyed) return;
-        if (narrate) showStep({ ply: 0, narrateMode: true });
-        else showSummary();
+        showSummary();
       }).catch((e) => {
         if (destroyed || e?.cancelled || e?.name === 'AbortError') return;
         console.error(e);
@@ -358,7 +357,7 @@ async function render(root, params, query) {
     }
 
     const mistakes = (src.moves || []).filter((m, i) => (i % 2 === (startFen.split(' ')[1] === me ? 0 : 1)) && RETRYABLE.has(m.kind));
-    const startBtn = h('button', { class: 'btn btn-primary', onclick: () => startReview(0) }, 'Start Review');
+    const startBtn = h('button', { class: 'btn btn-primary', onclick: () => startReview(0, { coachVoice: narrate || store.get('settings.voice') !== false }) }, 'Start Coach Review');
     const retryBtn = mistakes.length ? h('button', { class: 'btn btn-secondary', onclick: () => startReview(null, { retryMode: true }) }, `Retry mistakes (${mistakes.length})`) : null;
     body.append(h('div', { class: 'rv-sticky' }, retryBtn, startBtn));
     if (!rv) {
@@ -372,9 +371,8 @@ async function render(root, params, query) {
       runAnalysis().then((res) => {
         progressListeners.delete(upd);
         if (!res || destroyed) return;
-        if (narrate) { showStep({ ply: 0, narrateMode: true }); return; }
         startBtn.disabled = false;
-        startBtn.textContent = 'Start Review';
+        startBtn.textContent = 'Start Coach Review';
         if (retryBtn) retryBtn.disabled = false;
       }).catch((e) => {
         progressListeners.delete(upd);
@@ -388,38 +386,44 @@ async function render(root, params, query) {
     } else view = cleanupSum;
   }
 
-  function startReview(ply, { retryMode = false } = {}) {
+  function startReview(ply, { retryMode = false, coachVoice = false } = {}) {
     if (!rv) {
       toast('Still analysing — one moment');
-      runAnalysis().then((res) => { if (res && !destroyed) showStep({ ply: ply || 0, retryMode }); }).catch(() => {});
+      runAnalysis().then((res) => { if (res && !destroyed) showStep({ ply: ply || 0, retryMode, coachVoice }); }).catch(() => {});
       return;
     }
-    showStep({ ply: ply || 0, retryMode });
+    showStep({ ply: ply || 0, retryMode, coachVoice });
   }
 
   // ---------------------------------------------------------------- step view
-  function showStep({ ply = 0, narrateMode = false, retryMode = false } = {}) {
+  function showStep({ ply = 0, retryMode = false, coachVoice = false } = {}) {
     if (view) view();
-    titleEl.textContent = narrateMode ? 'Review with Coach' : 'Game Review';
     const moves = rv.moves;
     const n = moves.length;
     let cur = Math.max(0, Math.min(n, ply));
-    let mode = 'browse'; // browse | best | retry
-    let speakOn = narrateMode || false;
-    let narrating = narrateMode;
-    let narrateToken = 0;
+    let mode = 'browse'; // browse | demo | retry
+    let speakOn = !!coachVoice;
+    let walking = false;
+    let walkToken = 0;
     let stepToken = 0;
-    let demoState = null; // { running, title, tone, chips, activeIdx, replay }
+    let demoState = null; // { kind: 'best'|'why', running, title, tone, startFen, startLast, steps, activeIdx, replay }
     const retryList = moves.filter((m) => m.color === me && RETRYABLE.has(m.kind)).map((m) => m.ply);
+    const keySet = new Set(rv.keyMoments || []);
+    const notableList = [];
+    for (let i = 1; i <= n; i++) {
+      const m = moves[i - 1];
+      if (keySet.has(i) || (m.color === me && (BAD.has(m.kind) || m.kind === 'brilliant' || m.kind === 'great'))) notableList.push(i);
+    }
 
     const bar = evalBar();
     const boardEl = h('div', { class: 'play-board' });
     const boardRow = h('div', { class: 'play-board-row' }, bar.el, boardEl);
-    const mini = evalGraph(rv.evalGraph, moves, { height: 28, scrub: true, onPick: (p) => { stopNarration(); go(p); } });
+    const mini = evalGraph(rv.evalGraph, moves, { height: 26, scrub: true, onPick: (p) => { stopWalk(); go(p); } });
     mini.el.classList.add('rv-mini-graph');
     const moveList = h('div', { class: 'move-list play-moves' });
+    const modeBanner = h('div', { class: 'rv-mode-banner', hidden: true });
     const bubbleBody = h('div', { class: 'rv-step-body' });
-    const demoBar = h('div', { class: 'play-demo-bar', hidden: true });
+    const demoBar = h('div', { class: 'play-demo-bar rv-demo-bar', hidden: true });
     const bubbleText = h('div', { class: 'rv-step-text' }, bubbleBody, demoBar);
     const actions = h('div', { class: 'rv-step-actions' });
     let currentStepText = '';
@@ -429,11 +433,10 @@ async function render(root, params, query) {
     const unsubStep = voice.subscribe((st) => stepAv.classList.toggle('speaking', st.speaking && (st.text === currentStepSpeech || st.text === currentStepText)));
     const panel = h('div', { class: 'rv-step-panel' }, h('div', { class: 'rv-step-bubble', dataset: { coachInline: '1' } }, stepAv, bubbleText), actions);
     const mkBtn = (ic, label, fn) => h('button', { class: 'play-bar-btn', onclick: fn }, icon(ic), h('span', label));
-    const btnSummary = mkBtn('star', 'Summary', () => { stopNarration(); showSummary(); });
-    const btnPrev = mkBtn('prev', 'Back', () => { stopNarration(); go(cur - 1); });
-    const btnNext = mkBtn('next', 'Forward', () => { stopNarration(); go(cur + 1); });
-    const btnKey = mkBtn('flame', 'Key move', () => { stopNarration(); nextKey(); });
-    const btnPlay = mkBtn(narrating ? 'pause' : 'play', narrating ? 'Pause' : 'Narrate', () => toggleNarration());
+    const btnSummary = mkBtn('star', 'Summary', () => { stopWalk(); showSummary(); });
+    const btnPrev = mkBtn('prev', 'Back', () => { stopWalk(); go(cur - 1); });
+    const btnNext = mkBtn('next', 'Forward', () => { stopWalk(); go(cur + 1); });
+    const btnWalk = mkBtn('play', 'Next key', () => { if (walking) stopWalk(); else walkToNextKey(); });
     const btnSpeak = mkBtn(speakOn ? 'volume' : 'volume-off', 'Voice', () => {
       voice.unlock();
       speakOn = !speakOn;
@@ -443,8 +446,8 @@ async function render(root, params, query) {
       else voice.stop();
     });
     btnSpeak.classList.toggle('on', speakOn);
-    const barEl = h('div', { class: 'play-bar' }, btnSummary, btnPrev, btnNext, btnKey, btnPlay, btnSpeak);
-    const step = h('div', { class: 'rv-step' }, h('div', { class: 'rv-step-main' }, mini.el, boardRow, moveList), panel, barEl);
+    const barEl = h('div', { class: 'play-bar' }, btnSummary, btnPrev, btnNext, btnWalk, btnSpeak);
+    const step = h('div', { class: 'rv-step' }, h('div', { class: 'rv-step-main' }, mini.el, boardRow, moveList, modeBanner), panel, barEl);
     content.replaceChildren(step);
 
     const board = new Board(boardEl, {
@@ -456,26 +459,83 @@ async function render(root, params, query) {
     flipBtn.onclick = () => { board.flip(); bar.orient(board.orientation); };
     requestAnimationFrame(() => board.resize(true));
 
+    function updateHeader() {
+      if (cur === 0) {
+        titleEl.textContent = 'Game Review · Start';
+        return;
+      }
+      const ki = notableList.indexOf(cur);
+      titleEl.textContent = ki >= 0
+        ? `Key moment ${ki + 1} of ${notableList.length}`
+        : `Move ${moveLabel(startFen, cur).num} of ${Math.ceil(n / 2)}`;
+    }
+
+    function renderModeBanner() {
+      if (mode === 'demo' && demoState) {
+        moveList.hidden = true;
+        modeBanner.hidden = false;
+        modeBanner.className = `rv-mode-banner ${demoState.tone === 'bad' ? 'bad' : 'good'}`;
+        const posTxt = demoState.activeIdx >= 0 ? `Step ${demoState.activeIdx + 1}/${demoState.steps.length}` : 'Starting position';
+        setKids(modeBanner,
+          h('span', { class: 'rv-mode-text' },
+            demoState.running ? h('i', { class: 'play-demo-dot' }) : null,
+            `${demoState.title} · ${posTxt}`),
+          h('button', { class: 'rv-mode-back', type: 'button', onclick: () => exitDemo() }, `Back to move ${moveLabel(startFen, cur).num}`));
+        return;
+      }
+      if (mode === 'retry') {
+        moveList.hidden = true;
+        modeBanner.hidden = false;
+        modeBanner.className = 'rv-mode-banner retry';
+        setKids(modeBanner,
+          h('span', { class: 'rv-mode-text' }, `Your turn · Find a better move`),
+          h('button', { class: 'rv-mode-back', type: 'button', onclick: () => go(cur, { animate: true, speakMove: false }) }, 'Cancel'));
+        return;
+      }
+      moveList.hidden = false;
+      modeBanner.hidden = true;
+      modeBanner.replaceChildren();
+    }
+
     function renderDemoBar() {
       if (!demoState) {
         demoBar.hidden = true;
         demoBar.replaceChildren();
         screenEl.classList.remove('demoing', 'demoing-bad');
+        renderModeBanner();
         return;
       }
       demoBar.hidden = false;
-      screenEl.classList.toggle('demoing', !!demoState.running);
-      screenEl.classList.toggle('demoing-bad', !!demoState.running && demoState.tone === 'bad');
-      const chips = demoState.chips.map((lbl, idx) => h('span', {
+      screenEl.classList.toggle('demoing', mode === 'demo');
+      screenEl.classList.toggle('demoing-bad', mode === 'demo' && demoState.tone === 'bad');
+      const chips = demoState.steps.map((st, idx) => h('button', {
+        type: 'button',
         class: `play-demo-chip${idx === demoState.activeIdx ? ' active' : ''}${idx < demoState.activeIdx ? ' done' : ''}`,
-      }, lbl));
-      const ctrlBtn = demoState.running
-        ? h('button', { class: 'play-demo-ctl', type: 'button', onclick: () => stopDemo({ restore: true, keepBar: true }) }, 'Stop')
-        : h('button', { class: 'play-demo-ctl', type: 'button', onclick: () => demoState.replay?.() }, icon('play', 12), 'Replay');
+        onclick: () => jumpDemoStep(idx),
+      }, st.label));
+      const atStart = demoState.activeIdx <= 0;
+      const atEnd = demoState.activeIdx >= demoState.steps.length - 1;
+      const navBtns = h('div', { class: 'rv-demo-nav' },
+        h('button', {
+          class: 'play-demo-ctl', type: 'button', 'aria-label': 'Previous step',
+          disabled: demoState.running || atStart,
+          onclick: () => jumpDemoStep(demoState.activeIdx - 1),
+        }, icon('prev', 13)),
+        h('button', {
+          class: 'play-demo-ctl', type: 'button', 'aria-label': 'Next step',
+          disabled: demoState.running || atEnd,
+          onclick: () => jumpDemoStep(demoState.activeIdx + 1),
+        }, icon('next', 13)),
+        demoState.running
+          ? h('button', { class: 'play-demo-ctl', type: 'button', onclick: () => pauseDemo() }, 'Pause')
+          : h('button', { class: 'play-demo-ctl', type: 'button', onclick: () => demoState.replay?.() }, icon('play', 12), 'Replay'),
+      );
       setKids(demoBar,
-        h('span', { class: `play-demo-tag ${demoState.tone}` }, demoState.running ? h('i', { class: 'play-demo-dot' }) : null, demoState.title),
-        h('div', { class: 'play-demo-chips' }, chips),
-        ctrlBtn);
+        h('div', { class: 'rv-demo-top' },
+          h('span', { class: `play-demo-tag ${demoState.tone}` }, demoState.running ? h('i', { class: 'play-demo-dot' }) : null, demoState.running ? demoState.title : `${demoState.title} · Tap any move`),
+          navBtns),
+        h('div', { class: 'play-demo-chips' }, chips));
+      renderModeBanner();
     }
 
     function restoreCurrentBoard(animate = true) {
@@ -493,16 +553,39 @@ async function render(root, params, query) {
       }
     }
 
-    function stopDemo({ restore = true, keepBar = false } = {}) {
-      const wasRunning = !!demoState?.running;
+    function pauseDemo() {
+      if (!demoState) return;
       stepToken++;
-      if (!keepBar) demoState = null;
-      else if (demoState) { demoState.running = false; demoState.activeIdx = -1; }
+      demoState.running = false;
       renderDemoBar();
-      if (restore && wasRunning && !destroyed) {
-        mode = 'browse';
-        restoreCurrentBoard(true);
+    }
+
+    function exitDemo({ animate = true } = {}) {
+      stepToken++;
+      demoState = null;
+      mode = 'browse';
+      renderDemoBar();
+      restoreCurrentBoard(animate);
+      renderActions();
+    }
+
+    function jumpDemoStep(idx) {
+      if (!demoState) return;
+      idx = Math.max(0, Math.min(demoState.steps.length - 1, idx));
+      stepToken++;
+      demoState.running = false;
+      const prevIdx = demoState.activeIdx;
+      demoState.activeIdx = idx;
+      const st = demoState.steps[idx];
+      board.clearAnnotations();
+      if (idx === prevIdx + 1 && board.fen === st.fenBefore) {
+        const mv = board.playMove(splitUci(st.uci), { animate: true });
+        if (mv) sound.play(soundForMove(mv, st.check));
+      } else {
+        board.setPosition(st.fenAfter, { animate: Math.abs(idx - prevIdx) <= 1, lastMove: [st.mv.from, st.mv.to] });
       }
+      board.setArrows([{ from: st.mv.from, to: st.mv.to, color: demoState.tone === 'bad' ? 'r' : (idx === 0 ? 'g' : 'b'), opacity: 0.72 }]);
+      renderDemoBar();
     }
 
     function setText(head, text, { kind = null, score = null, extra = null, speech = null } = {}) {
@@ -522,14 +605,10 @@ async function render(root, params, query) {
       return Promise.resolve();
     }
 
-    function setActions(list) {
-      setKids(actions, list.map((a) => a && h('button', { class: `btn btn-${a.kind || 'secondary'} btn-sm`, onclick: a.onClick, disabled: a.disabled }, a.label)));
-    }
-
     function describe(i) {
       if (i === 0) {
         const s = game.review?.summary || summarize(rv, game, oppName);
-        return { head: 'Game summary', text: s, speech: s };
+        return { head: 'Game overview', text: s, speech: s };
       }
       const m = moves[i - 1];
       const k = CLASSIFICATIONS[m.kind];
@@ -545,14 +624,83 @@ async function render(root, params, query) {
       return { head, text, kind: m.kind, score: m.evalAfter, speech: `${head}. ${text}`.trim() };
     }
 
-    function render() {
+    function nextNotableAfter(p) {
+      return notableList.find((k) => k > p) ?? null;
+    }
+
+    function renderActions() {
+      const m = cur ? moves[cur - 1] : null;
+      const nxKey = nextNotableAfter(cur);
+      const canRetry = !!(m && m.color === me && RETRYABLE.has(m.kind));
+      const canShowBest = !!(m && m.best?.pv?.length && m.best.uci !== m.uci && !['best', 'book', 'brilliant', 'great'].includes(m.kind));
+      const canShowWhy = !!(m && BAD.has(m.kind) && m.replyPv?.length);
+
+      const tools = [];
+      if (canShowBest) {
+        const active = mode === 'demo' && demoState?.kind === 'best';
+        tools.push(h('button', {
+          class: `btn btn-secondary btn-sm${active ? ' rv-act-on' : ''}`,
+          onclick: () => (active ? exitDemo() : playBest()),
+        }, icon('play', 14), active ? 'Back to move' : 'Show better'));
+      }
+      if (canShowWhy) {
+        const active = mode === 'demo' && demoState?.kind === 'why';
+        tools.push(h('button', {
+          class: `btn btn-secondary btn-sm${active ? ' rv-act-on bad' : ''}`,
+          onclick: () => (active ? exitDemo() : playRefutation()),
+        }, icon('flag', 14), active ? 'Back to move' : 'Show why'));
+      }
+      if (canRetry) {
+        tools.push(h('button', {
+          class: 'btn btn-secondary btn-sm',
+          onclick: () => startRetry(),
+        }, icon('refresh', 14), 'Try again'));
+      }
+
+      let primaryBtn = null;
+      if (retryMode && retryList.length) {
+        primaryBtn = h('button', { class: 'btn btn-primary btn-sm rv-act-next', onclick: () => nextMistake() }, ['Next mistake', icon('chevron', 16)]);
+      } else if (cur === 0) {
+        primaryBtn = h('button', {
+          class: 'btn btn-primary btn-sm rv-act-next',
+          onclick: () => (nxKey ? walkToNextKey() : go(1)),
+        }, [nxKey ? 'Walk to first key moment' : 'First move', icon('chevron', 16)]);
+      } else if (nxKey) {
+        primaryBtn = h('button', {
+          class: 'btn btn-primary btn-sm rv-act-next',
+          onclick: () => walkToNextKey(),
+        }, [walking ? 'Walking…' : 'Next key moment', icon('chevron', 16)]);
+      } else if (cur < n) {
+        primaryBtn = h('button', {
+          class: 'btn btn-primary btn-sm rv-act-next',
+          onclick: () => go(cur + 1),
+        }, ['Next move', icon('chevron', 16)]);
+      } else {
+        primaryBtn = h('button', {
+          class: 'btn btn-primary btn-sm rv-act-next',
+          onclick: () => showSummary(),
+        }, 'Back to summary');
+      }
+
+      setKids(actions,
+        tools.length ? h('div', { class: 'rv-act-row' }, tools) : null,
+        primaryBtn);
+    }
+
+    function render({ speakMove = true } = {}) {
       currentPly = cur;
+      updateHeader();
       const m = cur ? moves[cur - 1] : null;
       bar.set(m ? m.evalAfter : moves[0]?.evalBefore);
       mini.setCursor(cur);
-      renderMoveList(moveList, moves, { startFen, current: cur, onSelect: (i) => { stopNarration(); go(i); } });
+      renderMoveList(moveList, moves, { startFen, current: cur, onSelect: (i) => { stopWalk(); go(i); } });
       btnPrev.disabled = cur <= 0;
       btnNext.disabled = cur >= n;
+      const nxKey = nextNotableAfter(cur);
+      btnWalk.disabled = !walking && !nxKey && cur >= n;
+      btnWalk.replaceChildren(icon(walking ? 'pause' : 'play'), h('span', walking ? 'Stop' : (nxKey ? 'Next key' : 'End')));
+      btnWalk.classList.toggle('on', walking);
+
       board.clearAnnotations();
       if (m) {
         board.setBadge(m.to || m.uci.slice(2, 4), m.kind);
@@ -562,29 +710,25 @@ async function render(root, params, query) {
       }
       const d = describe(cur);
       setText(d.head, d.text, { kind: d.kind, score: d.score, speech: d.speech });
-      const canRetry = m && m.color === me && RETRYABLE.has(m.kind);
-      const canShowBest = !!(m && m.best?.pv?.length && m.best.uci !== m.uci);
-      const canShowWhy = !!(m && BAD.has(m.kind) && m.replyPv?.length);
-      setActions([
-        canShowBest ? { label: 'Watch best', onClick: () => playBest() } : null,
-        canShowWhy ? { label: 'Watch why', onClick: () => playRefutation() } : null,
-        canRetry ? { label: 'Retry', kind: 'primary', onClick: () => startRetry() } : null,
-        retryMode && retryList.length ? { label: 'Next mistake', onClick: () => nextMistake() } : null,
-      ].filter(Boolean));
+      renderModeBanner();
+      renderActions();
+      // Prefetch upcoming key moment audio so when user taps Next key it plays instantly!
+      if (speakOn && nxKey) voice.prefetch(describe(nxKey).speech);
+      if (speakMove && speakOn && !walking) speak(d.speech);
     }
 
-    function go(i, { animate = true, autoDemo = true } = {}) {
+    function go(i, { animate = true, speakMove = true } = {}) {
       if (i < 0 || i > n) return;
       stepToken++;
       demoState = null;
-      renderDemoBar();
       mode = 'browse';
+      renderDemoBar();
       board.setInteractive('none');
       const prev = cur;
       cur = i;
       const m = moves[i - 1];
       if (i === prev + 1 && m) {
-        // Avoid rebuilding all 32 piece DOM nodes when the board is already on fenBefore!
+        // Slide the existing piece directly when already on fenBefore (zero DOM teardown!).
         if (board.fen !== m.fenBefore) {
           board.setPosition(m.fenBefore, { animate: false, lastMove: i > 1 ? [moves[i - 2].uci.slice(0, 2), moves[i - 2].uci.slice(2, 4)] : null });
         }
@@ -594,36 +738,71 @@ async function render(root, params, query) {
         const smooth = animate && Math.abs(i - prev) <= 2;
         board.setPosition(m ? m.fenAfter : startFen, { animate: smooth, lastMove: m ? [m.uci.slice(0, 2), m.uci.slice(2, 4)] : null });
       }
-      render();
-      if (speakOn && !narrating) speak(describe(cur).speech);
-      // Automatically demonstrate Coach Elias's better move visually when landing on a mistake/blunder/miss!
-      if (autoDemo && !narrating && m && BAD.has(m.kind) && m.kind !== 'inaccuracy' && m.best?.pv?.length && m.best.uci !== m.uci) {
-        animateLine({
-          fen: m.fenBefore, pv: m.best.pv, title: `Better: ${m.best.san || ''}`.trim(),
-          lastMove: cur > 1 ? [moves[cur - 2].uci.slice(0, 2), moves[cur - 2].uci.slice(2, 4)] : null,
-          tone: 'good', maxPlies: 4, autoBack: true, delayMs: 520,
-        });
-      }
-    }
-
-    function nextKey() {
-      const keys = rv.keyMoments || [];
-      if (!keys.length) { toast('No key moments in this game'); return; }
-      const nx = keys.find((k) => k > cur) ?? keys[0];
-      go(nx);
+      render({ speakMove });
     }
 
     function nextMistake() {
+      stopWalk();
       const nx = retryList.find((p) => p > cur) ?? retryList[0];
       if (nx == null) return;
-      go(nx, { animate: false, autoDemo: false });
+      go(nx, { animate: false, speakMove: false });
       startRetry();
     }
 
-    async function animateLine({ fen, pv, title = 'Best line', lastMove = null, tone = 'good', maxPlies = 5, autoBack = true, delayMs = 0 } = {}) {
+    // ---- calm, self-paced walkthrough: plays smoothly up to the next key moment and ALWAYS STOPS there!
+    function stopWalk() {
+      if (!walking) return;
+      walking = false;
+      walkToken++;
+      render({ speakMove: false });
+    }
+
+    async function walkToNextKey() {
+      voice.unlock();
+      voice.stop();
+      const target = nextNotableAfter(cur);
+      if (!target) {
+        if (cur < n) go(cur + 1);
+        else toast('You reached the end of the game');
+        return;
+      }
+      if (speakOn) voice.prefetch(describe(target).speech);
+      const token = ++walkToken;
+      walking = true;
+      stepToken++;
+      demoState = null;
+      mode = 'browse';
+      renderDemoBar();
+      renderActions();
+      btnWalk.replaceChildren(icon('pause'), h('span', 'Stop'));
+      btnWalk.classList.add('on');
+
+      // If the key moment is far away, jump smoothly to 2 moves before it so you see the exact lead-in!
+      if (target - cur > 5) {
+        go(target - 2, { animate: false, speakMove: false });
+        await sleep(420);
+      }
+
+      while (!destroyed && walking && token === walkToken && cur < target) {
+        const isFinal = cur + 1 === target;
+        go(cur + 1, { animate: true, speakMove: false });
+        if (isFinal) break;
+        await sleep(460);
+      }
+
+      if (destroyed || token !== walkToken) return;
+      // ALWAYS stop at the key moment and let Coach Elias explain cleanly while the board stays STILL!
+      walking = false;
+      render({ speakMove: true });
+    }
+
+    // ---- interactive step-by-step Coach line viewer (Show better / Show why)
+    // Calm pacing + HOLDS on the final position so nothing disappears before you understand it!
+    async function animateLine({ kind = 'best', fen, pv, title = 'Better line', lastMove = null, tone = 'good', maxPlies = 4 } = {}) {
       if (!fen || !pv?.length || destroyed) return;
+      stopWalk();
+      voice.stop(); // Never talk over visual line playback so audio & movement don't compete!
       const c = new Chess(fen);
-      const startBlack = fen.split(' ')[1] === 'b';
       let num = Number(fen.split(' ')[5]) || 1;
       const steps = [];
       for (const uci of pv.slice(0, maxPlies)) {
@@ -632,27 +811,26 @@ async function render(root, params, query) {
         if (!mv) break;
         const isW = mv.color === 'w';
         const prefix = isW ? `${num}.` : (steps.length === 0 ? `${num}…` : '');
-        steps.push({ uci, mv, label: `${prefix}${mv.san}`, check: c.inCheck() });
+        const fenBefore = steps.length ? steps[steps.length - 1].fenAfter : fen;
+        steps.push({ uci, mv, fenBefore, fenAfter: c.fen(), label: `${prefix}${mv.san}`, check: c.inCheck() });
         if (!isW) num++;
       }
       if (!steps.length) return;
 
       const token = ++stepToken;
-      mode = 'best';
-      const replayFn = () => animateLine({ fen, pv, title, lastMove, tone, maxPlies, autoBack, delayMs: 0 });
-      demoState = { running: true, title, tone, chips: steps.map((s) => s.label), activeIdx: -1, replay: replayFn };
+      mode = 'demo';
+      const replayFn = () => animateLine({ kind, fen, pv, title, lastMove, tone, maxPlies });
+      demoState = { kind, running: true, title, tone, startFen: fen, startLast: lastMove, steps, activeIdx: -1, replay: replayFn };
       renderDemoBar();
+      renderActions();
 
-      if (delayMs > 0) {
-        await sleep(delayMs);
-        if (destroyed || token !== stepToken) return;
-      }
-
+      // Step 1: orient cleanly on the starting position before any piece moves.
       board.clearAnnotations();
       board.setPosition(fen, { animate: true, lastMove });
-      await sleep(420);
+      await sleep(550);
       if (destroyed || token !== stepToken) return;
 
+      // Step 2: unhurried move-by-move glide (arrow preview → slide → absorb pause).
       for (let idx = 0; idx < steps.length; idx++) {
         if (destroyed || token !== stepToken) return;
         const st = steps[idx];
@@ -660,65 +838,61 @@ async function render(root, params, query) {
         renderDemoBar();
         board.setArrows([{ from: st.mv.from, to: st.mv.to, color: tone === 'bad' ? 'r' : (idx === 0 ? 'g' : 'b') }]);
         board.pulse(st.mv.from);
-        await sleep(360);
+        await sleep(520);
         if (destroyed || token !== stepToken) return;
         board.setArrows([]);
         const mv = board.playMove(splitUci(st.uci), { animate: true });
         if (!mv) break;
         sound.play(soundForMove(mv, st.check));
-        await sleep(idx === steps.length - 1 ? 880 : 620);
+        if (idx < steps.length - 1) await sleep(1050);
       }
 
       if (destroyed || token !== stepToken) return;
+      // Step 3: HOLD cleanly on the ending position so the user can study, tap any chip, step ‹/›, or return!
       demoState.running = false;
-      demoState.activeIdx = -1;
+      const lastSt = steps[steps.length - 1];
+      board.setArrows([{ from: lastSt.mv.from, to: lastSt.mv.to, color: tone === 'bad' ? 'r' : 'b', opacity: 0.65 }]);
       renderDemoBar();
-      if (autoBack) {
-        restoreCurrentBoard(true);
-        mode = 'browse';
-      }
     }
 
-    async function playBest() {
+    function playBest() {
       const m = moves[cur - 1];
       if (!m?.best?.pv?.length) return;
-      stopNarration();
-      await animateLine({
-        fen: m.fenBefore, pv: m.best.pv, title: `Better: ${m.best.san || ''}`.trim(),
+      animateLine({
+        kind: 'best', fen: m.fenBefore, pv: m.best.pv, title: `Better: ${m.best.san || ''}`.trim(),
         lastMove: cur > 1 ? [moves[cur - 2].uci.slice(0, 2), moves[cur - 2].uci.slice(2, 4)] : null,
-        tone: 'good', maxPlies: 5, autoBack: true,
+        tone: 'good', maxPlies: 4,
       });
     }
 
-    async function playRefutation() {
+    function playRefutation() {
       const m = moves[cur - 1];
       if (!m?.replyPv?.length) return;
-      stopNarration();
-      await animateLine({
-        fen: m.fenAfter, pv: m.replyPv, title: `Why ${m.san} slips`,
+      animateLine({
+        kind: 'why', fen: m.fenAfter, pv: m.replyPv, title: `Why ${m.san} slips`,
         lastMove: [m.uci.slice(0, 2), m.uci.slice(2, 4)],
-        tone: 'bad', maxPlies: 4, autoBack: true,
+        tone: 'bad', maxPlies: 3,
       });
     }
 
     function startRetry() {
       const m = moves[cur - 1];
       if (!m) return;
-      stopNarration();
+      stopWalk();
       stepToken++;
       demoState = null;
-      renderDemoBar();
       mode = 'retry';
+      renderDemoBar();
       board.clearAnnotations();
       board.setPosition(m.fenBefore, { animate: true, lastMove: cur > 1 ? [moves[cur - 2].uci.slice(0, 2), moves[cur - 2].uci.slice(2, 4)] : null });
       board.setInteractive(m.color === 'w' ? 'white' : 'black');
       const retryPrompt = `You played ${m.san} here. Can you find something stronger for ${m.color === 'w' ? 'White' : 'Black'}?`;
       setText('Find a better move', retryPrompt, { kind: m.kind, speech: retryPrompt });
       speak(retryPrompt);
-      setActions([
-        { label: 'Watch best', onClick: () => { mode = 'browse'; playBest(); } },
-        { label: 'Cancel', onClick: () => go(cur, { animate: true, autoDemo: false }) },
-      ]);
+      setKids(actions,
+        h('div', { class: 'rv-act-row' },
+          h('button', { class: 'btn btn-secondary btn-sm', onclick: () => playBest() }, icon('play', 14), 'Show better'),
+          h('button', { class: 'btn btn-secondary btn-sm', onclick: () => go(cur, { animate: true, speakMove: false }) }, 'Cancel')));
     }
 
     function onRetryMove({ from, to, promotion }) {
@@ -730,7 +904,6 @@ async function render(root, params, query) {
       const uci = mv.from + mv.to + (mv.promotion || '');
       board.setInteractive('none');
       const token = stepToken;
-      // Return true synchronously so the piece slides with 0ms input latency while Stockfish checks!
       setTimeout(() => checkRetryMove(m, mv, uci, to, token), 20);
       return true;
     }
@@ -759,110 +932,44 @@ async function render(root, params, query) {
         const t = `Yes! ${mv.san} is ${kind === 'best' ? 'the best move' : `${['a', 'e', 'i', 'o', 'u'].includes(k.label[0].toLowerCase()) ? 'an' : 'a'} ${k.label.toLowerCase()} move`}.${kind !== 'best' && m.best?.san ? ` The engine's top choice was ${m.best.san}.` : ''}`;
         setText('Well found', t, { kind, speech: t });
         speak(t);
-        setActions([
-          retryMode && retryList.some((p) => p !== cur) ? { label: 'Next mistake', kind: 'primary', onClick: () => nextMistake() } : null,
-          { label: 'Continue review', kind: retryMode ? 'secondary' : 'primary', onClick: () => go(cur, { animate: true, autoDemo: false }) },
-        ].filter(Boolean));
         mode = 'browse';
+        renderModeBanner();
+        setKids(actions,
+          h('div', { class: 'rv-act-row' },
+            retryMode && retryList.some((p) => p !== cur) ? h('button', { class: 'btn btn-primary btn-sm', onclick: () => nextMistake() }, 'Next mistake') : null,
+            h('button', { class: `btn btn-${retryMode ? 'secondary' : 'primary'} btn-sm`, onclick: () => go(cur, { animate: true, speakMove: false }) }, 'Continue review')));
       } else {
         sound.play('wrong');
         const t = uci === m.uci ? `That's the move from the game — ${m.san} was ${CLASSIFICATIONS[m.kind].label.toLowerCase()}. Try another.` : `${mv.san} isn't better${ev?.explanation?.text ? ` — ${ev.explanation.text.replace(/^[A-Z][a-z]+ — /, '')}` : '.'} Try again.`;
         setText('Not quite', t, { kind, speech: t });
         speak(t);
-        setActions([
-          { label: 'Try again', kind: 'primary', onClick: () => startRetry() },
-          { label: 'Watch best', onClick: () => playBest() },
-        ]);
+        setKids(actions,
+          h('div', { class: 'rv-act-row' },
+            h('button', { class: 'btn btn-primary btn-sm', onclick: () => startRetry() }, 'Try again'),
+            h('button', { class: 'btn btn-secondary btn-sm', onclick: () => playBest() }, icon('play', 14), 'Show better')));
       }
-    }
-
-    // ---- narration
-    function stopNarration() {
-      if (!narrating) return;
-      narrating = false;
-      narrateToken++;
-      voice.stop();
-      btnPlay.replaceChildren(icon('play'), h('span', 'Narrate'));
-    }
-    function toggleNarration() {
-      voice.unlock();
-      if (narrating) { stopNarration(); return; }
-      narrating = true;
-      speakOn = true;
-      btnSpeak.replaceChildren(icon('volume'), h('span', 'Voice'));
-      btnSpeak.classList.add('on');
-      btnPlay.replaceChildren(icon('pause'), h('span', 'Pause'));
-      runNarration(cur >= n ? 0 : cur);
-    }
-    async function say(text) {
-      return voice.readPause(text, { inline: true });
-    }
-    async function runNarration(from) {
-      const token = ++narrateToken;
-      const alive = () => !destroyed && narrating && token === narrateToken;
-      if (from === 0) {
-        go(0, { animate: false, autoDemo: false });
-        await say(describe(0).speech);
-        if (!alive()) return;
-      }
-      const keySet = new Set(rv.keyMoments || []);
-      const notablePlies = [];
-      for (let i = Math.max(1, from + (from === 0 ? 0 : 1)); i <= n; i++) {
-        const m = moves[i - 1];
-        if (keySet.has(i) || (m.color === me && (BAD.has(m.kind) || m.kind === 'brilliant' || m.kind === 'great'))) notablePlies.push(i);
-      }
-      if (notablePlies[0]) voice.prefetch(describe(notablePlies[0]).speech);
-      for (let i = Math.max(1, from + (from === 0 ? 0 : 1)); i <= n; i++) {
-        if (!alive()) return;
-        go(i, { animate: true, autoDemo: false });
-        const m = moves[i - 1];
-        const notable = keySet.has(i) || (m.color === me && (BAD.has(m.kind) || m.kind === 'brilliant' || m.kind === 'great'));
-        if (notable) {
-          const nextNotable = notablePlies.find((p) => p > i);
-          if (nextNotable) voice.prefetch(describe(nextNotable).speech);
-          const d = describe(i);
-          await sleep(420);
-          if (!alive()) return;
-          const speechPromise = say(d.speech);
-          // Visually animate the better move right on the board while Elias explains a mistake/miss.
-          if (BAD.has(m.kind) && m.best?.pv?.length && m.best.uci !== m.uci) {
-            await animateLine({
-              fen: m.fenBefore, pv: m.best.pv, title: `Better: ${m.best.san || ''}`.trim(),
-              lastMove: i > 1 ? [moves[i - 2].uci.slice(0, 2), moves[i - 2].uci.slice(2, 4)] : null,
-              tone: 'good', maxPlies: 3, autoBack: true,
-            });
-          }
-          await speechPromise;
-          if (!alive()) return;
-          await sleep(400);
-        } else {
-          await sleep(m.kind === 'book' ? 500 : 820);
-        }
-      }
-      if (!alive()) return;
-      const end = `That's the game. ${retryList.length ? `You had ${retryList.length} moment${retryList.length > 1 ? 's' : ''} worth retrying — tap Retry on them to practise.` : 'Nicely done — no serious mistakes to retry.'}`;
-      setText('End of review', end, { speech: end });
-      await say(end);
-      stopNarration();
     }
 
     const onKey = (e) => {
       if (e.target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
-      if (e.key === 'ArrowLeft') { e.preventDefault(); stopNarration(); go(cur - 1); }
-      else if (e.key === 'ArrowRight') { e.preventDefault(); stopNarration(); go(cur + 1); }
-      else if (e.key === 'Home') { e.preventDefault(); stopNarration(); go(0, { animate: false, autoDemo: false }); }
-      else if (e.key === 'End') { e.preventDefault(); stopNarration(); go(n, { animate: false, autoDemo: false }); }
-      else if (e.key === ' ') { e.preventDefault(); toggleNarration(); }
+      if (mode === 'demo' && demoState) {
+        if (e.key === 'ArrowLeft') { e.preventDefault(); jumpDemoStep(demoState.activeIdx - 1); return; }
+        if (e.key === 'ArrowRight') { e.preventDefault(); jumpDemoStep(demoState.activeIdx + 1); return; }
+        if (e.key === 'Escape') { e.preventDefault(); exitDemo(); return; }
+      }
+      if (e.key === 'ArrowLeft') { e.preventDefault(); stopWalk(); go(cur - 1); }
+      else if (e.key === 'ArrowRight') { e.preventDefault(); stopWalk(); go(cur + 1); }
+      else if (e.key === 'Home') { e.preventDefault(); stopWalk(); go(0, { animate: false, speakMove: false }); }
+      else if (e.key === 'End') { e.preventDefault(); stopWalk(); go(n, { animate: false, speakMove: false }); }
+      else if (e.key === ' ') { e.preventDefault(); if (walking) stopWalk(); else walkToNextKey(); }
     };
     window.addEventListener('keydown', onKey);
 
-    go(cur, { animate: false, autoDemo: !retryMode && !narrateMode });
+    go(cur, { animate: false, speakMove: !retryMode });
     if (retryMode && retryList.length) {
       cur = retryList[0];
-      go(cur, { animate: false, autoDemo: false });
+      go(cur, { animate: false, speakMove: false });
       startRetry();
-    } else if (narrateMode) {
-      runNarration(0);
     }
     view = () => {
       window.removeEventListener('keydown', onKey);
@@ -871,30 +978,17 @@ async function render(root, params, query) {
       screenEl.classList.remove('demoing', 'demoing-bad');
       stepPill.destroy();
       unsubStep();
-      narrateToken++;
+      walkToken++;
       stepToken++;
-      narrating = false;
+      walking = false;
       voice.stop();
       q.cancel();
       board.destroy();
     };
   }
 
-  function pvSan(fen, pv) {
-    const c = new Chess(fen);
-    const out = [];
-    for (const uci of pv) {
-      let mv = null;
-      try { mv = c.move(splitUci(uci)); } catch { mv = null; }
-      if (!mv) break;
-      out.push(mv.san);
-    }
-    return out;
-  }
-
   // ---------------------------------------------------------------- boot
-  if (rv && narrate) showStep({ ply: 0, narrateMode: true });
-  else showSummary();
+  showSummary();
 
   return () => {
     destroyed = true;
