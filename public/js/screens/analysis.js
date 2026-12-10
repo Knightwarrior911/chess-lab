@@ -160,15 +160,18 @@ async function render(root, params, query) {
 
   function go(i) {
     if (i < 0 || i > moves.length || i === cur) return;
-    const forwardOne = i === cur + 1;
+    const prev = cur;
+    const forwardOne = i === prev + 1;
     cur = i;
     const m = moves[cur - 1];
     if (forwardOne && m) {
-      board.setPosition(fenAt(cur - 1), { animate: false, lastMove: cur > 1 ? [moves[cur - 2].from, moves[cur - 2].to] : null });
+      if (board.fen !== fenAt(cur - 1)) {
+        board.setPosition(fenAt(cur - 1), { animate: false, lastMove: cur > 1 ? [moves[cur - 2].from, moves[cur - 2].to] : null });
+      }
       const mv = board.playMove(splitUci(m.uci), { animate: true });
       if (mv) sound.play(soundForMove(mv, board.game.inCheck()));
     } else {
-      board.setPosition(fenAt(cur), { animate: true, lastMove: m ? [m.from, m.to] : null });
+      board.setPosition(fenAt(cur), { animate: Math.abs(i - prev) <= 2, lastMove: m ? [m.from, m.to] : null });
     }
     afterPosition();
   }
@@ -380,10 +383,20 @@ async function render(root, params, query) {
     afterPosition();
   }
 
+  const onKey = (e) => {
+    if (e.target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
+    if (e.key === 'ArrowLeft') { e.preventDefault(); go(cur - 1); }
+    else if (e.key === 'ArrowRight') { e.preventDefault(); go(cur + 1); }
+    else if (e.key === 'Home') { e.preventDefault(); go(0); }
+    else if (e.key === 'End') { e.preventDefault(); go(moves.length); }
+  };
+  window.addEventListener('keydown', onKey);
+
   afterPosition();
 
   return () => {
     destroyed = true;
+    window.removeEventListener('keydown', onKey);
     explainPill?.destroy();
     searchToken++;
     explorerToken++;

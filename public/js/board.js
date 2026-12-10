@@ -76,6 +76,10 @@ export class Board {
     this._promoPending = false;
     this._timers = [];
     this._fadingOut = new Set();
+    this._activeAnims = new Set();
+    this._hoverSquare = null;
+    this._dragRect = null;
+    this._dropVisual = null; // { to, el, px, py } when user just dropped a piece onto `to`
 
     this._onPointerDown = this._onPointerDown.bind(this);
     this.resize = this.resize.bind(this);
@@ -180,6 +184,8 @@ export class Board {
       el._rankLabel.style.display = showRank ? '' : 'none';
       el._fileLabel.style.display = showFile ? '' : 'none';
     }
+    for (const anim of this._activeAnims) { try { anim.cancel(); } catch { /* done */ } }
+    this._activeAnims.clear();
     for (const [square, info] of this._pieces) {
       const { x, y } = this._squareXY(square);
       info.el.style.transition = 'none';
@@ -192,7 +198,11 @@ export class Board {
     this._renderArrows();
   }
 
-  resize() {
+  resize(force = false) {
+    const w = this.container.clientWidth || this.container.getBoundingClientRect().width;
+    if (!w) return;
+    const nextSize = Math.max(1, Math.floor(w / 8));
+    if (!force && nextSize === this.squareSize) return;
     this.layout();
   }
 
@@ -217,6 +227,10 @@ export class Board {
   _settleInstant() {
     for (const t of this._timers) clearTimeout(t);
     this._timers = [];
+    for (const anim of this._activeAnims) {
+      try { anim.cancel(); } catch { /* already finished */ }
+    }
+    this._activeAnims.clear();
     for (const el of this._fadingOut) el.remove();
     this._fadingOut.clear();
     for (const [square, info] of this._pieces) {
@@ -227,6 +241,22 @@ export class Board {
       info.el.style.zIndex = '';
       this._syncElImage(info.el, info.code);
     }
+  }
+
+  _runAnim(el, keyframes, opts, onDone) {
+    if (typeof el.animate === 'function') {
+      const anim = el.animate(keyframes, opts);
+      this._activeAnims.add(anim);
+      const cleanup = () => {
+        this._activeAnims.delete(anim);
+        onDone?.();
+      };
+      anim.onfinish = cleanup;
+      anim.oncancel = cleanup;
+      return anim;
+    }
+    onDone?.();
+    return null;
   }
 
   _hardRebuild(newMap) {
@@ -300,54 +330,64 @@ export class Board {
     }
     this._pieces = nextPieces;
 
-    // Animate: slides
+    // Animate: slides via GPU-composited Web Animations API (zero rAF jitter / frame skips).
+    const dropVis = this._dropVisual;
+    this._dropVisual = null;
     for (const s of slides) {
       const from = this._squareXY(s.from);
       const to = this._squareXY(s.to);
       const el = s.el;
+      const isJustDropped = dropVis && dropVis.el === el && dropVis.to === s.to;
       el.style.transition = 'none';
-      el.style.transform = `translate3d(${from.x}px,${from.y}px,0) scale(1)`;
       el.style.opacity = '1';
-      requestAnimationFrame(() => {
-        el.style.transition = `transform ${this.animationMs}ms cubic-bezier(.22,.9,.3,1)`;
-        el.style.transform = `translate3d(${to.x}px,${to.y}px,0) scale(1)`;
+      el.style.transform = `translate3d(${to.x}px,${to.y}px,0) scale(1)`;
+      el.style.zIndex = '20';
+      const startTransform = isJustDropped
+        ? `translate3d(${dropVis.px}px,${dropVis.py}px,0) scale(1.08)`
+        : `translate3d(${from.x}px,${from.y}px,0) scale(1)`;
+      const dur = isJustDropped ? 75 : this.animationMs;
+      this._runAnim(el, [
+        { transform: startTransform },
+        { transform: `translate3d(${to.x}px,${to.y}px,0) scale(1)` },
+      ], { duration: dur, easing: 'cubic-bezier(.22, 1, .36, 1)' }, () => {
+        el.style.zIndex = '';
       });
       if (s.promoteTo) {
         const t = setTimeout(() => {
           this._syncElImage(el, s.promoteTo);
-          el.style.transition = 'transform 140ms ease';
-          el.style.transform = `translate3d(${to.x}px,${to.y}px,0) scale(1.22)`;
-          const t2 = setTimeout(() => {
-            el.style.transition = 'transform 140ms ease';
-            el.style.transform = `translate3d(${to.x}px,${to.y}px,0) scale(1)`;
-          }, 140);
-          this._timers.push(t2);
-        }, this.animationMs);
+          this._runAnim(el, [
+            { transform: `translate3d(${to.x}px,${to.y}px,0) scale(1)` },
+            { transform: `translate3d(${to.x}px,${to.y}px,0) scale(1.2)`, offset: 0.45 },
+            { transform: `translate3d(${to.x}px,${to.y}px,0) scale(1)` },
+          ], { duration: 220, easing: 'ease-out' });
+        }, dur);
         this._timers.push(t);
       }
     }
-    // Animate: unmatched removals (captures etc.) — fade + shrink in place.
+    // Animate: unmatched removals (captures etc.) — crisp fade + shrink in place.
     for (const r of removed) {
       const { x, y } = this._squareXY(r.square);
       this._fadingOut.add(r.el);
-      r.el.style.transition = 'opacity 140ms ease, transform 140ms ease';
-      r.el.style.transform = `translate3d(${x}px,${y}px,0) scale(0.7)`;
-      r.el.style.opacity = '0';
-      const t = setTimeout(() => { r.el.remove(); this._fadingOut.delete(r.el); }, 150);
-      this._timers.push(t);
+      r.el.style.zIndex = '5';
+      this._runAnim(r.el, [
+        { transform: `translate3d(${x}px,${y}px,0) scale(1)`, opacity: 1 },
+        { transform: `translate3d(${x}px,${y}px,0) scale(0.72)`, opacity: 0 },
+      ], { duration: 130, easing: 'ease-out', fill: 'forwards' }, () => {
+        r.el.remove();
+        this._fadingOut.delete(r.el);
+      });
     }
-    // Animate: unmatched additions — fade + grow in place.
+    // Animate: unmatched additions — smooth fade + pop in place.
     for (const a of added) {
       const info = this._pieces.get(a.square);
       const { x, y } = this._squareXY(a.square);
       info.el.style.transition = 'none';
-      info.el.style.transform = `translate3d(${x}px,${y}px,0) scale(0.6)`;
-      info.el.style.opacity = '0';
-      requestAnimationFrame(() => {
-        info.el.style.transition = 'opacity 140ms ease, transform 140ms ease';
-        info.el.style.transform = `translate3d(${x}px,${y}px,0) scale(1)`;
-        info.el.style.opacity = '1';
-      });
+      info.el.style.transform = `translate3d(${x}px,${y}px,0) scale(1)`;
+      info.el.style.opacity = '1';
+      this._runAnim(info.el, [
+        { transform: `translate3d(${x}px,${y}px,0) scale(0.72)`, opacity: 0 },
+        { transform: `translate3d(${x}px,${y}px,0) scale(1)`, opacity: 1 },
+      ], { duration: 140, easing: 'cubic-bezier(.22, 1, .36, 1)' });
     }
   }
 
@@ -445,6 +485,8 @@ export class Board {
     this._closePromotionPicker();
     for (const t of this._timers) clearTimeout(t);
     this._timers = [];
+    for (const anim of this._activeAnims) { try { anim.cancel(); } catch { /* done */ } }
+    this._activeAnims.clear();
     if (this._ro) this._ro.disconnect();
     window.removeEventListener('resize', this.resize);
     this.boardEl.removeEventListener('pointerdown', this._onPointerDown);
@@ -574,6 +616,8 @@ export class Board {
   }
 
   _setHoverSquare(square) {
+    if (square === this._hoverSquare) return;
+    this._hoverSquare = square;
     this.hoverLayer.innerHTML = '';
     if (!square) return;
     const { x, y } = this._squareXY(square);
@@ -651,8 +695,23 @@ export class Board {
     const pointerId = e.pointerId;
     const startX = e.clientX, startY = e.clientY;
     const origin = this._squareXY(square);
+    const rect = this.boardEl.getBoundingClientRect();
     const el = info.el;
     let dragging = false;
+    let lastPx = origin.x;
+    let lastPy = origin.y;
+
+    const sqAt = (cx, cy) => {
+      const x = cx - rect.left, y = cy - rect.top;
+      const size = this.squareSize * 8;
+      if (x < 0 || y < 0 || x >= size || y >= size) return null;
+      const col = Math.min(7, Math.floor(x / this.squareSize));
+      const row = Math.min(7, Math.floor(y / this.squareSize));
+      let file, rank;
+      if (this._orientation === 'white') { file = col; rank = 7 - row; }
+      else { file = 7 - col; rank = row; }
+      return String.fromCharCode(97 + file) + (rank + 1);
+    };
 
     const onMove = (ev) => {
       if (ev.pointerId !== pointerId) return;
@@ -664,11 +723,10 @@ export class Board {
         el.style.transition = 'none';
         el.style.zIndex = '50';
       }
-      const rect = this.boardEl.getBoundingClientRect();
-      const px = ev.clientX - rect.left - this.squareSize / 2;
-      const py = ev.clientY - rect.top - this.squareSize / 2;
-      el.style.transform = `translate3d(${px}px,${py}px,0) scale(1.15)`;
-      this._setHoverSquare(this._squareFromClientXY(ev.clientX, ev.clientY));
+      lastPx = ev.clientX - rect.left - this.squareSize / 2;
+      lastPy = ev.clientY - rect.top - this.squareSize / 2;
+      el.style.transform = `translate3d(${lastPx}px,${lastPy}px,0) scale(1.14)`;
+      this._setHoverSquare(sqAt(ev.clientX, ev.clientY));
     };
     const onUp = (ev) => {
       if (ev.pointerId !== pointerId) return;
@@ -679,13 +737,19 @@ export class Board {
       if (dragging) {
         el.classList.remove('dragging');
         el.style.zIndex = '';
-        el.style.transition = 'none';
-        el.style.transform = `translate3d(${origin.x}px,${origin.y}px,0) scale(1)`;
-        const dropSquare = this._squareFromClientXY(ev.clientX, ev.clientY);
+        const dropSquare = sqAt(ev.clientX, ev.clientY);
         if (dropSquare && dropSquare !== square && this._legalMoves.some((m) => m.to === dropSquare)) {
+          // Settle directly from drop coordinates into dropSquare instead of snapping back to origin!
+          this._dropVisual = { to: dropSquare, el, px: lastPx, py: lastPy };
           this._trySubmitMove(square, dropSquare);
           return;
         }
+        el.style.transition = 'none';
+        el.style.transform = `translate3d(${origin.x}px,${origin.y}px,0) scale(1)`;
+        this._runAnim(el, [
+          { transform: `translate3d(${lastPx}px,${lastPy}px,0) scale(1.12)` },
+          { transform: `translate3d(${origin.x}px,${origin.y}px,0) scale(1)` },
+        ], { duration: 120, easing: 'cubic-bezier(.22, 1, .36, 1)' });
         this._clearSelection();
       }
     };
@@ -700,7 +764,7 @@ export class Board {
     const needsPromotion = candidates.some((m) => m.promotion);
     if (needsPromotion && !this.autoQueen) {
       this._showPromotionPicker(from, to, (piece) => {
-        if (!piece) { this._clearSelection(); return; }
+        if (!piece) { this._dropVisual = null; this._settleInstant(); this._clearSelection(); return; }
         this._finalizeMove(from, to, piece);
       });
     } else {
@@ -721,7 +785,11 @@ export class Board {
       ok = false;
     }
     this._busy = false;
-    if (ok === false) return;
+    if (ok === false) {
+      this._dropVisual = null;
+      this._settleInstant();
+      return;
+    }
     this.playMove({ from, to, promotion }, { animate: true });
   }
 

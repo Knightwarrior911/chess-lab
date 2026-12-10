@@ -845,6 +845,7 @@ a.card:active, button.card:active, .card.tap:active {
   touch-action: none;
   -webkit-user-select: none;
   user-select: none;
+  contain: layout style;
   box-shadow: 0 6px 22px rgba(20, 24, 30, .22), 0 0 0 1px rgba(20, 24, 30, .12);
 }
 .board-squares, .board-marks-layer, .board-dots-layer, .board-pieces-layer,
@@ -891,9 +892,10 @@ a.card:active, button.card:active, .card.tap:active {
   background-position: center;
   will-change: transform;
   cursor: grab;
-  filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, .22));
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
 }
-.piece.dragging { cursor: grabbing; filter: drop-shadow(0 10px 16px rgba(0, 0, 0, .42)); }
+.piece.dragging { cursor: grabbing; filter: drop-shadow(0 10px 16px rgba(0, 0, 0, .38)); }
 
 .hover-square { position: absolute; top: 0; left: 0; border: 3px solid rgba(255, 255, 255, .85); box-sizing: border-box; border-radius: 2px; }
 

@@ -110,31 +110,48 @@ export function capturedRow(fen, color, baseFen = START_FEN) {
   return [...imgs, mine > 0 ? h('span', { class: 'player-strip-diff' }, `+${mine}`) : null].filter(Boolean);
 }
 
-/** Horizontal move list. plies: [{san, kind?}], startFen decides numbering. */
+/** Horizontal move list. plies: [{san, kind?}], startFen decides numbering. Reuses DOM on cursor-only changes. */
 export function renderMoveList(el, plies, { startFen = START_FEN, current = plies.length, onSelect, showKinds = true } = {}) {
-  const startBlack = sideOf(startFen) === 'b';
-  let num = Number(startFen.split(' ')[5]) || 1;
-  const nodes = [];
-  let currentEl = null;
-  plies.forEach((p, i) => {
-    const white = startBlack ? i % 2 === 1 : i % 2 === 0;
-    if (white) nodes.push(h('span', { class: 'move-num' }, `${num}.`));
-    else if (i === 0) nodes.push(h('span', { class: 'move-num' }, `${num}...`));
-    const k = showKinds && p.kind ? CLASSIFICATIONS[p.kind] : null;
-    const node = h('button', {
-      class: `move-san${i + 1 === current ? ' current' : ''}`,
-      onclick: () => onSelect && onSelect(i + 1),
-    }, k ? h('span', { class: 'move-kind', style: { color: k.color } }, k.glyph) : null, p.san);
-    if (i + 1 === current) currentEl = node;
-    nodes.push(node);
-    if (!white) num++;
-  });
-  if (!plies.length) nodes.push(h('span', { class: 'move-num' }, 'No moves yet'));
-  el.replaceChildren(...nodes);
-  const target = currentEl;
+  const sig = `${startFen}|${showKinds ? 1 : 0}|${plies.map((p) => `${p.san}:${showKinds ? (p.kind || '') : ''}`).join(',')}`;
+  el._mlSelect = onSelect;
+  let target = null;
+  if (el._mlSig === sig && Array.isArray(el._mlBtns)) {
+    const prevIdx = el._mlCur;
+    if (prevIdx > 0 && el._mlBtns[prevIdx - 1]) el._mlBtns[prevIdx - 1].classList.remove('current');
+    if (current > 0 && el._mlBtns[current - 1]) {
+      target = el._mlBtns[current - 1];
+      target.classList.add('current');
+    }
+    el._mlCur = current;
+  } else {
+    const startBlack = sideOf(startFen) === 'b';
+    let num = Number(startFen.split(' ')[5]) || 1;
+    const nodes = [];
+    const btns = [];
+    plies.forEach((p, i) => {
+      const white = startBlack ? i % 2 === 1 : i % 2 === 0;
+      if (white) nodes.push(h('span', { class: 'move-num' }, `${num}.`));
+      else if (i === 0) nodes.push(h('span', { class: 'move-num' }, `${num}...`));
+      const k = showKinds && p.kind ? CLASSIFICATIONS[p.kind] : null;
+      const node = h('button', {
+        class: `move-san${i + 1 === current ? ' current' : ''}`,
+        onclick: () => el._mlSelect && el._mlSelect(i + 1),
+      }, k ? h('span', { class: 'move-kind', style: { color: k.color } }, k.glyph) : null, p.san);
+      if (i + 1 === current) target = node;
+      btns.push(node);
+      nodes.push(node);
+      if (!white) num++;
+    });
+    if (!plies.length) nodes.push(h('span', { class: 'move-num' }, 'No moves yet'));
+    el.replaceChildren(...nodes);
+    el._mlSig = sig;
+    el._mlBtns = btns;
+    el._mlCur = current;
+  }
+  const active = target;
   requestAnimationFrame(() => {
-    if (target) {
-      const left = target.offsetLeft - el.clientWidth / 2 + target.clientWidth / 2;
+    if (active) {
+      const left = active.offsetLeft - el.clientWidth / 2 + active.clientWidth / 2;
       el.scrollTo({ left: Math.max(0, left), behavior: 'smooth' });
     } else if (current === plies.length) {
       el.scrollLeft = el.scrollWidth;
@@ -944,11 +961,16 @@ function createGame(root, rawOpts, { rematch }) {
   function browse(i) {
     if (i < 0 || i > plies.length || i === viewPly) return;
     stopCoachDemo({ restore: false });
+    const prev = viewPly;
     viewPly = i;
     const p = plies[i - 1];
-    board.setPosition(fens[i], { animate: true, lastMove: p ? [p.from, p.to] : null });
-    if (i === plies.length && evals[i]) bar.set(evals[i]);
-    else if (evals[i]) bar.set(evals[i]);
+    if (i === prev + 1 && p && board.fen === fens[prev]) {
+      const mv = board.playMove({ from: p.from, to: p.to, promotion: p.uci.slice(4) || undefined }, { animate: true });
+      if (mv) sound.play(soundForMove(mv, board.game.inCheck()));
+    } else {
+      board.setPosition(fens[i], { animate: Math.abs(i - prev) <= 2, lastMove: p ? [p.from, p.to] : null });
+    }
+    if (evals[i]) bar.set(evals[i]);
     renderAll();
     refreshAnnotations();
   }

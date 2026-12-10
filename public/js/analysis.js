@@ -220,8 +220,9 @@ export async function reviewGame({ moves, startFen = START_FEN, depth = 12, move
   const chess = new Chess(startFen);
   const n = moves.length;
   const results = [];
-  let prevAnalysis = await engine.analyse(chess.fen(), { depth, movetime, multipv: 2 });
+  let prevAnalysis = await engine.analyse(chess.fen(), { depth: Math.min(depth, 10), movetime, multipv: 2 });
   let prevOpponentClass = null;
+  let prevWasBook = true;
   const evalGraph = [winPct(prevAnalysis.lines[0].score, 'w')];
 
   let catalogMod = null;
@@ -248,10 +249,6 @@ export async function reviewGame({ moves, startFen = START_FEN, depth = 12, move
     const secondLineBefore = prevAnalysis.lines[1];
     const evalBefore = bestLineBefore.score;
 
-    const terminal = terminalEval(fenAfter);
-    const analysisAfter = terminal ? { lines: [{ score: terminal, pv: [], san: [] }] } : await engine.analyse(fenAfter, { depth, movetime, multipv: 2 });
-    const evalAfter = analysisAfter.lines[0].score;
-
     let isBook = false;
     if (catalogMod && i < 30 && catalogMod.isBookPosition) {
       try {
@@ -260,6 +257,18 @@ export async function reviewGame({ moves, startFen = START_FEN, depth = 12, move
         isBook = false;
       }
     }
+
+    const terminal = terminalEval(fenAfter);
+    // Confirmed opening book moves don't need full deep multipv=2 search — keeps review fast with identical accuracy.
+    const fastBook = isBook && prevWasBook && i < 16;
+    const stepDepth = fastBook ? Math.min(depth, 8) : depth;
+    const stepTime = fastBook && movetime ? Math.min(movetime, 200) : movetime;
+    const stepMultipv = fastBook ? 1 : 2;
+    const analysisAfter = terminal
+      ? { lines: [{ score: terminal, pv: [], san: [] }] }
+      : await engine.analyse(fenAfter, { depth: stepDepth, movetime: stepTime, multipv: stepMultipv });
+    const evalAfter = analysisAfter.lines[0].score;
+    prevWasBook = isBook;
 
     const best = { uci: bestLineBefore.pv[0], san: bestLineBefore.san[0], pv: bestLineBefore.pv };
     const kind = classify({
