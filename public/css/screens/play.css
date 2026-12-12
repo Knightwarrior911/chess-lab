@@ -573,3 +573,71 @@
 .an-load textarea { width: 100%; min-height: 110px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 10px; color: var(--text); font-size: 16px; font-family: ui-monospace, Menlo, monospace; resize: vertical; }
 .an-menu { display: flex; flex-direction: column; gap: 8px; }
 .an-menu .btn { justify-content: flex-start; }
+
+/* ------------------------------------------- live 2-player multiplayer */
+.mp-lobby .mp-card { gap: 12px; }
+.mp-invite-card { border-color: var(--green); }
+.mp-invite-title { font-size: 18px; font-weight: 900; margin-top: 2px; }
+.mp-rejoin-card { border-color: rgba(95, 154, 62, .5); }
+.mp-code-input { text-transform: uppercase; letter-spacing: .12em; font-weight: 800; font-family: ui-monospace, Menlo, monospace; flex: 1; min-width: 0; }
+
+.mp-wait-panel { padding: 8px 12px 2px; flex-shrink: 0; }
+.mp-wait-panel[hidden] { display: none; }
+.mp-wait-card {
+  background: var(--panel);
+  border: 1px solid rgba(95, 154, 62, .45);
+  border-radius: var(--radius);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  text-align: center;
+}
+.mp-big-code {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 10px;
+  border-radius: 10px;
+  background: var(--surface);
+  border: 1px dashed var(--line-strong);
+  font-family: ui-monospace, Menlo, monospace;
+  font-size: 26px;
+  font-weight: 900;
+  letter-spacing: .12em;
+  color: var(--text);
+}
+.mp-big-code small {
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .02em;
+  color: var(--muted);
+}
+.mp-wait-actions { display: flex; gap: 8px; }
+
+.mp-offer-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 6px 10px 0;
+  padding: 8px 12px;
+  border-radius: 11px;
+  background: var(--green-soft);
+  border: 1px solid rgba(95, 154, 62, .35);
+  flex-shrink: 0;
+}
+.mp-offer-banner[hidden] { display: none; }
+.mp-offer-text { font-size: 13px; font-weight: 800; color: var(--text); }
+
+.mp-turn-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--green);
+  margin-left: 6px;
+  vertical-align: middle;
+}

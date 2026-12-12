@@ -10,6 +10,7 @@ import { voice } from '/js/voice.js';
 import { sound, soundForMove } from '/js/sound.js';
 import { navigate, back, buildPath } from '/js/router.js';
 import { getJSON } from '/js/screens/home.js';
+import { createPlanMode } from '/js/plan.js';
 
 // ------------------------------------------------------------------ shared helpers ---
 
@@ -411,11 +412,12 @@ async function renderLesson(root, { id }, query = {}) {
 
   // ---- DOM
   const titleEl = h('div', { class: 'screen-header-title' }, lesson.title);
+  const planBtn = h('button', { class: 'screen-header-btn', 'aria-label': 'Plan moves', title: 'Plan mode' }, icon('compass', 20));
   const speakerBtn = h('button', { class: 'screen-header-btn', 'aria-label': 'Replay voice', onclick: () => replayVoice() }, icon('volume'));
   const restartBtn = h('button', { class: 'screen-header-btn', 'aria-label': 'Restart lesson', onclick: () => restartLesson() }, icon('refresh'));
   const header = h('header', { class: 'screen-header' },
     h('button', { class: 'screen-header-back', 'aria-label': 'Back', onclick: () => back(unitPath) }, icon('back')),
-    titleEl, h('div', { class: 'screen-header-right' }, speakerBtn, restartBtn));
+    titleEl, h('div', { class: 'screen-header-right' }, planBtn, speakerBtn, restartBtn));
   const progFill = h('div', { class: 'lesson-progress-fill' });
   const progText = h('div', { class: 'lesson-progress-text' });
   const progress = h('div', { class: 'lesson-progress' }, h('div', { class: 'lesson-progress-bar' }, progFill), progText);
@@ -430,11 +432,37 @@ async function renderLesson(root, { id }, query = {}) {
   const extra = h('div', { class: 'lesson-extra' });
   const actions = h('div', { class: 'lesson-actions' });
   const panel = h('div', { class: 'lesson-panel' }, coachRow, extra, actions);
-  const stage = h('div', { class: 'lesson-stage' }, progress, h('div', { class: 'lesson-board-wrap' }, boardEl), panel);
-  const screen = h('div', { class: 'screen lesson-screen' }, header, stage);
-  root.append(screen);
-
+  const screen = h('div', { class: 'screen lesson-screen' });
   const board = new Board(boardEl, { fen: starts[0], interactive: 'none', ...boardSettings() });
+  const plan = createPlanMode({
+    board,
+    screenEl: screen,
+    onChange: (on) => { planBtn.classList.toggle('plan-active', on); },
+    getState: () => {
+      if (finished) return null;
+      const canPlay = !!(board.onMove && board._interactive && board._interactive !== 'none');
+      const commitColor = board._interactive === 'white' ? 'w' : board._interactive === 'black' ? 'b' : null;
+      const savedOnMove = board.onMove;
+      return {
+        fen: board.fen,
+        lastMove: board._lastMove ? [...board._lastMove] : null,
+        interactive: board._interactive,
+        onMove: savedOnMove,
+        canCommit: canPlay,
+        commitColor,
+        onCommit: (mv) => {
+          if (savedOnMove) {
+            const played = board.playMove({ from: mv.from, to: mv.to, promotion: mv.promotion }, { animate: true });
+            if (played) savedOnMove(mv);
+          }
+        },
+      };
+    },
+  });
+  planBtn.onclick = () => plan.toggle();
+  const stage = h('div', { class: 'lesson-stage' }, progress, plan.barEl, h('div', { class: 'lesson-board-wrap' }, boardEl), panel);
+  screen.append(header, stage);
+  root.append(screen);
 
   // ---- state
   const saved = lessonProgress(id);
@@ -474,6 +502,7 @@ async function renderLesson(root, { id }, query = {}) {
 
   function teardownStep() {
     token++;
+    if (plan.active) plan.exit({ restoreBoard: false });
     for (const t of timers) clearTimeout(t);
     timers.clear();
     if (play) { play.destroy(); play = null; }
@@ -888,6 +917,7 @@ async function renderLesson(root, { id }, query = {}) {
   goStep(startAt);
 
   return () => {
+    plan.destroy();
     voicePill.destroy();
     unsubVoice();
     teardownStep();

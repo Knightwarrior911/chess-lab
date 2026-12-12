@@ -12,6 +12,8 @@ import { getJSON, gameOutcome } from '/js/screens/home.js';
 import {
   evalBar, renderMoveList, boardSettings, engineQueue, evaluateWith, plyOfFen, setKids, splitUci, colorCode, budget,
 } from '/js/screens/game.js';
+import { recordMistakesFromReview } from '/js/screens/weaknesses.js';
+import { createPlanMode } from '/js/plan.js';
 import { svg } from '/js/ui.js';
 
 const memo = new Map(); // gameId -> full Review (session cache)
@@ -169,9 +171,10 @@ async function render(root, params, query) {
 
   const backBtn = h('button', { class: 'screen-header-back', 'aria-label': 'Back', onclick: () => back('/me/games') }, icon('back'));
   const titleEl = h('div', { class: 'screen-header-title', style: { marginRight: 0 } }, narrate ? 'Review with Coach' : 'Game Review');
+  const planBtn = h('button', { class: 'screen-header-btn', 'aria-label': 'Plan moves', title: 'Plan mode', hidden: true }, icon('compass', 20));
   const flipBtn = h('button', { class: 'screen-header-btn', 'aria-label': 'Flip board', hidden: true }, icon('flip'));
   const anBtn = h('button', { class: 'screen-header-btn', 'aria-label': 'Analysis board' }, icon('analysis'));
-  const header = h('header', { class: 'screen-header' }, backBtn, titleEl, h('div', { class: 'screen-header-right' }, flipBtn, anBtn));
+  const header = h('header', { class: 'screen-header' }, backBtn, titleEl, h('div', { class: 'screen-header-right' }, planBtn, flipBtn, anBtn));
   const content = h('div', { class: 'rv-content', style: { flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' } });
   const screenEl = h('div', { class: 'screen rv-screen' }, header, content);
   root.append(screenEl);
@@ -248,6 +251,7 @@ async function render(root, params, query) {
       opening: res.opening ? { eco: res.opening.eco, name: res.opening.name } : null,
       summary, graph: res.evalGraph.map((x) => Math.round(x)), kinds: res.moves.map((m) => m.kind), keyMoments: res.keyMoments,
     };
+    try { recordMistakesFromReview(game, res); } catch { /* non-fatal */ }
     store.update('games', (list) => (list || []).map((g) => (g.id === game.id ? { ...g, review } : g)));
     game.review = review;
   }
@@ -447,14 +451,43 @@ async function render(root, params, query) {
     });
     btnSpeak.classList.toggle('on', speakOn);
     const barEl = h('div', { class: 'play-bar' }, btnSummary, btnPrev, btnNext, btnWalk, btnSpeak);
-    const step = h('div', { class: 'rv-step' }, h('div', { class: 'rv-step-main' }, mini.el, boardRow, moveList, modeBanner), panel, barEl);
-    content.replaceChildren(step);
-
     const board = new Board(boardEl, {
       fen: cur ? moves[cur - 1].fenAfter : startFen, orientation: game.color, interactive: 'none', ...boardSettings(),
       onMove: (m) => onRetryMove(m),
     });
+    const plan = createPlanMode({
+      board,
+      screenEl,
+      onEnter: () => { stopWalk(); if (mode === 'demo') exitDemo({ animate: false }); },
+      onChange: (on) => { planBtn.classList.toggle('plan-active', on); },
+      getState: () => {
+        const m = moves[cur - 1];
+        const isRetry = mode === 'retry';
+        const baseFen = isRetry ? m.fenBefore : (m ? m.fenAfter : startFen);
+        const baseLast = isRetry
+          ? (cur > 1 ? [moves[cur - 2].uci.slice(0, 2), moves[cur - 2].uci.slice(2, 4)] : null)
+          : (m ? [m.uci.slice(0, 2), m.uci.slice(2, 4)] : null);
+        return {
+          fen: baseFen,
+          lastMove: baseLast,
+          interactive: isRetry ? (m.color === 'w' ? 'white' : 'black') : 'none',
+          onMove: (mv) => onRetryMove(mv),
+          canCommit: isRetry,
+          commitColor: isRetry ? m.color : null,
+          onCommit: (mv) => {
+            const played = board.playMove({ from: mv.from, to: mv.to, promotion: mv.promotion }, { animate: true });
+            if (played) onRetryMove(mv);
+          },
+          onRestore: () => { if (!isRetry) restoreCurrentBoard(false); },
+        };
+      },
+    });
+    const step = h('div', { class: 'rv-step' }, h('div', { class: 'rv-step-main' }, mini.el, plan.barEl, boardRow, moveList, modeBanner), panel, barEl);
+    content.replaceChildren(step);
+
     bar.orient(game.color);
+    planBtn.hidden = false;
+    planBtn.onclick = () => plan.toggle();
     flipBtn.hidden = false;
     flipBtn.onclick = () => { board.flip(); bar.orient(board.orientation); };
     requestAnimationFrame(() => board.resize(true));
@@ -973,6 +1006,10 @@ async function render(root, params, query) {
     }
     view = () => {
       window.removeEventListener('keydown', onKey);
+      plan.destroy();
+      planBtn.hidden = true;
+      planBtn.onclick = null;
+      planBtn.classList.remove('plan-active');
       flipBtn.hidden = true;
       flipBtn.onclick = null;
       screenEl.classList.remove('demoing', 'demoing-bad');

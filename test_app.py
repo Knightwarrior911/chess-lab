@@ -13,6 +13,7 @@ os.environ.update(
 )
 
 import app as chesslab  # noqa: E402
+import rooms  # noqa: E402
 import state  # noqa: E402
 
 HEADERS = {"Origin": ORIGIN, "X-Chess-Request": "1"}
@@ -22,11 +23,14 @@ class AppTests(unittest.TestCase):
     def setUp(self):
         self.folder = tempfile.TemporaryDirectory()
         self.original = state.LOCAL_PATH
+        self.original_rooms = rooms.LOCAL_ROOMS_DIR
         state.LOCAL_PATH = Path(self.folder.name) / "state-v1.json.gz"
+        rooms.LOCAL_ROOMS_DIR = Path(self.folder.name) / "rooms"
         self.client = chesslab.app.test_client()
 
     def tearDown(self):
         state.LOCAL_PATH = self.original
+        rooms.LOCAL_ROOMS_DIR = self.original_rooms
         self.folder.cleanup()
 
     def login(self, code=CODE):
@@ -200,6 +204,99 @@ class AppTests(unittest.TestCase):
         finally:
             chesslab.stream_tts_chunks = orig
             chesslab._tts_cache.clear()
+
+    def test_multiplayer_room_lifecycle(self):
+        # Cross-origin POST rejected even though /api/rooms is open without owner login
+        bad_origin = self.client.post("/api/rooms", json={"name": "Vinit"}, headers={"Origin": "https://evil.example", "X-Chess-Request": "1"}, base_url=ORIGIN)
+        self.assertEqual(bad_origin.status_code, 403)
+
+        # Create room without owner sign-in
+        r_create = self.client.post(
+            "/api/rooms",
+            json={"name": "Vinit", "color": "white", "tc": "5+0", "allowTakebacks": True},
+            headers=HEADERS,
+            base_url=ORIGIN,
+        )
+        self.assertEqual(r_create.status_code, 200)
+        c = r_create.get_json()
+        code = c["code"]
+        tok_w = c["token"]
+        self.assertEqual(len(code), 6)
+        self.assertEqual(c["color"], "w")
+        self.assertEqual(c["room"]["status"], "waiting")
+        self.assertNotIn("tokenHash", c["room"]["white"])
+
+        # Unchanged poll returns changed=False
+        r_poll = self.client.get(f"/api/rooms/{code}?v={c['room']['v']}", headers={"X-Room-Token": tok_w}, base_url=ORIGIN)
+        self.assertEqual(r_poll.status_code, 200)
+        self.assertFalse(r_poll.get_json()["changed"])
+
+        # Brother joins room as Black
+        r_join = self.client.post(f"/api/rooms/{code}/join", json={"name": "Brother"}, headers=HEADERS, base_url=ORIGIN)
+        self.assertEqual(r_join.status_code, 200)
+        j = r_join.get_json()
+        tok_b = j["token"]
+        self.assertEqual(j["color"], "b")
+        self.assertEqual(j["room"]["status"], "playing")
+
+        # 3rd player cannot join full room
+        r_full = self.client.post(f"/api/rooms/{code}/join", json={"name": "Intruder"}, headers=HEADERS, base_url=ORIGIN)
+        self.assertEqual(r_full.status_code, 409)
+
+        # Wrong-turn move rejected
+        r_wrong_turn = self.client.post(
+            f"/api/rooms/{code}/action",
+            json={"type": "move", "uci": "e7e5", "san": "e5", "fenAfter": "rnbqkbnr/pppp1ppp/8/4p3/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 2"},
+            headers={**HEADERS, "X-Room-Token": tok_b},
+            base_url=ORIGIN,
+        )
+        self.assertEqual(r_wrong_turn.status_code, 409)
+
+        # Invalid token rejected
+        r_bad_tok = self.client.post(
+            f"/api/rooms/{code}/action",
+            json={"type": "resign"},
+            headers={**HEADERS, "X-Room-Token": "wrong-token"},
+            base_url=ORIGIN,
+        )
+        self.assertEqual(r_bad_tok.status_code, 403)
+
+        # White plays 1. e4
+        fen_e4 = "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1"
+        r_m1 = self.client.post(
+            f"/api/rooms/{code}/action",
+            json={"type": "move", "uci": "e2e4", "san": "e4", "fenAfter": fen_e4},
+            headers={**HEADERS, "X-Room-Token": tok_w},
+            base_url=ORIGIN,
+        )
+        self.assertEqual(r_m1.status_code, 200)
+        self.assertEqual(r_m1.get_json()["room"]["turn"], "b")
+        self.assertEqual(len(r_m1.get_json()["room"]["moves"]), 1)
+
+        # Friendly takeback: White asks, Black accepts -> back to start position
+        r_tb1 = self.client.post(f"/api/rooms/{code}/action", json={"type": "takeback_offer"}, headers={**HEADERS, "X-Room-Token": tok_w}, base_url=ORIGIN)
+        self.assertEqual(r_tb1.status_code, 200)
+        r_tb2 = self.client.post(f"/api/rooms/{code}/action", json={"type": "takeback_accept"}, headers={**HEADERS, "X-Room-Token": tok_b}, base_url=ORIGIN)
+        self.assertEqual(r_tb2.status_code, 200)
+        self.assertEqual(r_tb2.get_json()["room"]["moves"], [])
+        self.assertEqual(r_tb2.get_json()["room"]["turn"], "w")
+
+        # Draw offer + decline, then Black resigns
+        self.client.post(f"/api/rooms/{code}/action", json={"type": "draw_offer"}, headers={**HEADERS, "X-Room-Token": tok_w}, base_url=ORIGIN)
+        r_dec = self.client.post(f"/api/rooms/{code}/action", json={"type": "draw_decline"}, headers={**HEADERS, "X-Room-Token": tok_b}, base_url=ORIGIN)
+        self.assertIsNone(r_dec.get_json()["room"]["drawOffer"])
+
+        r_res = self.client.post(f"/api/rooms/{code}/action", json={"type": "resign"}, headers={**HEADERS, "X-Room-Token": tok_b}, base_url=ORIGIN)
+        self.assertEqual(r_res.status_code, 200)
+        self.assertEqual(r_res.get_json()["room"]["status"], "over")
+        self.assertEqual(r_res.get_json()["room"]["result"], "1-0")
+
+        # Rematch creates linked room with swapped colors
+        r_rem = self.client.post(f"/api/rooms/{code}/action", json={"type": "rematch"}, headers={**HEADERS, "X-Room-Token": tok_w}, base_url=ORIGIN)
+        self.assertEqual(r_rem.status_code, 200)
+        rem = r_rem.get_json()
+        self.assertEqual(rem["extra"]["rematchColor"], "b")
+        self.assertEqual(rem["room"]["rematchCode"], rem["extra"]["rematchCode"])
 
 
 if __name__ == "__main__":

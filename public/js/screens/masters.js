@@ -13,6 +13,7 @@ import { miniBoard } from '/js/mini.js';
 import { getJSON } from '/js/screens/home.js';
 import { getCoach, boardSettings, moveSound, sleep, speakBounded } from '/js/screens/lesson.js';
 import { budget } from '/js/screens/game.js';
+import { createPlanMode } from '/js/plan.js';
 
 const masterReviewCache = new Map(); // gameId -> Review (session cache)
 
@@ -247,10 +248,11 @@ async function renderGame(root, { collection, gameId }, query) {
   function scaffold(title, rightBtns = []) {
     root.replaceChildren();
     showTabbar(false);
+    const planBtn = h('button', { class: 'screen-header-btn', 'aria-label': 'Plan moves', title: 'Plan mode' }, icon('compass', 20));
     const header = h('header', { class: 'screen-header' },
       h('button', { class: 'screen-header-back', 'aria-label': 'Back', onclick: () => setup() }, icon('back')),
       h('div', { class: 'screen-header-title' }, title),
-      h('div', { class: 'screen-header-right' }, rightBtns));
+      h('div', { class: 'screen-header-right' }, planBtn, ...rightBtns));
     const top = h('div', { class: 'masters-top' });
     const boardEl = h('div', { class: 'lesson-board' });
     const bubbleText = h('div', { class: 'lesson-bubble-text' });
@@ -261,10 +263,37 @@ async function renderGame(root, { collection, gameId }, query) {
     const bubble = h('div', { class: 'lesson-bubble' }, pill.el, bubbleText);
     const extra = h('div', { class: 'lesson-extra' });
     const actions = h('div', { class: 'lesson-actions' });
-    root.append(h('div', { class: 'screen lesson-screen masters-play' }, header,
-      h('div', { class: 'lesson-stage' }, top, h('div', { class: 'lesson-board-wrap' }, boardEl),
-        h('div', { class: 'lesson-panel' }, h('div', { class: 'lesson-coach', dataset: { coachInline: '1' } }, coachAv, bubble), extra, actions))));
+    const screenEl = h('div', { class: 'screen lesson-screen masters-play' });
     const board = new Board(boardEl, { fen: fens[0], interactive: 'none', ...boardSettings() });
+    const plan = createPlanMode({
+      board,
+      screenEl,
+      onChange: (on) => { planBtn.classList.toggle('plan-active', on); },
+      getState: () => {
+        const canPlay = !!(board.onMove && board._interactive && board._interactive !== 'none');
+        const commitColor = board._interactive === 'white' ? 'w' : board._interactive === 'black' ? 'b' : null;
+        const savedOnMove = board.onMove;
+        return {
+          fen: board.fen,
+          lastMove: board._lastMove ? [...board._lastMove] : null,
+          interactive: board._interactive,
+          onMove: savedOnMove,
+          canCommit: canPlay,
+          commitColor,
+          onCommit: (mv) => {
+            if (savedOnMove) {
+              const played = board.playMove({ from: mv.from, to: mv.to, promotion: mv.promotion }, { animate: true });
+              if (played) savedOnMove(mv);
+            }
+          },
+        };
+      },
+    });
+    planBtn.onclick = () => plan.toggle();
+    screenEl.append(header,
+      h('div', { class: 'lesson-stage' }, top, plan.barEl, h('div', { class: 'lesson-board-wrap' }, boardEl),
+        h('div', { class: 'lesson-panel' }, h('div', { class: 'lesson-coach', dataset: { coachInline: '1' } }, coachAv, bubble), extra, actions)));
+    root.append(screenEl);
     const say = (text, { kind = '', speak = true } = {}) => {
       spoken = text || '';
       bubbleText.replaceChildren(formatCoachText(spoken));
@@ -272,8 +301,8 @@ async function renderGame(root, { collection, gameId }, query) {
       if (speak && spoken) voice.speak(spoken, { inline: true });
     };
     const origDestroy = board.destroy.bind(board);
-    board.destroy = () => { pill.destroy(); unsub(); origDestroy(); };
-    return { header, top, board, say, extra, actions, replay: () => spoken && voice.speak(spoken, { inline: true }) };
+    board.destroy = () => { plan.destroy(); pill.destroy(); unsub(); origDestroy(); };
+    return { header, top, board, plan, say, extra, actions, replay: () => spoken && voice.speak(spoken, { inline: true }) };
   }
 
   // ---------------- Guess the move
@@ -384,7 +413,9 @@ async function renderGame(root, { collection, gameId }, query) {
       preanalyse(ply);
       say(`Your move. What did ${master} play here?`, { speak: log.length < 2 });
       board.setInteractive(sideColor === 'w' ? 'white' : 'black');
-      actions.replaceChildren(h('button', { class: 'btn btn-ghost', onclick: () => reveal(null) }, 'Reveal (0 pts)'),
+      actions.replaceChildren(
+        h('button', { class: 'btn btn-secondary', onclick: () => ui.plan.toggle() }, icon('compass', 17), 'Plan'),
+        h('button', { class: 'btn btn-ghost', onclick: () => reveal(null) }, 'Reveal (0 pts)'),
         h('button', { class: 'btn btn-ghost', onclick: () => summary() }, 'Finish'));
     }
 

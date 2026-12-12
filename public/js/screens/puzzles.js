@@ -13,6 +13,7 @@ import * as glicko from '/js/glicko.js';
 import { navigate, frame, headerButton, buildPath, back } from '/js/router.js';
 import { miniBoard, sparkline, lineChart } from '/js/mini.js';
 import { todayISO } from '/js/screens/home.js';
+import { createPlanMode } from '/js/plan.js';
 
 // ------------------------------------------------------------ constants ---
 
@@ -310,10 +311,11 @@ class Solver {
     this.phase = 'loading';
     const s = store.get('settings') || {};
     this.titleEl = h('div', { class: 'screen-header-title' }, cfg.title || 'Puzzle');
+    this.planBtn = cfg.rush ? null : h('button', { class: 'screen-header-btn', 'aria-label': 'Plan moves', title: 'Plan mode' }, icon('compass', 20));
     const header = h('header', { class: 'screen-header' },
       h('button', { class: 'screen-header-back', 'aria-label': 'Back', onclick: () => (cfg.onBack ? cfg.onBack() : back(cfg.backTo || '/puzzles')) }, icon('back')),
       this.titleEl,
-      h('div', { class: 'screen-header-right' }, cfg.headerRight || [], headerButton('flip', () => this.board.flip(), 'Flip board')));
+      h('div', { class: 'screen-header-right' }, cfg.headerRight || [], this.planBtn, headerButton('flip', () => this.board.flip(), 'Flip board')));
     this.dot = h('span', { class: 'pz-dot' });
     this.statusText = h('span', { class: 'pz-status-text' }, 'Loading puzzle\u2026');
     this.timerEl = h('span', { class: 'pz-timer' }, icon('clock', 15), h('span', '0:00'));
@@ -321,8 +323,7 @@ class Solver {
     this.boardEl = h('div', { class: 'pz-board' });
     this.feedback = h('div', { class: 'pz-feedback' });
     this.controls = h('div', { class: 'pz-controls' });
-    this.el = h('div', { class: 'screen pz-screen' }, header, cfg.topBar || null, this.status, this.boardEl, this.feedback, this.controls);
-    root.append(this.el);
+    this.el = h('div', { class: 'screen pz-screen' });
     this.board = new Board(this.boardEl, {
       interactive: 'none', showCoords: s.coords !== false, showLegal: s.legal !== false,
       // Never auto-queen on the puzzle board: a forced queen would make the
@@ -330,6 +331,46 @@ class Solver {
       autoQueen: false,
       onMove: (m) => { this.onUserMove(m); return false; },
     });
+    this.plan = cfg.rush ? null : createPlanMode({
+      board: this.board,
+      screenEl: this.el,
+      onEnter: () => this.stopTimer(),
+      onExit: ({ committed }) => {
+        if (!committed && this.phase === 'play') {
+          this.tStart = Date.now() - this.elapsed * 1000;
+          clearInterval(this.tick);
+          this.tick = setInterval(() => {
+            this.elapsed = (Date.now() - this.tStart) / 1000;
+            this.timerEl.lastChild.textContent = fmtTime(this.elapsed);
+          }, 250);
+        }
+      },
+      onChange: (on) => {
+        this.planBtn?.classList.toggle('plan-active', on);
+        this.renderControls();
+      },
+      getState: () => {
+        if (!this.chess || !['play', 'wrong', 'done'].includes(this.phase)) return null;
+        return {
+          fen: this.wrong ? this.wrong.fen : this.chess.fen(),
+          lastMove: this.wrong ? this.wrong.last : this.last,
+          interactive: this.phase === 'play' ? (this.userColor === 'w' ? 'white' : 'black') : 'none',
+          onMove: (m) => { this.onUserMove(m); return false; },
+          canCommit: this.phase === 'play' || this.phase === 'wrong',
+          commitColor: this.userColor,
+          onCommit: (mv) => {
+            if (this.phase === 'wrong') {
+              this.revertWrong();
+              this.phase = 'play';
+            }
+            this.onUserMove(mv);
+          },
+        };
+      },
+    });
+    if (this.planBtn) this.planBtn.onclick = () => this.plan?.toggle();
+    this.el.append(header, cfg.topBar || null, this.status, this.plan?.barEl || null, this.boardEl, this.feedback, this.controls);
+    root.append(this.el);
     this.renderControls();
   }
 
@@ -347,6 +388,7 @@ class Solver {
     this.disposed = true;
     this.clearTimers();
     clearInterval(this.tick);
+    this.plan?.destroy();
     this.hintPill?.destroy();
     this.hintPill = null;
     voice.stop();
@@ -356,6 +398,7 @@ class Solver {
   async loadNext() {
     this.clearTimers();
     clearInterval(this.tick);
+    if (this.plan?.active) this.plan.exit({ restoreBoard: false });
     this.phase = 'loading';
     this.statusText.textContent = 'Loading puzzle\u2026';
     this.board.setInteractive('none');
@@ -675,21 +718,28 @@ class Solver {
     const c = this.cfg;
     const btn = (label, ic, kind, onclick, disabled = false) => h('button', { class: `btn btn-${kind}`, onclick, disabled }, ic ? icon(ic, 18) : null, h('span', label));
     const next = () => btn(c.nextLabel?.() || 'Next', 'next', 'primary', () => (c.onNext ? c.onNext() : this.loadNext()));
+    if (this.plan?.active) {
+      this.controls.replaceChildren(btn('Back to puzzle', 'compass', 'secondary', () => this.plan.exit()));
+      return;
+    }
     const nodes = [];
     if (c.rush) {
       // Rush: no help.
     } else if (this.phase === 'play' || this.phase === 'intro' || this.phase === 'reply' || this.phase === 'loading') {
       const busy = this.phase !== 'play';
       nodes.push(btn(this.hintLevel === 0 ? 'Hint' : 'Show move', 'lightbulb', 'secondary', () => this.hint(), busy || this.hintLevel >= 2));
+      nodes.push(btn('Plan', 'compass', 'secondary', () => this.plan?.enter(), busy));
       nodes.push(btn('Solution', 'play', 'secondary', () => this.showSolution(), busy));
     } else if (this.phase === 'wrong') {
       nodes.push(btn('Retry', 'undo', 'secondary', () => this.retry()));
+      nodes.push(btn('Plan', 'compass', 'secondary', () => this.plan?.enter()));
       nodes.push(btn('Solution', 'play', 'secondary', () => this.showSolution()));
       if (!c.noNext) nodes.push(next());
     } else if (this.phase === 'solution') {
       nodes.push(btn('Showing solution\u2026', null, 'secondary', null, true));
     } else if (this.phase === 'done') {
       nodes.push(btn('Retry', 'refresh', 'secondary', () => this.retry()));
+      nodes.push(btn('Plan', 'compass', 'secondary', () => this.plan?.enter()));
       nodes.push(btn('Analyse', 'analysis', 'secondary', () => navigate(analysisPath(this.p))));
       if (c.doneExtras) nodes.push(...c.doneExtras(this.p));
       if (!c.noNext) nodes.push(next());
@@ -1382,7 +1432,7 @@ async function renderStats(root) {
     h('div', { class: 'section-title' }, 'Accuracy by theme'),
     segmented([{ value: 'weak', label: 'Weakest' }, { value: 'strong', label: 'Strongest' }, { value: 'most', label: 'Most played' }], sort, (v) => { sort = v; drawThemes(); }),
     themeBox,
-    weakest.length ? h('a', { class: 'btn btn-secondary btn-block pz-weak-btn', href: '#' + buildPath('/puzzles/practice', { themes: weakest.join(','), count: 10, title: 'My weak spots' }) }, icon('lightbulb', 18), h('span', 'Practise my weakest themes')) : null,
+    weakest.length ? h('a', { class: 'btn btn-secondary btn-block pz-weak-btn', href: '#/coach/weaknesses' }, icon('target', 18), h('span', 'Open Weakness Lab')) : null,
     h('div', { class: 'section-title' }, 'Puzzle Rush'),
     h('div', { class: 'stat-grid pz-grid-3' }, Object.entries(RUSH).map(([k, m]) => statTile(m.short, String(p.rush?.[k] || 0), 'best'))),
     rushHist.length ? h('div', { class: 'list pz-rush-hist' }, rushHist.map(([ms, m, sc]) => h('div', { class: 'list-item' },

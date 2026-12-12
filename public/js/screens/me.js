@@ -147,8 +147,19 @@ function renderGames(root) {
       ],
     });
   };
-  body.append(h('div', { class: 'filter-row' }, segmented([
-    { value: 'all', label: 'All' }, { value: 'bot', label: 'Bots' }, { value: 'coach', label: 'Coach' }, { value: 'opening', label: 'Openings' }, { value: 'drill', label: 'Drills' },
+  const allGames = store.get('games') || [];
+  const mistakeCta = allGames.length ? h('a', {
+    class: 'card',
+    href: '#/coach/weaknesses',
+    style: { display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '12px' },
+  },
+  h('span', { class: 'coach-action-icon', style: { marginBottom: 0 } }, icon('target', 20)),
+  h('div', { style: { flex: 1, minWidth: 0 } },
+    h('div', { class: 'list-item-title' }, 'Learn from your archive mistakes'),
+    h('div', { class: 'list-item-sub' }, 'Scan your games by weakness category and fix mistakes with Coach Elias')),
+  h('span', { class: 'list-item-chevron' }, icon('chevron', 18))) : null;
+  body.append(mistakeCta, h('div', { class: 'filter-row' }, segmented([
+    { value: 'all', label: 'All' }, { value: 'friend', label: 'Friends' }, { value: 'bot', label: 'Bots' }, { value: 'coach', label: 'Coach' }, { value: 'opening', label: 'Openings' },
   ], filter, (v) => { filter = v; draw(); })), list);
   draw();
 }

@@ -20,6 +20,7 @@ from flask import Flask, Response, abort, jsonify, request, send_from_directory,
 from werkzeug.exceptions import HTTPException
 
 import state
+import rooms
 
 try:
     import edge_tts
@@ -106,7 +107,7 @@ def protect():
             return jsonify(ok=False, error="Request must come from this app."), 403
         if request.headers.get("X-Chess-Request") != "1":
             return jsonify(ok=False, error="Invalid app request."), 403
-    if request.path in OPEN_PATHS or not request.path.startswith("/api/"):
+    if request.path in OPEN_PATHS or request.path.startswith("/api/rooms") or not request.path.startswith("/api/"):
         return None
     if not session.get("owner"):
         return jsonify(ok=False, error="Sign in to your private app."), 401
@@ -133,6 +134,11 @@ def security_headers(response):
 @app.errorhandler(state.StorageError)
 def storage_error(error):
     return jsonify(ok=False, error=str(error)), 409 if isinstance(error, state.StateConflict) else 503
+
+
+@app.errorhandler(rooms.RoomError)
+def room_error(error):
+    return jsonify(ok=False, error=str(error)), error.status
 
 
 @app.errorhandler(ValueError)
@@ -368,6 +374,65 @@ def tts():
     resp = Response(audio, mimetype="audio/mpeg")
     resp.headers["Cache-Control"] = "private, max-age=604800"
     return resp
+
+
+# ---- live 2-player multiplayer rooms ------------------------------------
+
+@app.post("/api/rooms")
+def api_room_create():
+    body = json_body()
+    code, token, color, room = rooms.create_room(
+        name=body.get("name", "Player 1"),
+        color=body.get("color", "random"),
+        tc_id=body.get("tc", "10+0"),
+        allow_takebacks=body.get("allowTakebacks", True),
+    )
+    return jsonify(
+        ok=True, code=code, token=token, color=color,
+        room=rooms.public_room(room, token), serverNow=rooms.now_ms(),
+    )
+
+
+@app.get("/api/rooms/<code>")
+def api_room_get(code):
+    room, _etag = rooms.load_room(code)
+    if room is None:
+        return jsonify(ok=False, error="Room not found."), 404
+    token = request.headers.get("X-Room-Token") or ""
+    since = request.args.get("v", type=int)
+    ts = rooms.now_ms()
+    if since is not None and room.get("v") == since:
+        return jsonify(ok=True, changed=False, serverNow=ts)
+    return jsonify(
+        ok=True, changed=True,
+        room=rooms.public_room(room, token), serverNow=ts,
+    )
+
+
+@app.post("/api/rooms/<code>/join")
+def api_room_join(code):
+    body = json_body()
+    token = request.headers.get("X-Room-Token") or body.get("token") or None
+    norm_code, out_token, color, room = rooms.join_room(
+        code, name=body.get("name", "Friend"), token=token,
+    )
+    return jsonify(
+        ok=True, code=norm_code, token=out_token, color=color,
+        room=rooms.public_room(room, out_token), serverNow=rooms.now_ms(),
+    )
+
+
+@app.post("/api/rooms/<code>/action")
+def api_room_action(code):
+    body = json_body()
+    token = request.headers.get("X-Room-Token") or body.get("token") or ""
+    room, extra = rooms.apply_action(code, token, body)
+    return jsonify(
+        ok=True,
+        room=rooms.public_room(room, token),
+        extra=extra or {},
+        serverNow=rooms.now_ms(),
+    )
 
 
 # ---- local static hosting (dev only; production is served by the CDN) ----

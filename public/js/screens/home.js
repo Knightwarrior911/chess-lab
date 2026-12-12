@@ -225,8 +225,10 @@ async function tipCard(cleanups, isDisposed) {
 
 function exploreDirectory() {
   const tiles = [
-    { href: '#/puzzles/rush/3', ic: 'flame', tone: 'amber', title: 'Puzzle Rush', sub: '3 min, 5 min & survival' },
+    { href: '#/play/friend', ic: 'users', tone: 'blue', title: 'Play a Friend', sub: 'Live 2-player on iPhones' },
+    { href: '#/coach/weaknesses', ic: 'target', tone: 'amber', title: 'Weakness Lab', sub: 'Fix archive mistakes & weak themes' },
     { href: '#/coach/drills', ic: 'flag', tone: '', title: 'Practical Drills', sub: 'Opening, middlegame & endgame' },
+    { href: '#/puzzles/rush/3', ic: 'flame', tone: 'amber', title: 'Puzzle Rush', sub: '3 min, 5 min & survival' },
     { href: '#/masters', ic: 'trophy', tone: 'gold', title: 'Master Games', sub: 'Guess the move classics' },
     { href: '#/openings/explorer', ic: 'compass', tone: 'blue', title: 'Explorer', sub: '81k master games book' },
     { href: '#/analysis', ic: 'analysis', tone: 'purple', title: 'Analysis Board', sub: 'Stockfish 19 + Coach' },

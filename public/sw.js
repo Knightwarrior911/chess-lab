@@ -1,17 +1,17 @@
 // Chess Lab service worker — offline-first shell + assets, network-first HTML,
 // never caches /api/ (progress sync must always hit the network or fail loudly).
 
-const VERSION = 'v15';
+const VERSION = 'v16';
 const CACHE = `chesslab-${VERSION}`;
 const PRECACHE_URLS = [
   '/',
   '/index.html',
-  '/css/app.css?v=15',
-  '/css/screens/shell.css?v=15',
-  '/css/screens/play.css?v=15',
-  '/css/screens/coach.css?v=15',
-  '/css/screens/puzzles.css?v=15',
-  '/css/screens/openings.css?v=15',
+  '/css/app.css?v=16',
+  '/css/screens/shell.css?v=16',
+  '/css/screens/play.css?v=16',
+  '/css/screens/coach.css?v=16',
+  '/css/screens/puzzles.css?v=16',
+  '/css/screens/openings.css?v=16',
   '/img/coach.svg',
   '/data/drills.json',
   '/data/lessons/index.json',
@@ -22,10 +22,11 @@ const PRECACHE_URLS = [
   '/js/engine/stockfish-19-lite-single.js',
   '/js/engine/stockfish-19-lite-single.wasm',
   '/js/vendor/chess.js',
-  '/js/main.js?v=15',
+  '/js/main.js?v=16',
   '/js/ui.js',
   '/js/store.js',
   '/js/board.js',
+  '/js/plan.js',
   '/js/voice.js',
   '/js/sound.js',
   '/js/engine.js',
@@ -48,6 +49,8 @@ const PRECACHE_URLS = [
   '/js/screens/masters.js',
   '/js/screens/puzzles.js',
   '/js/screens/openings.js',
+  '/js/screens/weaknesses.js',
+  '/js/screens/multiplayer.js',
 ];
 const NETWORK_FIRST_PREFIXES = ['/js/', '/css/'];
 const SWR_PREFIXES = ['/img/', '/icons/'];

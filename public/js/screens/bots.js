@@ -192,6 +192,13 @@ async function render(root, params, query) {
       h('div', { class: 'muted', style: { fontSize: '13px' } }, `Adapts to you (now ${store.get('coach.playRating') || 800}) and explains every move.`)),
     h('span', { class: 'list-item-chevron' }, icon('chevron', 18)));
 
+  const friendCard = h('a', { class: 'card bots-coach tap', href: '#/play/friend', style: { marginTop: '8px' } },
+    h('span', { class: 'wk-cat-icon priority', style: { width: '48px', height: '48px', borderRadius: '14px' } }, icon('users', 24)),
+    h('div', { style: { flex: 1, minWidth: 0 } },
+      h('div', { style: { fontWeight: 800 } }, 'Play a Friend (2 iPhones)'),
+      h('div', { class: 'muted', style: { fontSize: '13px' } }, 'Create a private room code or share an invite link to play live.')),
+    h('span', { class: 'list-item-chevron' }, icon('chevron', 18)));
+
   const sections = [];
   const cats = data.categories.slice().sort((a, b) => CATEGORY_ORDER.indexOf(a.id) - CATEGORY_ORDER.indexOf(b.id));
   for (const cat of cats) {
@@ -216,7 +223,7 @@ async function render(root, params, query) {
     );
   }
   renderHero();
-  body.append(hero, h('div', { class: 'section-title', style: { marginTop: '18px' } }, 'Coach'), coachCard, ...sections.filter(Boolean));
+  body.append(hero, h('div', { class: 'section-title', style: { marginTop: '18px' } }, 'Coach & Friends'), coachCard, friendCard, ...sections.filter(Boolean));
   // bring the selected tile into view inside its row (horizontal only)
   requestAnimationFrame(() => {
     const t = tiles.get(selected.id);

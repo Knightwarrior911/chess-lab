@@ -221,6 +221,9 @@ const openingsMod = await import('/js/screens/openings.js');
 const mastersMod = await import('/js/screens/masters.js');
 const analysisMod = await import('/js/screens/analysis.js');
 const homeMod = await import('/js/screens/home.js');
+const weaknessesMod = await import('/js/screens/weaknesses.js');
+const multiplayerMod = await import('/js/screens/multiplayer.js');
+const puzzlesMod = await import('/js/screens/puzzles.js');
 
 function findRoute(mod, routePath) {
   const r = mod.routes.find((x) => x.path === routePath);
@@ -346,4 +349,94 @@ test('Openings, Learn, Practice, Explorer, Master Games, Lessons, Analysis, and 
     if (typeof cleanup === 'function') cleanup();
     else if (cleanup && typeof cleanup.destroy === 'function') cleanup.destroy();
   }
+});
+
+test('Weakness Lab records archive mistakes, renders Coach diagnosis hub, and trains with Plan Mode & Show better/why', async () => {
+  const sampleGame = {
+    id: 'wk-smoke-1',
+    ms: Date.now(),
+    mode: 'coach',
+    opp: { id: 'coach', name: 'Coach Elias', elo: 800 },
+    color: 'white',
+    result: '0-1',
+    reason: 'checkmate',
+    moves: ['f3', 'e5', 'g4', 'Qh4#'],
+    tc: 'none',
+  };
+  store.set('games', [sampleGame]);
+  const added = weaknessesMod.recordMistakesFromReview(sampleGame, {
+    moves: [
+      {
+        ply: 3,
+        color: 'w',
+        san: 'g4',
+        uci: 'g2g4',
+        kind: 'blunder',
+        wpLoss: 0.9,
+        fenBefore: 'rnbqkbnr/pppp1ppp/8/4p3/8/5P2/PPPPP1PP/RNBQKBNR w KQkq - 0 2',
+        fenAfter: 'rnbqkbnr/pppp1ppp/8/4p3/6P1/5P2/PPPPP2P/RNBQKBNR b KQkq - 0 2',
+        best: { uci: 'e2e4', san: 'e4', pv: ['e2e4', 'g8f6'] },
+        replyPv: ['d8h4'],
+        explanation: { text: 'g4 walks right into checkmate on h4.' },
+      },
+    ],
+  });
+  assert.equal(added, 1);
+
+  // Hub mounts and shows diagnosis + categories + archive mistake
+  const rHub = findRoute(weaknessesMod, '/coach/weaknesses');
+  const hubRoot = new FakeNode('main');
+  const hubCleanup = await rHub.render(hubRoot, {}, {});
+  assert.ok(hubRoot.textContent.includes('Improvement categories'));
+  assert.ok(hubRoot.textContent.includes('Coach Elias'));
+  assert.ok(hubRoot.textContent.includes('g4'));
+  hubCleanup?.();
+
+  // Trainer mounts archive mistake, toggles Plan Mode, and runs Show better / Why
+  const rTrain = findRoute(weaknessesMod, '/coach/weaknesses/train');
+  const trainRoot = new FakeNode('main');
+  const trainCleanup = await rTrain.render(trainRoot, {}, { cat: 'archive' });
+  assert.ok(trainRoot.textContent.includes('Improving:'));
+  const planBtn = trainRoot.querySelectorAll('button').find((b) => b.textContent.trim() === 'Plan');
+  assert.ok(planBtn, 'Plan button should appear in Weakness Trainer');
+  planBtn.click();
+  assert.ok(trainRoot.textContent.includes('Planning'), 'Universal planning bar should appear');
+  const backPlan = trainRoot.querySelectorAll('button').find((b) => b.textContent.includes('Back to training'));
+  backPlan?.click();
+  const showBetter = trainRoot.querySelectorAll('button').find((b) => b.textContent.includes('Show better'));
+  assert.ok(showBetter, 'Show better button should exist');
+  showBetter.click();
+  trainCleanup?.();
+});
+
+test('Universal Plan Mode toggles cleanly in Drills, Puzzles, Openings Practice, and Multiplayer lobby mounts', async () => {
+  // Drill Plan Mode
+  const drillsData = JSON.parse(fs.readFileSync(path.join(PUBLIC_DIR, 'data/drills.json'), 'utf8'));
+  const firstMid = drillsData.drills.find((d) => d.category === 'middlegame');
+  const rDrills = findRoute(coachMod, '/coach/drills');
+  const dRoot = new FakeNode('main');
+  const dClean = await rDrills.render(dRoot, {}, { play: firstMid.id });
+  const dPlan = dRoot.querySelectorAll('button').find((b) => b.textContent.includes('Plan'));
+  assert.ok(dPlan, 'Plan button should exist in Drills');
+  dPlan.click();
+  assert.ok(dRoot.textContent.includes('Planning'), 'Planning bar should open in Drills');
+  dPlan.click();
+  dClean?.();
+
+  // Puzzles Plan Mode
+  const rPz = findRoute(puzzlesMod, '/puzzles/rated');
+  const pRoot = new FakeNode('main');
+  const pClean = await rPz.render(pRoot, {}, {});
+  await new Promise((r) => setTimeout(r, 60));
+  const pPlan = pRoot.querySelectorAll('button').find((b) => b.getAttribute?.('aria-label') === 'Plan moves' || b.textContent.includes('Plan'));
+  assert.ok(pPlan, 'Plan button should exist in Puzzles');
+  pClean?.();
+
+  // Multiplayer lobby mounts cleanly
+  const rMp = findRoute(multiplayerMod, '/play/friend');
+  const mRoot = new FakeNode('main');
+  const mClean = await rMp.render(mRoot, {}, {});
+  assert.ok(mRoot.textContent.includes('Create Private Room'));
+  assert.ok(mRoot.textContent.includes('Have a room code?'));
+  mClean?.();
 });

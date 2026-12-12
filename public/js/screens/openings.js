@@ -12,6 +12,7 @@ import { getJSON, estimateStrength } from '/js/screens/home.js';
 import { spokenSan } from '/js/explain.js';
 import { loadCatalog, identify, search as searchCatalog } from '/js/catalog.js';
 import { lookup, prefetch as prefetchExplorer } from '/js/explorer.js';
+import { createPlanMode } from '/js/plan.js';
 
 const DAY = 86400000;
 const DUE_SLACK = 2 * 3600000; // a line reviewed at 9pm is due again by 7pm the next day
@@ -732,12 +733,13 @@ function findLine(course, id) {
 
 function boardScreen(root, { title, back, right = [] }) {
   const f = frame(root, { title, back, right, bodyClass: 'op-play' });
+  const planSlot = h('div');
   const boardEl = h('div', { class: 'op-board' });
   const strip = h('div', { class: 'op-strip' });
   const panel = h('div', { class: 'op-panel' });
   const controls = h('div', { class: 'op-controls' });
-  f.body.append(h('div', { class: 'op-board-wrap' }, boardEl), strip, panel, controls);
-  return { f, boardEl, strip, panel, controls };
+  f.body.append(planSlot, h('div', { class: 'op-board-wrap' }, boardEl), strip, panel, controls);
+  return { f, planSlot, boardEl, strip, panel, controls };
 }
 
 function renderStrip(strip, sans, ply, onJump) {
@@ -767,9 +769,25 @@ async function renderLearn(root, params) {
     muteBtn.replaceChildren(icon(ui.learnMuted ? 'volume-off' : 'volume'));
     if (ui.learnMuted) voice.stop(); else speak(bubble.text);
   }, 'Coach voice');
+  const planBtn = h('button', { class: 'screen-header-btn', 'aria-label': 'Plan moves', title: 'Plan mode' }, icon('compass', 20));
   const flipBtn = headerButton('flip', () => board.flip(), 'Flip board');
-  const scr = boardScreen(root, { title: line.name, back: `/openings/course/${cid}`, right: [flipBtn, muteBtn] });
+  const scr = boardScreen(root, { title: line.name, back: `/openings/course/${cid}`, right: [planBtn, flipBtn, muteBtn] });
   const board = makeBoard(scr.boardEl, { orientation: course.side, interactive: 'none' });
+  const plan = createPlanMode({
+    board,
+    screenEl: root.firstElementChild,
+    onEnter: () => { pause(); },
+    onChange: (on) => { planBtn.classList.toggle('plan-active', on); },
+    getState: () => ({
+      fen: steps[ply]?.fen || START_FEN,
+      lastMove: ply > 0 ? [steps[ply].mv.from, steps[ply].mv.to] : null,
+      interactive: 'none',
+      onMove: null,
+      canCommit: false,
+    }),
+  });
+  planBtn.onclick = () => plan.toggle();
+  scr.planSlot.replaceWith(plan.barEl);
   const bubble = coachBubble(coach);
   const endActions = h('div', { class: 'op-end-actions' });
   const summaryEl = h('div');
@@ -903,6 +921,7 @@ async function renderLearn(root, params) {
   return () => {
     ++token;
     pause();
+    plan.destroy();
     bubble.destroy();
     voice.stop();
     board.destroy();
@@ -918,23 +937,48 @@ async function renderLearn(root, params) {
 async function practiceSession(root, { title, back, items: initialItems }) {
   const coach = await coachAvatar();
   let board = null;
+  const planBtn = h('button', { class: 'screen-header-btn', 'aria-label': 'Plan moves', title: 'Plan mode' }, icon('compass', 20));
   const flipBtn = headerButton('flip', () => board?.flip(), 'Flip board');
   const muteBtn = headerButton(ui.learnMuted ? 'volume-off' : 'volume', () => {
     ui.learnMuted = !ui.learnMuted;
     muteBtn.replaceChildren(icon(ui.learnMuted ? 'volume-off' : 'volume'));
     if (ui.learnMuted) voice.stop(); else if (bubble.text) voice.speak(bubble.text, { inline: true });
   }, 'Coach voice');
-  const scr = boardScreen(root, { title, back, right: [flipBtn, muteBtn] });
+  const scr = boardScreen(root, { title, back, right: [planBtn, flipBtn, muteBtn] });
   board = makeBoard(scr.boardEl, { interactive: 'none', onMove: (m) => onMove(m) });
+  const plan = createPlanMode({
+    board,
+    screenEl: root.firstElementChild,
+    onChange: (on) => { planBtn.classList.toggle('plan-active', on); },
+    getState: () => {
+      if (!steps.length || busy) return null;
+      const canPlay = !doneLine && isStudentPly(idx);
+      return {
+        fen: steps[idx]?.fen || START_FEN,
+        lastMove: idx > 0 ? [steps[idx].mv.from, steps[idx].mv.to] : null,
+        interactive: canPlay ? item.course.side : 'none',
+        onMove: (m) => onMove(m),
+        canCommit: canPlay,
+        commitColor: sColor,
+        onCommit: (mv) => {
+          const played = board.playMove({ from: mv.from, to: mv.to, promotion: mv.promotion }, { animate: true });
+          if (played) onMove(mv);
+        },
+      };
+    },
+  });
+  planBtn.onclick = () => plan.toggle();
+  scr.planSlot.replaceWith(plan.barEl);
   const status = h('div', { class: 'op-status' });
   scr.strip.replaceWith(status);
   const bubble = coachBubble(coach);
   const actions = h('div', { class: 'op-end-actions' });
   scr.panel.append(bubble.el, actions);
   const hintBtn = h('button', { class: 'op-ctl op-ctl-wide', onclick: () => hint() }, icon('lightbulb', 20), h('span', 'Hint'));
+  const planCtlBtn = h('button', { class: 'op-ctl op-ctl-wide', onclick: () => plan.toggle() }, icon('compass', 20), h('span', 'Plan'));
   const restartBtn = h('button', { class: 'op-ctl op-ctl-wide', onclick: () => startItem(cur) }, icon('refresh', 20), h('span', 'Restart'));
   const skipBtn = h('button', { class: 'op-ctl op-ctl-wide', onclick: () => skip() }, icon('next', 20), h('span', 'Skip'));
-  scr.controls.append(hintBtn, restartBtn, skipBtn);
+  scr.controls.append(hintBtn, planCtlBtn, restartBtn, skipBtn);
 
   let items = initialItems;
   let cur = 0;
@@ -972,6 +1016,7 @@ async function practiceSession(root, { title, back, items: initialItems }) {
 
   function startItem(k) {
     clearTimers();
+    if (plan.active) plan.exit({ restoreBoard: false });
     voice.stop();
     cur = k;
     item = items[k];
@@ -1158,6 +1203,7 @@ async function practiceSession(root, { title, back, items: initialItems }) {
 
   return () => {
     clearTimers();
+    plan.destroy();
     bubble.destroy();
     voice.stop();
     board.destroy();

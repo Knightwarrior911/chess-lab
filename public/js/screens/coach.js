@@ -11,6 +11,7 @@ import {
   LEVELS, levelName, loadIndex, flatLessons, lessonProgress, nextLesson, getCoach, boardSettings,
   PlaySession, GOAL_LABEL, starRow, sleep, moveSound,
 } from '/js/screens/lesson.js';
+import { createPlanMode } from '/js/plan.js';
 
 // ----------------------------------------------------------------------- helpers ---
 
@@ -114,9 +115,10 @@ async function renderCoach(root) {
 
   // Quick actions
   const lastGame = (store.get('games') || [])[0];
-  const weakPath = weak.length
-    ? buildPath('/puzzles/practice', { themes: weak.map((t) => t.key).join(','), count: 15, title: 'Your weakest themes' })
-    : buildPath('/puzzles/practice', { themes: 'hangingPiece,fork,mateIn1', count: 15, title: 'Tactics basics' });
+  const unfixedMistakes = Object.values(store.get('coach.mistakes') || {}).filter((m) => (m?.fixed || 0) < 2).length;
+  const weakSub = unfixedMistakes
+    ? `${unfixedMistakes} game mistake${unfixedMistakes === 1 ? '' : 's'} & weak themes`
+    : weak.length ? weak.map((t) => prettyTheme(t.key, names)).join(', ') : 'Archive mistakes & weak themes';
   const tile = (ic, title, sub, onclick, cls = '') => h('button', { class: `coach-action ${cls}`, onclick },
     h('span', { class: 'coach-action-icon' }, icon(ic, 22)),
     h('span', { class: 'coach-action-title' }, title),
@@ -130,7 +132,7 @@ async function renderCoach(root) {
       }, lastGame ? '' : 'dim'),
       tile('flag', 'Drills', 'Opening, middlegame & endgame', () => navigate('/coach/drills')),
       tile('trophy', 'Master Games', 'Guess the move', () => navigate('/masters')),
-      tile('puzzle', 'Practice my weaknesses', weak.length ? weak.map((t) => prettyTheme(t.key, names)).join(', ') : 'Solve puzzles to find them', () => navigate(weakPath))));
+      tile('target', 'Practice my weaknesses', weakSub, () => navigate('/coach/weaknesses'))));
 
   // Learning path
   body.append(h('div', { class: 'section-title' }, 'Learning path'));
@@ -399,10 +401,12 @@ function renderDrillPlay(root, drills, key) {
   let demoToken = 0;
   let dead = false;
 
+  const planHeaderBtn = h('button', { class: 'screen-header-btn', 'aria-label': 'Plan moves', title: 'Plan mode' }, icon('compass', 20));
   const header = h('header', { class: 'screen-header' },
     h('button', { class: 'screen-header-back', 'aria-label': 'Back', onclick: () => back('/coach/drills') }, icon('back')),
     h('div', { class: 'screen-header-title' }, d.title),
     h('div', { class: 'screen-header-right' },
+      planHeaderBtn,
       headerButton('flip', () => board.flip(), 'Flip board'),
       headerButton('volume', () => currentText && voice.speak(currentText, { inline: true }), 'Replay voice')));
   const info = h('div', { class: 'lesson-play-info' });
@@ -414,13 +418,37 @@ function renderDrillPlay(root, drills, key) {
   const drillAv = avatar('/img/coach.svg', 44);
   const coachRow = h('div', { class: 'lesson-coach', dataset: { coachInline: '1' } }, drillAv, bubble);
   const unsubDrill = voice.subscribe((st) => drillAv.classList.toggle('speaking', st.speaking && st.text === currentText));
-  root.append(h('div', { class: 'screen lesson-screen drill-screen' }, header,
+  const screenEl = h('div', { class: 'screen lesson-screen drill-screen' });
+  const board = new Board(boardEl, { fen: d.fen, interactive: 'none', ...boardSettings() });
+  const plan = createPlanMode({
+    board,
+    screenEl,
+    onEnter: () => { demoToken++; },
+    onChange: (on) => { planHeaderBtn.classList.toggle('plan-active', on); },
+    getState: () => {
+      if (!session?.chess || session.busy) return null;
+      return {
+        fen: session.chess.fen(),
+        lastMove: board._lastMove ? [...board._lastMove] : null,
+        interactive: session.ended ? 'none' : (session.student === 'w' ? 'white' : 'black'),
+        onMove: (m) => session._onStudentMove(m),
+        canCommit: !session.ended && !session.busy,
+        commitColor: session.student,
+        onCommit: (mv) => {
+          const played = board.playMove({ from: mv.from, to: mv.to, promotion: mv.promotion }, { animate: true });
+          if (played) session._onStudentMove(mv);
+        },
+      };
+    },
+  });
+  planHeaderBtn.onclick = () => plan.toggle();
+  screenEl.append(header,
     h('div', { class: 'lesson-stage' },
       h('div', { class: 'drill-goal' }, h('span', { class: `pill goal-${d.goal}` }, GOAL_LABEL[d.goal] || d.goal), h('span', { class: 'drill-goal-text' }, d.description || '')),
+      plan.barEl,
       h('div', { class: 'lesson-board-wrap' }, boardEl),
-      h('div', { class: 'lesson-panel' }, coachRow, info, actions))));
-
-  const board = new Board(boardEl, { fen: d.fen, interactive: 'none', ...boardSettings() });
+      h('div', { class: 'lesson-panel' }, coachRow, info, actions)));
+  root.append(screenEl);
   const say = (text, kind = '', speak = true) => {
     currentText = text || '';
     bubbleText.replaceChildren(formatCoachText(currentText));
@@ -516,16 +544,18 @@ function renderDrillPlay(root, drills, key) {
     undoBtn.disabled = !session.canUndo();
     actions.replaceChildren(
       hintBtn,
+      btn([icon('compass', 18), 'Plan'], () => plan.toggle()),
       undoBtn,
       btn([icon('refresh', 18), 'Restart'], () => begin()),
-      btn([icon('flag', 18), 'Give up'], () => { demoToken++; session.giveUp(); }, 'ghost'));
+      btn([icon('flag', 18), 'Give up'], () => { demoToken++; if (plan.active) plan.exit({ restoreBoard: false }); session.giveUp(); }, 'ghost'));
   };
-  function begin() { demoToken++; hintBusy = false; say(intro); session.start(); playing(); }
+  function begin() { demoToken++; if (plan.active) plan.exit({ restoreBoard: false }); hintBusy = false; say(intro); session.start(); playing(); }
   begin();
 
   return () => {
     dead = true;
     demoToken++;
+    plan.destroy();
     drillPill.destroy();
     unsubDrill();
     session.destroy();

@@ -5,7 +5,7 @@ import { sound } from '/js/sound.js';
 import { voice } from '/js/voice.js';
 import { currentPath, onRouteChange, parse, navigate } from '/js/router.js';
 
-const SCREENS = ['home', 'me', 'bots', 'game', 'review', 'analysis', 'coach', 'lesson', 'masters', 'puzzles', 'openings'];
+const SCREENS = ['home', 'me', 'bots', 'game', 'review', 'analysis', 'coach', 'lesson', 'masters', 'puzzles', 'openings', 'weaknesses', 'multiplayer'];
 const TABS = [
   { id: 'home', label: 'Home', icon: 'home', path: '/' },
   { id: 'coach', label: 'Coach', icon: 'coach', path: '/coach' },
