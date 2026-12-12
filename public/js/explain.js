@@ -452,15 +452,27 @@ export function describePosition(fen, score) {
   if (openFiles.length) items.push({ label: 'Open files', value: openFiles.join(', ') });
 
   const sentences = [];
-  sentences.push(matDiff === 0 ? 'Material is level.' : `${matDiff > 0 ? 'White' : 'Black'} is up ${(Math.abs(matDiff) / 100).toFixed(1)} point(s) of material.`);
+  sentences.push(matDiff === 0
+    ? 'Material is level right now.'
+    : `${matDiff > 0 ? 'White' : 'Black'} is ahead by ${(Math.abs(matDiff) / 100).toFixed(1)} in material.`);
   sentences.push(`${kingSafety}.`);
-  if (devW !== devB) sentences.push(`${devW > devB ? 'White' : 'Black'} is ahead in development.`);
+  if (devW !== devB) {
+    sentences.push(`${devW > devB ? 'White' : 'Black'} has more pieces out in the fight.`);
+  }
   if (pawnReport.notes.length) sentences.push(pawnReport.summary);
   if (bishopPair) sentences.push(bishopPair);
-  if (openFiles.length) sentences.push(`The ${openFiles.join(' and ')} ${openFiles.length > 1 ? 'are' : 'is'} open — rooks belong there.`);
+  if (openFiles.length) {
+    sentences.push(`Notice the open ${openFiles.join(' and ')} — that's prime real estate for the rooks.`);
+  }
   if (score) {
-    const wp = Math.round(scoreToWin(score));
-    sentences.push(`The engine currently favors ${wp >= 50 ? 'White' : 'Black'} (${formatScore(score)}).`);
+    const wpVal = Math.round(scoreToWin(score));
+    if (wpVal >= 45 && wpVal <= 55) {
+      sentences.push(`Overall, this is dead even (${formatScore(score)}) — it's anyone's game.`);
+    } else if (wpVal >= 72 || wpVal <= 28) {
+      sentences.push(`${wpVal >= 50 ? 'White' : 'Black'} is clearly in the driver's seat here (${formatScore(score)}).`);
+    } else {
+      sentences.push(`I'd give a slight edge to ${wpVal >= 50 ? 'White' : 'Black'} here (${formatScore(score)}).`);
+    }
   }
   return { text: sentences.join(' '), items };
 }
@@ -476,7 +488,7 @@ export function threats(fen) {
     const checkers = king ? chess.attackers(king, opponent) : [];
     const names = checkers.map((sq) => `${pieceName(chess.get(sq).type)} on ${sq}`).join(' and ');
     return {
-      text: `You are in check from the ${names} — first get your king out of check.`,
+      text: `First things first — you're in check from the ${names}. Get your king to safety before anything else.`,
       arrows: checkers.map((sq) => ({ from: sq, to: king, color: 'r' })),
       marks: king ? [{ square: king, color: 'r' }] : [],
     };
@@ -500,12 +512,16 @@ export function threats(fen) {
   const hangingPieces = hanging(fen, mover);
   let text, arrows = [], marks = [], threatUci = null;
   if (mateThreat) {
-    text = `Danger — if ${colorWord(opponent)} got to move again, ${mateThreat.san} would be checkmate. Make sure your next move stops it.`;
+    text = `Red alert! If ${colorWord(opponent)} gets a free turn, ${mateThreat.san} is checkmate. Let's shut that down right away.`;
     arrows = [{ from: mateThreat.from, to: mateThreat.to, color: 'r' }];
     threatUci = mateThreat.from + mateThreat.to + (mateThreat.promotion || '');
   } else if (hangingPieces.length) {
     const h = hangingPieces[0];
-    text = `Watch out — your ${pieceName(h.piece)} on ${h.square} is hanging; ${colorWord(opponent)} can win it.`;
+    text = pick([
+      `Heads up — your ${pieceName(h.piece)} on ${h.square} is loose, and ${colorWord(opponent)} is ready to snatch it.`,
+      `Careful here — ${colorWord(opponent)} has eyes on your ${pieceName(h.piece)} on ${h.square}. Make sure it's safe.`,
+      `Watch your ${pieceName(h.piece)} on ${h.square} — it's hanging right now and ${colorWord(opponent)} can win it.`,
+    ], fen);
     marks = hangingPieces.map((hp) => ({ square: hp.square, color: 'r' }));
     const capturer = leastValuableAttacker(nullChess, h.square, opponent);
     if (capturer) {
@@ -516,7 +532,11 @@ export function threats(fen) {
       }
     }
   } else {
-    text = 'No immediate threats against you right now.';
+    text = pick([
+      "You're safe for the moment — no immediate threats on the board, so focus on your own plan.",
+      "Nothing's hanging right now. Take a breath and look for how to improve your worst piece.",
+      "No urgent fire to put out here — you've got time to build your position.",
+    ], fen);
   }
   return { text, arrows, marks, threatUci };
 }
@@ -531,27 +551,41 @@ export function hints(fen, best) {
   const moveObj = tryMove(new Chess(fen), best.uci);
   const reason = moveObj ? goodMoveReason(fen, moveObj, best.pv || [best.uci], best.score) : null;
 
-  let idea = 'There is a strong move here. Start with checks, captures and threats.';
-  if (reason?.tag === 'mate') idea = reason.n === 1 ? "There's a checkmate on the board!" : `You have a forced mate in ${reason.n}. Look for forcing moves.`;
-  else if (reason?.tag === 'fork') idea = 'Look for a fork that hits two pieces at once.';
-  else if (reason?.tag === 'pin') idea = 'Look for a pin along a line toward the king or queen.';
-  else if (reason?.tag === 'skewer') idea = 'Look for a skewer: attack a big piece with something behind it.';
-  else if (reason?.tag === 'wins') idea = 'You can win material here.';
-  else if (reason?.tag === 'save') idea = 'One of your pieces is in danger. Deal with it first.';
-  else if (reason?.tag === 'defend') idea = 'Something of yours is loose. Make sure everything is protected.';
-  else if (reason?.tag === 'threat') idea = 'Look for a move that creates a threat your opponent must answer.';
-  else if (reason?.tag === 'castle') idea = 'Think about king safety.';
-  else if (reason?.tag === 'develop') idea = 'Bring another piece into the game.';
-  else if (reason?.tag === 'centre') idea = 'Fight for the centre.';
-  else if (reason?.tag === 'passer') idea = 'Your passed pawn wants to move.';
-  else if (reason?.tag === 'king') idea = 'In the endgame, your king is a fighting piece.';
-  else if (reason?.tag === 'rookfile') idea = 'Find an open line for a rook.';
-  else if (moveObj?.san.includes('+')) idea = 'There is a powerful check available.';
+  let idea = pick([
+    'Pause and scan the board — start with checks, captures, and threats.',
+    "There's a really nice move hiding here. Check your forcing options first.",
+    'Take a quick look at your most active pieces — one of them has a strong job to do.',
+  ], fen);
+  if (reason?.tag === 'mate') idea = reason.n === 1 ? "Ooh — there's a checkmate right on the board! Can you spot it?" : `You've got a forced mate in ${reason.n} here. Follow the forcing checks!`;
+  else if (reason?.tag === 'fork') idea = 'Look closely — you can set up a fork hitting two targets at once.';
+  else if (reason?.tag === 'pin') idea = 'Notice how their pieces line up? Look for a pin toward the king or queen.';
+  else if (reason?.tag === 'skewer') idea = 'Check the lines — there is a nasty skewer waiting here.';
+  else if (reason?.tag === 'wins') idea = "You've got a chance to win material here. Look at what's loose.";
+  else if (reason?.tag === 'save') idea = "Hold on — one of your pieces is in hot water. Rescue it first.";
+  else if (reason?.tag === 'defend') idea = "Something in your camp is unprotected. Shore it up before attacking.";
+  else if (reason?.tag === 'threat') idea = 'Look for an active move that asks your opponent a tough question.';
+  else if (reason?.tag === 'castle') idea = "Your king's still sitting in the middle — think about king safety.";
+  else if (reason?.tag === 'develop') idea = 'You still have a piece asleep on the back rank — invite it to the party.';
+  else if (reason?.tag === 'centre') idea = 'Take charge of the centre squares here.';
+  else if (reason?.tag === 'passer') idea = "That passed pawn is itching to march — give it a push!";
+  else if (reason?.tag === 'king') idea = "It's endgame time — don't be shy, bring your king into the fight.";
+  else if (reason?.tag === 'rookfile') idea = 'Rooks love open highways — see an open file you can grab?';
+  else if (moveObj?.san.includes('+')) idea = "There's a sharp check available here — see which one causes real trouble.";
+
+  const nudge2 = pick([
+    `Take a closer look at your ${pieceLabel} on ${from}.`,
+    `What if you put your ${pieceLabel} on ${from} to work?`,
+    `Your ${pieceLabel} on ${from} is the star of this position.`,
+  ], fen + from);
+
+  const reveal3 = moveObj
+    ? (reason ? `I'd go with ${moveObj.san} — it ${reason.text}.` : `Try ${moveObj.san} here.`)
+    : `Play ${best.san || best.uci} here.`;
 
   return [
     { text: idea, marks: [] },
-    { text: `Think about your ${pieceLabel} on ${from}.`, marks: [{ square: from, color: 'y' }] },
-    { text: moveObj ? `${moveObj.san}${reason ? ` — it ${reason.text}` : ''}.` : `Play ${best.san || best.uci}.`, marks: [{ square: from, color: 'y' }], arrows: [{ from, to, color: 'g' }] },
+    { text: nudge2, marks: [{ square: from, color: 'y' }] },
+    { text: reveal3, marks: [{ square: from, color: 'y' }], arrows: [{ from, to, color: 'g' }] },
   ];
 }
 
@@ -866,13 +900,60 @@ function badMoveReason(fenBefore, moveObj, replyPv, evalAfter) {
 }
 
 const OPENERS = {
-  best: ['Exactly.', "That's the move.", 'Perfect.', 'Spot on.', 'Best move.'],
-  excellent: ['Excellent.', 'Very good.', 'Strong move.', 'Nice.'],
-  good: ['Good.', 'Fine move.', 'Reasonable.', 'Solid.'],
-  book: ["That's book.", 'Book move.', 'A main-line move.', 'Known theory.'],
-  inaccuracy: ['Not the most accurate.', 'Slightly inaccurate.', 'Hmm, there was better.'],
-  mistake: ["That's a mistake.", 'Careful.', 'A mistake.'],
-  blunder: ['Ouch.', 'Oh no.', "That's a blunder."],
+  best: [
+    'Oh, lovely!',
+    "That's the one!",
+    'Spot on!',
+    "Now you're talking.",
+    'Textbook!',
+    'Sharp eye!',
+    'Nailed it.',
+    "Couldn't have played it better myself.",
+  ],
+  excellent: [
+    'Really nice.',
+    'Very clean.',
+    'Love that move.',
+    'Strong choice.',
+    'Super solid.',
+    'Right on the money.',
+  ],
+  good: [
+    'Solid stuff.',
+    'Fair enough.',
+    'Totally playable.',
+    'Good practical choice.',
+    'Makes good sense.',
+    'Steady move.',
+  ],
+  book: [
+    'Right out of the book!',
+    'Classic theory.',
+    'You know your lines!',
+    'Main-line stuff.',
+    'Tried and tested.',
+  ],
+  inaccuracy: [
+    'Close, though not quite the sharpest.',
+    'Not bad, just a touch hasty.',
+    'You had a cleaner option here.',
+    'A tiny slip there.',
+    'Hmm, I think we can do a bit better.',
+  ],
+  mistake: [
+    'Hold on — careful there.',
+    'Ooh, that one gives too much away.',
+    'Wait a second — let’s look closely at that.',
+    'Ah, that’s a tricky slip.',
+    'Careful — that one hurts.',
+  ],
+  blunder: [
+    'Ouch — hold everything!',
+    'Oh no, watch out!',
+    'Whoa, stop the clock for a second!',
+    'Ah, that one stings.',
+    'Whoops — we missed something big there.',
+  ],
 };
 const SHORT = { best: 'Best', excellent: 'Excellent', good: 'Good', book: 'Book', inaccuracy: 'Inaccuracy', mistake: 'Mistake', blunder: 'Blunder', miss: 'Missed win', great: 'Great move', brilliant: 'Brilliant' };
 
@@ -903,9 +984,22 @@ export function explainMove({ fenBefore, uci, kind, best, evalBefore, evalAfter,
   const bestPhrase = () => {
     if (!bestObj || isBest) return '';
     arrows.push({ from: bestObj.from, to: bestObj.to, color: 'g' });
-    if (bestReason?.tag === 'mate') return bestReason.n === 1 ? `${bestSan} was checkmate.` : `${bestSan} ${bestReason.text}.`;
-    if (bestReason) return `${bestSan} was better — it ${bestReason.text}.`;
-    return `${bestSan} was stronger.`;
+    if (bestReason?.tag === 'mate') {
+      return bestReason.n === 1 ? `${bestSan} would've been checkmate on the spot!` : `${bestSan} ${bestReason.text}.`;
+    }
+    if (bestReason) {
+      return pick([
+        `Instead, ${bestSan} was much cleaner — it ${bestReason.text}.`,
+        `I'd have gone with ${bestSan} here — it ${bestReason.text}.`,
+        `Next time look for ${bestSan}: it ${bestReason.text}.`,
+        `You had ${bestSan} waiting on the board — it ${bestReason.text}.`,
+      ], seed + 'bp');
+    }
+    return pick([
+      `I'd have preferred ${bestSan} here.`,
+      `${bestSan} would've kept things much tighter.`,
+      `Next time, give ${bestSan} a look — it's stronger.`,
+    ], seed + 'bs');
   };
 
   switch (kind) {
@@ -915,7 +1009,12 @@ export function explainMove({ fenBefore, uci, kind, best, evalBefore, evalAfter,
       const why = badMoveReason(fenBefore, played, replyPv, evalAfter);
       if (kind !== 'inaccuracy') arrows.push(...why.arrows);
       marks.push(...why.marks);
-      parts.push(pick(OPENERS[kind], seed), `${san} — ${why.text}.`);
+      const intro = pick([
+        `With ${san}, ${why.text}.`,
+        `${san} runs into trouble — ${why.text}.`,
+        `The problem with ${san} is that ${why.text}.`,
+      ], seed + 'w');
+      parts.push(pick(OPENERS[kind], seed), intro);
       const bp = bestPhrase();
       if (bp) parts.push(bp);
       break;
@@ -923,13 +1022,21 @@ export function explainMove({ fenBefore, uci, kind, best, evalBefore, evalAfter,
     case 'miss': {
       const mate = moverMate(evalBefore, moverColor);
       if (mate != null && mate > 0 && bestSan) {
-        parts.push(mate === 1 ? `You missed checkmate! ${bestSan} ends the game.` : `You missed a forced mate in ${mate}, starting with ${bestSan}.`);
+        parts.push(mate === 1
+          ? `Ah, so close — you missed checkmate! ${bestSan} would have ended it right there.`
+          : `Ooh, you missed a forced mate in ${mate} here — ${bestSan} starts the finish.`);
         if (bestObj) arrows.push({ from: bestObj.from, to: bestObj.to, color: 'g' });
       } else {
-        parts.push(`Your opponent's last move was a mistake, but ${san} lets them off the hook.`);
+        parts.push(pick([
+          `They just handed you a golden opening, and ${san} lets them off the hook.`,
+          `Your opponent left the door wide open, but ${san} lets them slip out.`,
+          `You had a real shot to punish that last slip, though ${san} lets them breathe.`,
+        ], seed + 'm'));
         if (bestObj) {
           arrows.push({ from: bestObj.from, to: bestObj.to, color: 'g' });
-          parts.push(bestReason ? `${bestSan} would have punished it — it ${bestReason.text}.` : `${bestSan} would have punished it.`);
+          parts.push(bestReason
+            ? `${bestSan} would've punished it — it ${bestReason.text}.`
+            : `${bestSan} was the knockout punch here.`);
         }
       }
       break;
@@ -938,19 +1045,30 @@ export function explainMove({ fenBefore, uci, kind, best, evalBefore, evalAfter,
       const c = new Chess(fenBefore);
       c.move({ from: played.from, to: played.to, promotion: played.promotion });
       const offered = see(c.fen(), played.to) > 0 ? `your ${pieceName(played.piece)}` : 'material';
-      parts.push(`Brilliant! ${san} sacrifices ${offered}${playedReason && !['wins', 'trade'].includes(playedReason.tag) ? ` and ${playedReason.text}` : ''}.`);
-      parts.push(pick(['Taking it would cost your opponent dearly.', 'The point is the attack that follows.', 'The compensation is more than enough.'], seed));
+      parts.push(`Brilliant! What a shot — ${san} boldly sacrifices ${offered}${playedReason && !['wins', 'trade'].includes(playedReason.tag) ? ` and ${playedReason.text}` : ''}.`);
+      parts.push(pick([
+        "If they take it, they're in serious trouble.",
+        "I love the courage here — the attack that follows is crushing.",
+        "That's grandmaster-level imagination right there.",
+      ], seed));
       arrows.push({ from: played.from, to: played.to, color: 'g' });
       break;
     }
     case 'great': {
-      parts.push(`Great find! ${san} ${playedReason ? `${playedReason.text}, and it ` : ''}was the only move that keeps your position together.`);
-      if (secondBest && evalBefore && wp(evalBefore, moverColor) - wp(secondBest, moverColor) >= 15) parts.push('Every other move would have given a lot away.');
+      parts.push(pick([
+        `Great find! ${san} ${playedReason ? `${playedReason.text}, and it ` : ''}was the one move that holds everything together.`,
+        `What a clutch move — ${san} ${playedReason ? `${playedReason.text}, and it ` : ''}was the only way to stay on top.`,
+      ], seed + 'g'));
+      if (secondBest && evalBefore && wp(evalBefore, moverColor) - wp(secondBest, moverColor) >= 15) {
+        parts.push('Anything else would have let the position slip right through your fingers.');
+      }
       arrows.push({ from: played.from, to: played.to, color: 'g' });
       break;
     }
     case 'book': {
-      parts.push(pick(OPENERS.book, seed), playedReason && ['develop', 'centre', 'castle'].includes(playedReason.tag) ? `${san} ${playedReason.text}.` : `${san} is a well-known opening move.`);
+      parts.push(pick(OPENERS.book, seed), playedReason && ['develop', 'centre', 'castle'].includes(playedReason.tag)
+        ? `${san} ${playedReason.text}.`
+        : `${san} is a classic opening choice.`);
       break;
     }
     case 'best':
@@ -958,13 +1076,15 @@ export function explainMove({ fenBefore, uci, kind, best, evalBefore, evalAfter,
     case 'good': {
       const opener = pick(OPENERS[kind], seed);
       const fallback = {
-        best: ['is the top choice here', 'is exactly right', 'keeps everything under control'],
-        excellent: ['keeps your position in good shape', 'is a strong, healthy move', 'is right up there with the best options'],
-        good: ['is playable', 'keeps the game going', 'is a sensible choice'],
+        best: ['is the strongest move on the board', 'hits the bullseye here', 'keeps you firmly in control'],
+        excellent: ['keeps your pieces humming nicely', 'is a really healthy, natural move', 'keeps the pressure right where you want it'],
+        good: ['gets the job done', 'keeps you in the fight', 'is a sensible, practical move'],
       }[kind];
       parts.push(`${opener} ${san} ${playedReason ? playedReason.text : pick(fallback, seed + 'f')}.`);
       if (kind === 'good' && bestObj && !isBest) {
-        parts.push(bestReason ? `${bestSan} was a little more precise — it ${bestReason.text}.` : `${bestSan} was a little more precise.`);
+        parts.push(bestReason
+          ? `Even sharper was ${bestSan} — it ${bestReason.text}.`
+          : `If you want to be picky, ${bestSan} had a bit more bite.`);
       }
       break;
     }
@@ -975,10 +1095,12 @@ export function explainMove({ fenBefore, uci, kind, best, evalBefore, evalAfter,
   // At most one principle, only where it genuinely applies.
   const afterChess = new Chess(fenBefore);
   afterChess.move({ from: played.from, to: played.to, promotion: played.promotion });
-  if (afterChess.isCheckmate() && !parts.join(' ').includes('checkmate')) parts.push("That's checkmate!");
+  if (afterChess.isCheckmate() && !parts.join(' ').includes('checkmate')) parts.push("And that's checkmate — game over!");
   else if (['good', 'inaccuracy'].includes(kind) && isEndgame(afterChess) && played.piece !== 'k' && (parseInt(fenBefore.split(' ')[5], 10) || 0) % 3 === 0) {
     const k = findKingSquare(afterChess, moverColor);
-    if (k && rankOf(k) === (moverColor === 'w' ? 1 : 8)) parts.push('Remember, in the endgame your king is a fighting piece — bring it toward the centre.');
+    if (k && rankOf(k) === (moverColor === 'w' ? 1 : 8)) {
+      parts.push("Quick reminder — in the endgame your king isn't a bystander, march it toward the centre.");
+    }
   }
   return { text: capitalize(parts.join(' ').replace(/\s+/g, ' ').trim()), short: SHORT[kind] || kind, arrows, marks };
 }

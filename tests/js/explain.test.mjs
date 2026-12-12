@@ -277,3 +277,18 @@ test('see(): pinned attacker cannot legally capture so see() returns 0', () => {
   const fen = '4k3/8/8/4n3/2B5/8/8/4R1K1 b - - 0 1';
   assert.equal(see(fen, 'c4'), 0);
 });
+
+test('human coach persona: never refers to itself as "the engine" in position or move explanations', () => {
+  const pos = describePosition(START_FEN, { cp: 35 });
+  assert.doesNotMatch(pos.text, /\bengine\b/i);
+  const mv = explainMove({
+    fenBefore: START_FEN,
+    uci: 'e2e4',
+    kind: 'best',
+    best: { uci: 'e2e4' },
+    evalBefore: { cp: 30 },
+    evalAfter: { cp: 30 },
+    color: 'w',
+  });
+  assert.doesNotMatch(mv.text, /\bengine\b/i);
+});

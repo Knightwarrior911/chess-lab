@@ -813,7 +813,7 @@ async function renderTrainer(root, params, query = {}) {
       board.setInteractive(userColor === 'w' ? 'white' : 'black');
       const kLabel = CLASSIFICATIONS[m.kind]?.label?.toLowerCase() || m.kind;
       setCoach(
-        `In your game vs ${m.oppName} on move ${m.moveNum}, you played ${m.playedSan} (${kLabel}). Focus on ${currentItem.cat.short.toLowerCase()}: ${currentItem.cat.coachFocus} Can you find a stronger move?`,
+        `Let's revisit move ${m.moveNum} from your game vs ${m.oppName} — you played ${m.playedSan} (${kLabel}) here. Remember our focus on ${currentItem.cat.short.toLowerCase()}: ${currentItem.cat.coachFocus} Can you spot the stronger move now?`,
         { speak: true, kind: m.kind },
       );
       renderControls();
@@ -830,7 +830,7 @@ async function renderTrainer(root, params, query = {}) {
       const thName = currentItem.themeInfo?.name || currentItem.cat.short;
       const accBit = currentItem.themeAcc != null ? ` (currently ${currentItem.themeAcc}% accuracy)` : '';
       setCoach(
-        `Working on ${thName}${accBit}. ${currentItem.cat.coachFocus} Watch your opponent's move, then find the best reply.`,
+        `Let's sharpen your ${thName}${accBit}. ${currentItem.cat.coachFocus} Watch their move, then show me how you punish it!`,
         { speak: true, tag: `Rating ${pz.rating}` },
       );
       renderControls();
@@ -874,7 +874,7 @@ async function renderTrainer(root, params, query = {}) {
       if (uci === m.bestUci || test.isCheckmate()) {
         chess = test;
         currentLastMove = [from, to];
-        finishMistakeSuccess(mv, m.explanation ? `Spot on! ${mv.san} is the top move. Previously ${m.playedSan} slipped because ${m.explanation[0].toLowerCase() + m.explanation.slice(1)}` : `Spot on! ${mv.san} fixes that mistake cleanly.`);
+        finishMistakeSuccess(mv, m.explanation ? `Boom — ${mv.san}! You nailed it. Last time ${m.playedSan} slipped because ${m.explanation[0].toLowerCase() + m.explanation.slice(1)}` : `Spot on! ${mv.san} fixes that mistake cleanly — great growth.`);
         return;
       }
       // Fast check: repeated exact old mistake
@@ -884,7 +884,7 @@ async function renderTrainer(root, params, query = {}) {
         board.setBadge(to, m.kind);
         sound.play('wrong');
         wrongAttempt = { fenBefore, fenAfter: test.fen(), mv, replyPv: m.replyPv || [], explanation: m.explanation };
-        setCoach(`That's the same ${m.playedSan} from your game! ${m.explanation || `Look for a safer plan — ${m.bestSan} was much stronger.`}`, { speak: true, kind: m.kind });
+        setCoach(`Aha — ${m.playedSan} is the exact move from your game! ${m.explanation || `Let's find a safer plan — ${m.bestSan} was much cleaner.`}`, { speak: true, kind: m.kind });
         renderControls();
         return;
       }
@@ -900,13 +900,13 @@ async function renderTrainer(root, params, query = {}) {
         if (good) {
           chess = test;
           currentLastMove = [from, to];
-          finishMistakeSuccess(mv, `Nice fix! ${mv.san} (${CLASSIFICATIONS[ev.kind]?.label}) avoids the mistake from your game. ${ev.best?.san && ev.best.san !== mv.san ? `The top engine choice was ${ev.best.san}.` : ''}`);
+          finishMistakeSuccess(mv, `Really nice fix! ${mv.san} (${CLASSIFICATIONS[ev.kind]?.label}) completely sidesteps the trouble from your game.${ev.best?.san && ev.best.san !== mv.san ? ` My very top pick was ${ev.best.san}, too.` : ''}`);
         } else {
           phase = 'wrong';
           board.setBadge(to, ev.kind);
           sound.play('wrong');
           wrongAttempt = { fenBefore, fenAfter: test.fen(), mv, replyPv: ev.replyPv || [], explanation: ev.explanation?.text || '' };
-          setCoach(`${mv.san} still runs into trouble: ${ev.explanation?.text || `Try again or tap Show why / Show better.`}`, { speak: true, kind: ev.kind });
+          setCoach(`Ooh, ${mv.san} still gets you into hot water: ${ev.explanation?.text || `Give it another try, or tap Show why / Show better.`}`, { speak: true, kind: ev.kind });
           renderControls();
         }
       } catch {
@@ -934,13 +934,13 @@ async function renderTrainer(root, params, query = {}) {
           if (clean) solvedCount++;
           recordPuzzleThemeResult(pz, clean);
           sound.play('correct');
-          setCoach(`Well found! ${mv.san} nails the ${currentItem.themeInfo?.name?.toLowerCase() || 'tactic'}. Tap Show better to review the full line, or continue.`, { speak: true, kind: 'best' });
+          setCoach(`Yes! ${mv.san} nails the ${currentItem.themeInfo?.name?.toLowerCase() || 'tactic'} — crisp calculation! Tap Show better if you want to replay the line, or head to the next one.`, { speak: true, kind: 'best' });
           renderControls();
           return;
         }
         phase = 'intro';
         board.setInteractive('none');
-        setCoach(`Good move (${mv.san}) — keep going!`, { speak: false });
+        setCoach(`Nice — ${mv.san} keeps it going! What's next?`, { speak: false });
         renderControls();
         later(() => playPuzzleOpponent(), 440);
       } else {
@@ -950,7 +950,7 @@ async function renderTrainer(root, params, query = {}) {
         sound.play('wrong');
         recordPuzzleThemeResult(pz, false);
         wrongAttempt = { fenBefore, fenAfter: test.fen(), mv, replyPv: [], explanation: '' };
-        setCoach(`${mv.san} misses the tactic. Try again, enter Plan mode to calculate, or tap Show why / Show better.`, { speak: true, kind: 'mistake' });
+        setCoach(`Not quite with ${mv.san} — there's a sharper tactic hiding here. Try again, hop into Plan mode to calculate, or tap Show why / Show better.`, { speak: true, kind: 'mistake' });
         renderControls();
         // Silently compute opponent refutation so "Show why" works on wrong puzzle moves too!
         q.run(() => q.analyse(test.fen(), { depth: 10, movetime: 320, multipv: 1 })).then((res) => {

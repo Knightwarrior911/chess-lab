@@ -323,30 +323,87 @@ function canForceMate(fen, color) {
 
 // ------------------------------------------------------------------ coach persona
 
+const _lastPicked = new Map();
+function pickFresh(key, list) {
+  if (!list || !list.length) return '';
+  if (list.length === 1) return list[0];
+  const prev = _lastPicked.get(key);
+  let choice = list[Math.floor(Math.random() * list.length)];
+  if (choice === prev) choice = list[(list.indexOf(choice) + 1 + Math.floor(Math.random() * (list.length - 1))) % list.length];
+  _lastPicked.set(key, choice);
+  return choice;
+}
+
+function studentFirstName() {
+  const raw = String(store.get('profile.name') || '').trim();
+  if (!raw || raw.toLowerCase() === 'you' || raw.toLowerCase() === 'player') return '';
+  return raw.split(/\s+/)[0].slice(0, 18);
+}
+
 const COACH_CHAT = {
   intro: [
-    "Let's play! I'll play at about {r} and talk you through every move. Ask for a hint whenever you like.",
-    "Good to see you. I'm set to around {r} today — play your best and I'll point out what matters.",
-    "Ready when you are. I'll keep my play near {r} and explain the key moments as they happen.",
+    "Pull up a chair{nameComma}! I'll play around {r} today and walk you through the big moments. Tap Hint anytime you want a nudge.",
+    "Good to see you{nameComma}! I'm dialing my play to about {r} — play your natural game and I'll chime in whenever something really matters.",
+    "Alright{nameComma}, let's get a great game going! I'll keep my strength near {r} and coach you through the turning points as we play.",
+    "Welcome back{nameComma}! I'm set around {r} today. Take your time, trust your instincts, and ask me for a hint whenever you're stuck.",
   ],
   praiseBest: [
-    'Spot on — {san} is exactly what I would play.',
-    'Yes! {san} is the best move here.',
-    'Very precise. {san} is the top choice.',
-    '{san} — that is the engine move. Well found.',
+    "Oh, lovely — {san} is exactly what I was hoping you'd spot.",
+    'Sharp eye! {san} is the exact move here.',
+    'Yes! {san} hits the bullseye.',
+    "Ooh, {san} — now you're making me work for it!",
+    "Textbook! {san} is right on the money.",
+    "Love {san} here — couldn't have played it better myself.",
   ],
   praiseGood: [
-    '{san} is a sensible move. Keep it up.',
-    'Nice, {san} keeps things under control.',
-    'Good — {san} does the job.',
+    'Clean and composed — {san} keeps everything humming.',
+    'I like {san}, really steady chess.',
+    'Nice practical move with {san}. Keep that rhythm going.',
+    'Solid stuff — {san} keeps you right in the driver’s seat.',
+  ],
+  streak: [
+    "{n} sharp moves in a row{nameComma} — you're really in the zone right now!",
+    "That's {n} straight! You're reading the board so clearly today.",
+    "Look at this run — {n} clean moves on the bounce. Love the focus!",
+    "Whoa, {n} strong moves back-to-back — you're not giving me an inch!",
+  ],
+  comeback: [
+    "There it is! {san} is miles cleaner — great bounce-back.",
+    "Now we're talking! {san} fixes that right up.",
+    "Boom — {san}! That's how you shake off a slip and stay sharp.",
+    "Much better with {san}. Way to reset and find the right idea!",
   ],
   book: [
-    '{san} is main-line theory. You know this opening.',
-    "That's book. {san} has been played by masters thousands of times.",
+    'Right out of the grandmaster playbook — {san}!',
+    'Classic theory with {san}. You clearly know your way around here.',
+    'Textbook {san} — masters have trusted that move for generations.',
+    '{san} is pure main-line chess. Very smooth.',
   ],
-  win: ['Well played — you earned that win. Let\'s look back at the key moments together.', 'Congratulations! That was a real game. Want me to walk you through it?'],
-  loss: ['Good fight. Every loss is a lesson — let\'s find the turning point together.', "That one got away from you, but I saw some good ideas. Let's review it."],
-  draw: ['A hard-fought draw. Shall we see where either of us could have pushed for more?', 'Balanced to the end — a fair result. Let\'s review it.'],
+  continuePlay: [
+    "Fair enough — let's keep the game rolling!",
+    "Alright, let's play on and see where this goes.",
+    "Love the fighting spirit — let's keep going!",
+    "Got it, on we go. Stay sharp!",
+  ],
+  retryPrompt: [
+    "No worries at all — let's rewind and give that another look. Check what I'm threatening first, or tap Hint if you want a clue.",
+    "Fresh shot! Take a breath, scan my threats, and see if a cleaner move jumps out at you.",
+    "Good call taking a second look. Pause for a second — which of your pieces can do more here?",
+  ],
+  win: [
+    "What a game{nameComma} — you completely earned that win! Fancy walking through the highlights together?",
+    "Bravo{nameComma}! You outplayed me there. Let's look back at your best moments.",
+    "Tip of the hat to you{nameComma} — really crisp chess! Want to review how you sealed it?",
+  ],
+  loss: [
+    "Great fight{nameComma}! Every tough game teaches us something — let's find the exact turning point together.",
+    "That one slipped away at the end, but I loved a lot of your ideas{nameComma}. Let's review it and level up.",
+    "Don't sweat it{nameComma} — you pushed me hard in there. Let's unpack the key moments together.",
+  ],
+  draw: [
+    "A hard-fought draw{nameComma}! Neither of us blinked. Want to see where either side could've pushed for more?",
+    "Deadlocked right to the finish — fair result{nameComma}. Let's walk through the sharp moments together.",
+  ],
 };
 
 function fill(tpl, vars) {
@@ -366,25 +423,75 @@ function coachBotFor(rating, coachInfo) {
   };
 }
 
-/** One-line intention for the coach's own move (null when nothing worth saying). */
+/** One-line conversational intention for the coach's own move (null when nothing worth saying). */
 function coachIntention(fenBefore, mv, studentColor) {
   const after = new Chess(fenBefore);
   after.move({ from: mv.from, to: mv.to, promotion: mv.promotion });
   const piece = PIECE_NAME[mv.piece];
   const ply = plyOfFen(fenBefore);
   if (after.isCheckmate()) return null;
-  if (mv.san.startsWith('O-O')) return 'I am castling to tuck my king away and connect my rooks.';
-  if (after.inCheck()) return `Check! Your king has to deal with my ${piece} on ${mv.to}.`;
-  if (mv.captured) {
-    return mv.captured === 'p' ? `I'll take the pawn on ${mv.to}.` : `I'm taking your ${PIECE_NAME[mv.captured]} on ${mv.to}.`;
+  if (mv.san.startsWith('O-O')) {
+    return pickFresh('int_castle', [
+      'Tucking my king away before the fireworks start.',
+      "Safety first — I'm castling and getting my rooks connected.",
+      'Getting my king out of the centre while I have the chance.',
+    ]);
   }
-  if (mv.promotion) return `My pawn promotes on ${mv.to}!`;
+  if (after.inCheck()) {
+    return pickFresh('int_check', [
+      `Check! Let's see how you sidestep my ${piece} on ${mv.to}.`,
+      `Check from ${mv.to} — your king has to answer first.`,
+      `Knocking on your king's door with ${mv.san}!`,
+    ]);
+  }
+  if (mv.captured) {
+    if (mv.captured === 'p') {
+      return pickFresh('int_capp', [
+        `I'll scoop up that pawn on ${mv.to}.`,
+        `Trading off on ${mv.to} — let's open things up a bit.`,
+        `Grabbing the pawn on ${mv.to}.`,
+      ]);
+    }
+    return pickFresh('int_cap', [
+      `Couldn't resist taking your ${PIECE_NAME[mv.captured]} on ${mv.to}.`,
+      `I'm snapping off that ${PIECE_NAME[mv.captured]} on ${mv.to}.`,
+    ]);
+  }
+  if (mv.promotion) return `Made it all the way across — promoting on ${mv.to}!`;
   const attacked = hanging(after.fen(), studentColor).filter((x) => after.attackers(x.square, mv.color).includes(mv.to));
-  if (attacked.length) return `My ${piece} now eyes your ${PIECE_NAME[attacked[0].piece] || 'piece'} on ${attacked[0].square}. Can you see it?`;
-  if ((mv.piece === 'n' || mv.piece === 'b') && /[18]/.test(mv.from) && ply < 24) return `I'm developing my ${piece} toward the centre.`;
-  if (mv.piece === 'p' && ['d4', 'e4', 'd5', 'e5', 'c4', 'c5'].includes(mv.to) && ply < 20) return `I'm claiming space in the centre with ${mv.san}.`;
-  if (mv.piece === 'r' && ply > 16) return `My rook goes to ${mv.to}, looking for an open file.`;
-  if (mv.piece === 'k' && ply > 40) return 'In the endgame my king becomes a fighting piece.';
+  if (attacked.length) {
+    const tgt = `${PIECE_NAME[attacked[0].piece] || 'piece'} on ${attacked[0].square}`;
+    return pickFresh('int_eye', [
+      `Heads up — my ${piece} now has eyes on your ${tgt}. Spotted it?`,
+      `Careful! My ${piece} just took aim at your ${tgt}.`,
+      `Quick test for you — notice my ${piece} staring at your ${tgt}?`,
+    ]);
+  }
+  if ((mv.piece === 'n' || mv.piece === 'b') && /[18]/.test(mv.from) && ply < 24) {
+    return pickFresh('int_dev', [
+      `Bringing my ${piece} into the fight.`,
+      `Developing my ${piece} toward the action — keeping the pieces flowing.`,
+      `Getting my ${piece} off the back rank.`,
+    ]);
+  }
+  if (mv.piece === 'p' && ['d4', 'e4', 'd5', 'e5', 'c4', 'c5'].includes(mv.to) && ply < 20) {
+    return pickFresh('int_ctr', [
+      `Staking my claim in the centre with ${mv.san}.`,
+      `Fighting for central space with ${mv.san}.`,
+    ]);
+  }
+  if (mv.piece === 'r' && ply > 16) {
+    return pickFresh('int_rook', [
+      `Sliding my rook over to ${mv.to} to claim the file.`,
+      `Bringing the rook into play on ${mv.to}.`,
+    ]);
+  }
+  if (mv.piece === 'k' && ply > 40) {
+    return pickFresh('int_king', [
+      "Endgame time — I'm marching my king into the battle!",
+      'No hiding in the endgame — my king is joining the fight.',
+    ]);
+  }
   return null;
 }
 
@@ -1109,6 +1216,8 @@ function createGame(root, rawOpts, { rematch }) {
   let announcedOutOfBook = false;
   let wasInBook = o.startFen === START_FEN;
   let openingGuideBtn = null;
+  let goodStreak = 0;
+  let justTookBack = false;
 
   function renderSubtitle() {
     if (!bot) return;
@@ -1148,8 +1257,8 @@ function createGame(root, rawOpts, { rematch }) {
           const sideKey = colorName(playerColor);
           const idea = course?.ideas?.[sideKey]?.[0] || course?.plans?.[sideKey]?.[0] || course?.summary || '';
           const msg = idea
-            ? `We're in the ${id.name}! For ${sideKey[0].toUpperCase() + sideKey.slice(1)}: ${idea}`
-            : `We're playing the ${id.name} (${id.eco}). Keep developing smoothly, fight for the center, and castle early.`;
+            ? `Aha — we've landed in the ${id.name}! Here's your compass for ${sideKey[0].toUpperCase() + sideKey.slice(1)}: ${idea}`
+            : `Nice — we're playing the ${id.name} (${id.eco})! Keep bringing your pieces out smoothly, fight for the centre, and tuck your king away.`;
           coachSpokePly = plies.length;
           setBubble({ who: 'coach', text: msg, speak: true });
         }
@@ -1157,8 +1266,8 @@ function createGame(root, rawOpts, { rematch }) {
       if (o.coach && speak && phase !== 'coach' && wasInBook && !inBookNow && !announcedOutOfBook && plies.length >= 5) {
         announcedOutOfBook = true;
         const opName = detectedOpening?.name?.split(':')[0] || 'opening';
-        const whoLeft = mover === playerColor ? 'You just stepped' : 'I just stepped';
-        const msg = `${whoLeft} out of ${opName} book theory — we're entering the middlegame! From here, focus on piece coordination, king safety, and concrete threats.`;
+        const whoLeft = mover === playerColor ? "You've taken us" : "I'm taking us";
+        const msg = `${whoLeft} off the ${opName} map — pure middlegame chess from here! Trust your instincts, coordinate your pieces, and always check for threats.`;
         if (coachSpokePly !== plies.length) {
           coachSpokePly = plies.length;
           setBubble({ who: 'coach', text: msg, speak: true });
@@ -1199,10 +1308,10 @@ function createGame(root, rawOpts, { rematch }) {
       resetHint();
       toolAnno = { fen, arrows, marks: [] };
       refreshAnnotations();
-      const text = `Opening guide for ${opName}: top master moves here are ${bookMoves.map((m) => m.san).join(', ')}.${idea ? ` Key plan: ${idea}` : ' Focus on development, center control, and king safety.'}`;
+      const text = `Here's the playbook for ${opName}: masters usually reach for ${bookMoves.map((m) => m.san).join(', ')} here.${idea ? ` Keep this plan in mind: ${idea}` : ' Keep developing smoothly, claim the centre, and keep your king safe.'}`;
       setBubble({ who: 'coach', text, speak: true, items });
     } else {
-      const text = `We're past standard ${opName} book theory.${idea ? ` Stick to the main plan: ${idea}` : ' Fall back on core principles: activate your pieces, protect your king, and check for opponent threats.'}`;
+      const text = `We're officially out of ${opName} theory now — and that's where the fun begins!${idea ? ` Stick with the core idea: ${idea}` : ' Lean on the basics: activate your pieces, guard your king, and watch what I threaten.'}`;
       setBubble({ who: 'coach', text, speak: true, items: items.length ? items : null });
     }
   }
@@ -1353,6 +1462,8 @@ function createGame(root, rawOpts, { rematch }) {
     const san = mv.san;
     const kind = ev.kind;
     if (BAD_KINDS.has(kind)) {
+      goodStreak = 0;
+      justTookBack = false;
       phase = 'coach';
       renderAll();
       refreshAnnotations();
@@ -1379,11 +1490,27 @@ function createGame(root, rawOpts, { rematch }) {
       setBubble({ who: 'coach', kind, text, speak: true, actions });
       return true;
     }
+    const isSharp = kind === 'brilliant' || kind === 'great' || kind === 'best' || kind === 'excellent';
+    if (isSharp) goodStreak++;
+    else goodStreak = 0;
+    const fname = studentFirstName();
+    const nameComma = fname ? `, ${fname}` : '';
     let text = null;
-    if (kind === 'brilliant' || kind === 'great') text = ev.explanation.text;
-    else if (kind === 'book' && Math.random() < 0.3) text = fill(pick(COACH_CHAT.book), { san });
-    else if (kind === 'best' && Math.random() < 0.35) text = fill(pick(COACH_CHAT.praiseBest), { san });
-    else if ((kind === 'excellent' || kind === 'good') && Math.random() < 0.18) text = fill(pick(COACH_CHAT.praiseGood), { san });
+    if (kind === 'brilliant' || kind === 'great') {
+      justTookBack = false;
+      text = ev.explanation.text;
+    } else if (justTookBack) {
+      justTookBack = false;
+      text = fill(pickFresh('comeback', COACH_CHAT.comeback), { san, nameComma });
+    } else if (goodStreak >= 3 && (goodStreak === 3 || goodStreak % 3 === 0)) {
+      text = fill(pickFresh('streak', COACH_CHAT.streak), { n: goodStreak, san, nameComma });
+    } else if (kind === 'book' && Math.random() < 0.35) {
+      text = fill(pickFresh('book', COACH_CHAT.book), { san });
+    } else if (kind === 'best' && Math.random() < 0.45) {
+      text = fill(pickFresh('praiseBest', COACH_CHAT.praiseBest), { san });
+    } else if ((kind === 'excellent' || kind === 'good') && Math.random() < 0.24) {
+      text = fill(pickFresh('praiseGood', COACH_CHAT.praiseGood), { san });
+    }
     if (text) {
       coachSpokePly = plies.length;
       setBubble({ who: 'coach', kind, text, speak: true });
@@ -1395,7 +1522,7 @@ function createGame(root, rawOpts, { rematch }) {
     if (phase !== 'coach') return;
     stopCoachDemo({ restore: true });
     phase = 'bot';
-    setBubble({ who: 'coach', text: 'Alright, let\'s play on.' });
+    setBubble({ who: 'coach', text: pickFresh('continue', COACH_CHAT.continuePlay) });
     renderAll();
     const epoch = q.epoch;
     await thinkDelay();
@@ -1589,8 +1716,10 @@ function createGame(root, rawOpts, { rematch }) {
     phase = 'player';
     if (clock && plies.length - presetCount >= 1) startClockFor(playerColor);
     else if (clock) { clock.running = null; renderClocks(); }
-    if (coach) setBubble({ who: 'coach', text: 'Let\'s try that again. Look at what your opponent can do before you move — ask me for a hint if you need one.', speak: true });
-    else bubbleRow.hidden = true;
+    if (coach) {
+      justTookBack = true;
+      setBubble({ who: 'coach', text: pickFresh('retry', COACH_CHAT.retryPrompt), speak: true });
+    } else bubbleRow.hidden = true;
     renderAll();
     refreshAnnotations();
     startLive();
@@ -1797,7 +1926,9 @@ function createGame(root, rawOpts, { rematch }) {
     if (o.coach) {
       const delta = outcome === 'win' ? '+50' : outcome === 'draw' ? '+10' : '−40';
       const r = store.get('coach.playRating');
-      return `${pick(COACH_CHAT[outcome])} (Coach level ${delta} → ${r})`;
+      const fname = studentFirstName();
+      const nameComma = fname ? `, ${fname}` : '';
+      return `${fill(pickFresh(`end_${outcome}`, COACH_CHAT[outcome]), { nameComma })} (Coach level ${delta} → ${r})`;
     }
     const key = outcome === 'win' ? 'loss' : outcome === 'loss' ? 'win' : 'draw'; // from the bot's view
     return pick(bot?.chat?.[key]) || '';
@@ -1949,7 +2080,9 @@ function createGame(root, rawOpts, { rematch }) {
     renderAll();
     sound.play('start');
     if (o.coach) {
-      setBubble({ who: 'coach', text: fill(pick(COACH_CHAT.intro), { r: bot.elo }) + (o.from ? ` We're starting from the ${o.from}.` : ''), speak: true });
+      const fname = studentFirstName();
+      const nameComma = fname ? `, ${fname}` : '';
+      setBubble({ who: 'coach', text: fill(pickFresh('intro', COACH_CHAT.intro), { r: bot.elo, nameComma }) + (o.from ? ` We're kicking off from the ${o.from}.` : ''), speak: true });
     } else {
       lastChatPly = plies.length;
       setBubble({ who: 'bot', text: pick(bot.chat?.intro) || `Hi, I'm ${bot.name}. Good luck!` });

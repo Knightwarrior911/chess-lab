@@ -63,7 +63,7 @@ export function summarize(rv, game, oppName) {
   const me = colorCode(game.color);
   const start = game.startFen || START_FEN;
   const mine = rv.moves.filter((m) => m.color === me);
-  if (!mine.length) return 'Not much happened in this game — play a few more moves next time and I will have plenty to say.';
+  if (!mine.length) return "That one ended before we even warmed up — play a few more moves next time and I'll have plenty to dig into!";
   const outcome = gameOutcome(game);
   const acc = rv.accuracy[game.color];
   const rating = rv.rating[game.color];
@@ -74,7 +74,7 @@ export function summarize(rv, game, oppName) {
   const pOpen = avg(phases.opening);
   const pMid = avg(phases.middlegame);
   const pEnd = avg(phases.endgame);
-  const word = (v) => (v >= 90 ? 'excellently' : v >= 80 ? 'well' : v >= 65 ? 'reasonably' : 'shakily');
+  const word = (v) => (v >= 90 ? 'super cleanly' : v >= 80 ? 'really well' : v >= 65 ? 'solidly' : 'a bit shakily');
   const worst = mine.filter((m) => BAD.has(m.kind) && m.kind !== 'inaccuracy').sort((a, b) => b.wpLoss - a.wpLoss)[0];
   const best = mine.filter((m) => m.kind === 'brilliant' || m.kind === 'great').sort((a, b) => (a.kind === 'brilliant' ? -1 : 1))[0];
   const oppBlunders = rv.moves.filter((m) => m.color !== me && (m.kind === 'blunder' || m.kind === 'mistake'));
@@ -82,23 +82,25 @@ export function summarize(rv, game, oppName) {
   const opening = rv.opening?.name ? `the ${rv.opening.name}` : 'the opening';
   if (pOpen != null) {
     const books = mine.filter((m) => m.kind === 'book').length;
-    parts.push(books >= 3 || pOpen >= 80 ? `You played ${opening} ${word(Math.max(pOpen, 80))}` : `${opening[0].toUpperCase() + opening.slice(1)} was ${pOpen >= 65 ? 'a little loose' : 'rough going'} for you`);
+    parts.push(books >= 3 || pOpen >= 80
+      ? `You came out of ${opening} ${word(Math.max(pOpen, 80))}`
+      : `${opening[0].toUpperCase() + opening.slice(1)} got ${pOpen >= 65 ? 'a little bumpy' : 'pretty rocky'} early on`);
   }
   if (worst) {
     const lbl = moveLabel(start, worst.ply);
-    const turned = outcome === 'loss' ? 'turned the game' : outcome === 'draw' ? 'cost you the win' : 'gave your opponent chances';
+    const turned = outcome === 'loss' ? 'flipped the game around' : outcome === 'draw' ? 'let the win slip away' : `handed ${oppName} a way back in`;
     const piece = pieceOf(worst.san);
-    const what = piece === 'castling' ? `castling (${worst.san})` : `the ${piece} ${worst.kind === 'miss' ? 'move' : worst.kind} ${worst.san}`;
-    parts.push(`${parts.length ? 'but ' : ''}${what} on move ${lbl.num} ${worst.kind === 'miss' ? `missed a chance to punish ${oppName}` : turned}${worst.best?.san ? ` — ${worst.best.san} was the move` : ''}.`);
+    const what = piece === 'castling' ? `castling (${worst.san})` : `${worst.san}`;
+    parts.push(`${parts.length ? 'though ' : ''}${what} on move ${lbl.num} ${worst.kind === 'miss' ? `missed a golden shot to punish ${oppName}` : turned}${worst.best?.san ? ` — ${worst.best.san} was the move to find` : ''}.`);
   } else if (parts.length) {
-    parts[parts.length - 1] += pMid != null && pMid >= 80 ? ' and kept a steady hand through the middlegame.' : '.';
+    parts[parts.length - 1] += pMid != null && pMid >= 80 ? ' and kept a really calm hand right through the middlegame.' : '.';
   }
   const text = [parts.join(', ').replace(/\.,/g, ',')];
-  if (best) text.push(`Your ${CLASSIFICATIONS[best.kind].label.toLowerCase()} ${best.san} on move ${moveLabel(start, best.ply).num} was the highlight.`);
-  if (outcome === 'win' && oppBlunders.length) text.push(`You punished ${oppBlunders.length === 1 ? 'the big mistake' : `${oppBlunders.length} mistakes`} from ${oppName}.`);
-  if (pEnd != null && phases.endgame.length >= 3) text.push(`In the endgame you played ${word(pEnd)}.`);
-  text.push(`Overall ${acc.toFixed(1)}% accuracy — roughly a ${rating} performance.`);
-  if (game.reason === 'timeout' && outcome === 'loss') text.push('Watch the clock next time — you lost on time.');
+  if (best) text.push(`Huge highlight on move ${moveLabel(start, best.ply).num} — your ${CLASSIFICATIONS[best.kind].label.toLowerCase()} ${best.san} was awesome!`);
+  if (outcome === 'win' && oppBlunders.length) text.push(`Nice job making ${oppName} pay for ${oppBlunders.length === 1 ? 'their big slip' : `those ${oppBlunders.length} mistakes`}.`);
+  if (pEnd != null && phases.endgame.length >= 3) text.push(`In the endgame you handled things ${word(pEnd)}.`);
+  text.push(`All told, ${acc.toFixed(1)}% accuracy — playing around a ${rating} level!`);
+  if (game.reason === 'timeout' && outcome === 'loss') text.push("Keep an eye on that clock next time — you had good chess in you before time ran out.");
   return text.filter(Boolean).join(' ').replace(/\s+/g, ' ').replace(/\.\./g, '.');
 }
 
@@ -919,8 +921,13 @@ async function render(root, params, query) {
       board.clearAnnotations();
       board.setPosition(m.fenBefore, { animate: true, lastMove: cur > 1 ? [moves[cur - 2].uci.slice(0, 2), moves[cur - 2].uci.slice(2, 4)] : null });
       board.setInteractive(m.color === 'w' ? 'white' : 'black');
-      const retryPrompt = `You played ${m.san} here. Can you find something stronger for ${m.color === 'w' ? 'White' : 'Black'}?`;
-      setText('Find a better move', retryPrompt, { kind: m.kind, speech: retryPrompt });
+      const retryPrompts = [
+        `In the game you went with ${m.san}. Pause for a second — can you spot something stronger for ${m.color === 'w' ? 'White' : 'Black'}?`,
+        `You tried ${m.san} here — let's rewind! What's a sharper idea for ${m.color === 'w' ? 'White' : 'Black'}?`,
+        `Let's take ${m.san} back and look with fresh eyes. Can you find the cleaner move here?`,
+      ];
+      const retryPrompt = retryPrompts[m.ply % retryPrompts.length];
+      setText('Your turn to fix it', retryPrompt, { kind: m.kind, speech: retryPrompt });
       speak(retryPrompt);
       setKids(actions,
         h('div', { class: 'rv-act-row' },
@@ -962,8 +969,10 @@ async function render(root, params, query) {
       if (GOOD_ENOUGH.has(kind)) {
         sound.play('correct');
         const k = CLASSIFICATIONS[kind];
-        const t = `Yes! ${mv.san} is ${kind === 'best' ? 'the best move' : `${['a', 'e', 'i', 'o', 'u'].includes(k.label[0].toLowerCase()) ? 'an' : 'a'} ${k.label.toLowerCase()} move`}.${kind !== 'best' && m.best?.san ? ` The engine's top choice was ${m.best.san}.` : ''}`;
-        setText('Well found', t, { kind, speech: t });
+        const t = kind === 'best'
+          ? `Boom — ${mv.san}! That's the exact move. Great eye!`
+          : `Nice fix! ${mv.san} is ${['a', 'e', 'i', 'o', 'u'].includes(k.label[0].toLowerCase()) ? 'an' : 'a'} ${k.label.toLowerCase()} choice — much cleaner than the game.${m.best?.san ? ` My very top pick was ${m.best.san}.` : ''}`;
+        setText('Nailed it', t, { kind, speech: t });
         speak(t);
         mode = 'browse';
         renderModeBanner();
@@ -973,7 +982,9 @@ async function render(root, params, query) {
             h('button', { class: `btn btn-${retryMode ? 'secondary' : 'primary'} btn-sm`, onclick: () => go(cur, { animate: true, speakMove: false }) }, 'Continue review')));
       } else {
         sound.play('wrong');
-        const t = uci === m.uci ? `That's the move from the game — ${m.san} was ${CLASSIFICATIONS[m.kind].label.toLowerCase()}. Try another.` : `${mv.san} isn't better${ev?.explanation?.text ? ` — ${ev.explanation.text.replace(/^[A-Z][a-z]+ — /, '')}` : '.'} Try again.`;
+        const t = uci === m.uci
+          ? `Aha, ${m.san} is the exact move from the game! Let's try a different idea.`
+          : `Ooh, ${mv.san} still runs into trouble${ev?.explanation?.text ? ` — ${ev.explanation.text.replace(/^[A-Z][a-z]+ — /, '')}` : '.'} Give it another shot!`;
         setText('Not quite', t, { kind, speech: t });
         speak(t);
         setKids(actions,

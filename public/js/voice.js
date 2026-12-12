@@ -211,7 +211,12 @@ function speakable(text) {
   const cleaned = String(text)
     .replace(MARKDOWN_RE, '')
     .replace(GLYPH_RE, '')
+    .replace(/\bvs\.?\b/gi, 'versus')
+    .replace(/\be\.g\./gi, 'for example')
+    .replace(/\b1\/2-1\/2\b/g, 'a draw')
+    .replace(/([+-])(\d+\.\d+)/g, (_, sign, num) => `${sign === '+' ? 'plus' : 'minus'} ${num}`)
     .replace(/—/g, ', ')
+    .replace(/…/g, ', ')
     .replace(/\s{2,}/g, ' ')
     .trim();
   return cleaned.replace(SAN_TOKEN_RE, (token) => spokenSan(token));
