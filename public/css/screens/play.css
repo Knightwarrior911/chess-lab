@@ -181,6 +181,8 @@
 }
 .play-bar-btn {
   flex: 1;
+  min-width: 0;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -192,6 +194,7 @@
   border-radius: 10px;
   transition: background .14s ease, color .14s ease, transform .1s ease;
 }
+.play-bar-btn span { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .play-bar-btn:active { background: var(--surface); transform: scale(.94); }
 .play-bar-btn[disabled] { opacity: .35; pointer-events: none; }
 .play-bar-btn.on { color: var(--green); }
@@ -348,6 +351,7 @@
 .rv-step { display: flex; flex-direction: column; height: 100%; min-height: 0; }
 .rv-step-main { flex-shrink: 0; }
 .rv-step .play-board-row { width: min(100%, calc(100dvh - 385px)); padding-top: 4px; }
+.rv-screen.planning .rv-step .play-board-row { width: min(100%, calc(100dvh - 455px)); }
 .rv-mini-graph { height: 28px; margin: 0; border-radius: 0; }
 .rv-step-panel { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 8px 12px; display: flex; flex-direction: column; gap: 8px; }
 .rv-screen.demoing .board {
@@ -378,8 +382,20 @@
 .rv-step-eval { margin-left: auto; font-size: 12px; font-weight: 800; padding: 2px 7px; border-radius: 5px; background: #1d1c1a; color: #fff; }
 .rv-step-eval.white { background: #f1f0e8; color: #1b1a18; }
 .rv-step-actions { display: flex; flex-direction: column; gap: 7px; }
-.rv-act-row { display: flex; gap: 7px; }
-.rv-act-row .btn { flex: 1; min-width: 0; padding: 8px 8px; font-size: 13px; gap: 5px; }
+.rv-act-row { display: flex; flex-wrap: wrap; gap: 7px; }
+.rv-act-row .btn {
+  flex: 1 1 calc(33.33% - 7px);
+  min-width: 96px;
+  max-width: 100%;
+  padding: 8px 8px;
+  font-size: 13px;
+  gap: 5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-bottom: 0;
+}
+.rv-act-row .btn .icon { flex-shrink: 0; }
 .rv-act-next { width: 100%; justify-content: center; }
 .rv-act-on { border-color: var(--green) !important; background: var(--green-soft) !important; color: var(--green-ink) !important; box-shadow: none !important; }
 .rv-act-on.bad { border-color: var(--c-blunder) !important; background: rgba(220, 53, 34, .12) !important; color: var(--c-blunder) !important; }

@@ -58,11 +58,24 @@
 .pz-themes .chip { padding: 5px 10px; font-size: 12.5px; }
 @keyframes pz-pop { from { transform: translateY(6px); opacity: 0; } to { transform: none; opacity: 1; } }
 
-.pz-controls { display: flex; gap: 8px; padding: 10px 14px calc(10px + env(safe-area-inset-bottom)); flex-shrink: 0; }
+.pz-controls { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 14px calc(10px + env(safe-area-inset-bottom)); flex-shrink: 0; }
 .pz-controls:empty { padding-top: 0; }
-.pz-controls .btn { flex: 1; gap: 6px; padding-left: 8px; padding-right: 8px; min-width: 0; font-size: 15px; }
+.pz-controls .btn {
+  flex: 1 1 calc(33.33% - 8px);
+  min-width: 96px;
+  max-width: 100%;
+  gap: 5px;
+  padding: 10px 8px;
+  font-size: 13.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-bottom: 0;
+}
+.pz-controls .btn .icon { flex-shrink: 0; width: 16px; height: 16px; }
 .pz-controls .btn span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.pz-controls .btn-primary { flex: 1.3; }
+.pz-controls .btn-primary { flex: 1.3 1 116px; }
+.pz-screen.planning .pz-board { max-width: min(100%, calc(100dvh - 360px)); }
 
 .pz-diff-select { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; color: var(--text); font-weight: 700; }
 .pz-daily-date { font-weight: 800; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }

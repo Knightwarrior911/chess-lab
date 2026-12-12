@@ -134,6 +134,7 @@
 .lesson-progress-text { font-size: 12px; font-weight: 800; color: var(--muted); min-width: 40px; text-align: right; font-variant-numeric: tabular-nums; }
 .lesson-board-wrap { flex-shrink: 0; display: flex; justify-content: center; }
 .lesson-board { width: min(100%, calc(100dvh - 375px - env(safe-area-inset-top) - env(safe-area-inset-bottom))); min-width: 240px; }
+.planning .lesson-board { width: min(100%, calc(100dvh - 445px - env(safe-area-inset-top) - env(safe-area-inset-bottom))); }
 .lesson-panel { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; display: flex; flex-direction: column; gap: 10px; padding: 12px 14px calc(12px + env(safe-area-inset-bottom)); }
 .lesson-coach { display: flex; align-items: flex-start; gap: 10px; }
 .lesson-coach .avatar { border: 2px solid var(--green); }
@@ -155,8 +156,20 @@
 .lesson-extra:empty { display: none; }
 .lesson-actions { margin-top: auto; display: flex; gap: 8px; flex-wrap: wrap; }
 .lesson-actions:empty { display: none; }
-.lesson-actions > .btn { flex: 1 1 0; min-width: 0; padding-left: 10px; padding-right: 10px; white-space: nowrap; }
-.lesson-actions > .btn-ghost { flex: 0 1 auto; }
+.lesson-actions > .btn {
+  flex: 1 1 calc(33.33% - 8px);
+  min-width: 96px;
+  max-width: 100%;
+  padding: 10px 10px;
+  font-size: 13.5px;
+  gap: 5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-bottom: 0;
+}
+.lesson-actions > .btn .icon { flex-shrink: 0; width: 16px; height: 16px; }
+.lesson-actions > .btn-ghost { flex: 1 1 calc(33.33% - 8px); min-width: 96px; }
 .lesson-next { flex-basis: 100% !important; }
 .lesson-next.pending { background: var(--surface); border-bottom-color: var(--surface-2); color: var(--text-2); }
 .lesson-demo-ctrls { display: flex; gap: 8px; width: 100%; }
@@ -431,6 +444,9 @@
   max-width: 500px;
   aspect-ratio: 1;
 }
+.planning .wk-board-wrap .lesson-board {
+  width: min(100%, calc(100dvh - 395px));
+}
 .wk-actions {
   display: flex;
   align-items: center;
@@ -441,7 +457,19 @@
   border-top: 1px solid var(--line);
   flex-shrink: 0;
 }
-.wk-actions .btn { flex: 1; min-width: 96px; padding: 10px 10px; font-size: 13.5px; }
+.wk-actions .btn {
+  flex: 1 1 calc(33.33% - 8px);
+  min-width: 102px;
+  max-width: 100%;
+  padding: 10px 8px;
+  font-size: 13.5px;
+  gap: 5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-bottom: 0;
+}
+.wk-actions .btn .icon { flex-shrink: 0; width: 16px; height: 16px; }
 
 .wk-sum-card { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 4px; }
 .wk-sum-score { font-size: 46px; font-weight: 900; color: var(--green); line-height: 1.05; }
