@@ -134,7 +134,8 @@
 .lesson-progress-text { font-size: 12px; font-weight: 800; color: var(--muted); min-width: 40px; text-align: right; font-variant-numeric: tabular-nums; }
 .lesson-board-wrap { flex-shrink: 0; display: flex; justify-content: center; }
 .lesson-board { width: min(100%, calc(100dvh - 375px - env(safe-area-inset-top) - env(safe-area-inset-bottom))); min-width: 240px; }
-.planning .lesson-board { width: min(100%, calc(100dvh - 445px - env(safe-area-inset-top) - env(safe-area-inset-bottom))); }
+.drill-screen .lesson-board { width: min(100%, calc(100dvh - 395px - env(safe-area-inset-top) - env(safe-area-inset-bottom))); }
+.planning .lesson-board { width: min(100%, calc(100dvh - 465px - env(safe-area-inset-top) - env(safe-area-inset-bottom))); }
 .lesson-panel { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; display: flex; flex-direction: column; gap: 10px; padding: 12px 14px calc(12px + env(safe-area-inset-bottom)); }
 .lesson-coach { display: flex; align-items: flex-start; gap: 10px; }
 .lesson-coach .avatar { border: 2px solid var(--green); }
@@ -402,6 +403,22 @@
 .wk-acc-badge.good { background: var(--green-soft); color: var(--green-ink); }
 
 .wk-train-screen { display: flex; flex-direction: column; height: 100%; overflow: hidden; }
+.wk-train-screen > .play-demo-bar {
+  margin: 4px 10px 0;
+  max-width: calc(100% - 20px);
+  flex-shrink: 0;
+}
+.wk-train-screen.demoing .board {
+  box-shadow: 0 0 0 2.5px var(--green), 0 8px 20px rgba(95, 154, 62, .22);
+  border-radius: 4px;
+}
+.wk-train-screen.demoing-bad .board {
+  box-shadow: 0 0 0 2.5px var(--c-blunder), 0 8px 20px rgba(220, 53, 34, .22);
+}
+.wk-train-screen.demoing-bad .play-demo-chip.active {
+  background: var(--c-blunder);
+  border-color: var(--c-blunder);
+}
 .wk-focus-banner {
   display: flex;
   align-items: center;
@@ -420,14 +437,17 @@
   display: flex;
   align-items: flex-start;
   gap: 10px;
-  padding: 8px 12px;
+  padding: 7px 12px;
   background: var(--panel);
   border-bottom: 1px solid var(--line);
   flex-shrink: 0;
-  max-height: 185px;
+  max-height: 156px;
+  overflow-x: hidden;
   overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
 }
-.wk-coach-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.wk-coach-dock .play-bubble-text { font-size: 13.5px; line-height: 1.38; }
+.wk-coach-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; overflow-wrap: break-word; }
 .wk-coach-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .wk-bubble-badges { display: inline-flex; align-items: center; gap: 5px; }
 
@@ -438,14 +458,16 @@
   align-items: center;
   justify-content: center;
   padding: 4px 0;
+  overflow: hidden;
 }
 .wk-board-wrap .lesson-board {
-  width: min(100%, calc(100dvh - 320px));
-  max-width: 500px;
+  width: min(100%, calc(100dvh - 340px));
+  max-width: 480px;
   aspect-ratio: 1;
 }
-.planning .wk-board-wrap .lesson-board {
-  width: min(100%, calc(100dvh - 395px));
+.wk-train-screen.planning .wk-board-wrap .lesson-board,
+.wk-train-screen.demoing .wk-board-wrap .lesson-board {
+  width: min(100%, calc(100dvh - 420px));
 }
 .wk-actions {
   display: flex;
@@ -458,10 +480,10 @@
   flex-shrink: 0;
 }
 .wk-actions .btn {
-  flex: 1 1 calc(33.33% - 8px);
-  min-width: 102px;
+  flex: 1 1 calc(50% - 8px);
+  min-width: 112px;
   max-width: 100%;
-  padding: 10px 8px;
+  padding: 9px 8px;
   font-size: 13.5px;
   gap: 5px;
   white-space: nowrap;

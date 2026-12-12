@@ -1569,7 +1569,7 @@ async function renderSpar(root, params) {
   scr.strip.replaceWith(alertBanner);
   const bubble = coachBubble(coach);
   const demoBarEl = h('div', { class: 'play-demo-bar', hidden: true });
-  scr.panel.append(bubble.el, demoBarEl);
+  scr.panel.append(bubble.el);
 
   const demo = createCoachLinePlayer({
     board,
@@ -1606,7 +1606,7 @@ async function renderSpar(root, params) {
     },
   });
   planBtn.onclick = () => plan.toggle();
-  scr.planSlot.replaceWith(plan.barEl);
+  scr.planSlot.replaceWith(demoBarEl, plan.barEl);
 
   async function pickDeviationMove(c, expectedSan) {
     const legal = c.moves({ verbose: true });

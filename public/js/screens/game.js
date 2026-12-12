@@ -797,7 +797,7 @@ function createGame(root, rawOpts, { rematch }) {
           coachDemo.holding ? h('button', { class: 'play-demo-ctl', type: 'button', onclick: () => stopCoachDemo({ restore: true }) }, 'Back') : null);
     setKids(demoBar,
       h('div', { class: 'rv-demo-top' },
-        h('span', { class: `play-demo-tag ${coachDemo.tone}` }, coachDemo.running ? h('i', { class: 'play-demo-dot' }) : null, coachDemo.running ? coachDemo.title : `${coachDemo.title} · Tap any move`),
+        h('span', { class: `play-demo-tag ${coachDemo.tone}` }, coachDemo.running ? h('i', { class: 'play-demo-dot' }) : null, coachDemo.title),
         ctrl),
       h('div', { class: 'play-demo-chips' }, chips),
     );

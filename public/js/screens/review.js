@@ -565,7 +565,7 @@ async function render(root, params, query) {
       );
       setKids(demoBar,
         h('div', { class: 'rv-demo-top' },
-          h('span', { class: `play-demo-tag ${demoState.tone}` }, demoState.running ? h('i', { class: 'play-demo-dot' }) : null, demoState.running ? demoState.title : `${demoState.title} · Tap any move`),
+          h('span', { class: `play-demo-tag ${demoState.tone}` }, demoState.running ? h('i', { class: 'play-demo-dot' }) : null, demoState.title),
           navBtns),
         h('div', { class: 'play-demo-chips' }, chips));
       renderModeBanner();

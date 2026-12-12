@@ -1019,12 +1019,11 @@ a.card:active, button.card:active, .card.tap:active {
 .plan-u-chips {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 4px;
-  overflow-x: auto;
-  scrollbar-width: none;
-  min-height: 24px;
+  min-height: 22px;
+  max-width: 100%;
 }
-.plan-u-chips::-webkit-scrollbar { display: none; }
 .plan-chip {
   font-size: 12px;
   font-weight: 800;

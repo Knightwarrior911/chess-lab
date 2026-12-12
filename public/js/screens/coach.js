@@ -424,7 +424,14 @@ function renderDrillPlay(root, drills, key) {
     board,
     screenEl,
     onEnter: () => { demoToken++; },
-    onChange: (on) => { planHeaderBtn.classList.toggle('plan-active', on); },
+    onChange: (on) => {
+      planHeaderBtn.classList.toggle('plan-active', on);
+      if (on) {
+        actions.replaceChildren(btn([icon('compass', 18), 'Back to drill'], () => plan.exit(), 'secondary'));
+      } else if (!session.ended) {
+        playing();
+      }
+    },
     getState: () => {
       if (!session?.chess || session.busy) return null;
       return {
@@ -497,9 +504,10 @@ function renderDrillPlay(root, drills, key) {
   const session = new PlaySession({
     board, fen: d.fen, goal: d.goal, maxMoves: d.maxMoves, engine: d.engine,
     onStatus: ({ moves, maxMoves, thinking, canUndo }) => {
-      info.replaceChildren(
+      info.replaceChildren(...[
         h('span', { class: 'muted' }, `Move ${Math.min(moves + 1, maxMoves)} of ${maxMoves}`),
-        thinking ? h('span', { class: 'lesson-thinking' }, 'Thinking…') : null);
+        thinking ? h('span', { class: 'lesson-thinking' }, 'Thinking…') : null,
+      ].filter(Boolean));
       if (undoBtn) undoBtn.disabled = !canUndo;
       if (hintBtn) hintBtn.disabled = thinking || hintBusy;
     },

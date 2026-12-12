@@ -227,7 +227,7 @@ export function createCoachLinePlayer({ board, screenEl = null, barEl = null, ge
       h('div', { class: 'rv-demo-top' },
         h('span', { class: `play-demo-tag ${demo.tone}` },
           demo.running ? h('i', { class: 'play-demo-dot' }) : null,
-          demo.running ? demo.title : `${demo.title} · Tap any move`),
+          demo.title),
         ctrl),
       h('div', { class: 'play-demo-chips' }, chips),
     );

@@ -405,7 +405,7 @@ async function renderWeaknessesHub(root, params, query) {
 
     // 1. Coach Diagnostic Hero
     const coachAv = avatar(coach.avatar, 58);
-    hubPill = coachVoicePill({ voice, store, getText: () => diag.briefing, label: 'Coach Elias · Diagnosis' });
+    hubPill = coachVoicePill({ voice, store, getText: () => diag.briefing, label: 'Coach Elias' });
     unsubVoice = voice.subscribe((st) => coachAv.classList.toggle('speaking', st.speaking && st.text === diag.briefing));
     const focusPills = diag.topFocus.length
       ? h('div', { class: 'wk-focus-pills' },
@@ -451,7 +451,7 @@ async function renderWeaknessesHub(root, params, query) {
           : null,
         unfixedTotal > 0
           ? h('button', { class: 'btn btn-primary', style: { flex: 1 }, onclick: () => navigate(buildPath('/coach/weaknesses/train', { cat: 'archive' })) },
-              icon('play', 16), `Fix ${Math.min(8, unfixedTotal)} game mistakes`)
+              icon('play', 16), `Fix ${Math.min(8, unfixedTotal)} game mistake${Math.min(8, unfixedTotal) === 1 ? '' : 's'}`)
           : null,
         h('a', { class: 'btn btn-ghost', href: '#/me/games' }, 'Archive')));
 
@@ -685,8 +685,7 @@ async function renderTrainer(root, params, query = {}) {
     coachAv,
     h('div', { class: 'wk-coach-main' },
       h('div', { class: 'wk-coach-head' }, voicePill.el, bubbleBadges),
-      bubbleText,
-      demoBarEl));
+      bubbleText));
   const unsubVoice = voice.subscribe((st) => coachAv.classList.toggle('speaking', st.speaking && st.text === coachText));
 
   const boardEl = h('div', { class: 'lesson-board' });
@@ -753,6 +752,7 @@ async function renderTrainer(root, params, query = {}) {
     header,
     focusBanner,
     coachDock,
+    demoBarEl,
     plan.barEl,
     h('div', { class: 'wk-board-wrap' }, boardEl),
     actionsEl,
@@ -1096,7 +1096,7 @@ async function renderTrainer(root, params, query = {}) {
       nodes.push(btn(hintLevel === 0 ? 'Hint' : `Hint ${hintLevel + 1}/3`, 'lightbulb', 'secondary', doHint));
       nodes.push(btn('Plan', 'compass', 'secondary', () => plan.enter()));
       if (currentItem?.type === 'mistake' && hasWhy) nodes.push(btn(`Why ${currentItem.data.playedSan}?`, 'play', 'secondary', showWhy));
-      nodes.push(btn('Show better', 'play', 'ghost', showBetter));
+      nodes.push(btn('Show better', 'play', 'secondary', showBetter));
     } else if (phase === 'wrong') {
       nodes.push(btn('Try again', 'undo', 'primary', () => revertWrong()));
       if (hasWhy) nodes.push(btn('Show why', 'play', 'secondary', showWhy));
