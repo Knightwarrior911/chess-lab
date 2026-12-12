@@ -413,6 +413,7 @@ export class Board {
   }
 
   playMove({ from, to, promotion }, { animate = true } = {}) {
+    this._closePromotionPicker();
     let mv;
     try { mv = this.game.move({ from, to, promotion }); } catch { mv = null; }
     if (!mv) return null;

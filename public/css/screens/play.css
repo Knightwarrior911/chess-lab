@@ -685,3 +685,8 @@
 .mp-screen .move-list { flex-shrink: 0; }
 .mp-screen .play-feedback { margin: 6px 10px; flex-shrink: 0; }
 .mp-screen .play-bar { margin-top: auto; }
+.mp-screen .play-bar-btn.mp-live-btn {
+  color: var(--green);
+  background: var(--green-soft);
+  border-radius: 10px;
+}

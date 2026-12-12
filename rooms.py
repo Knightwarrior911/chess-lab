@@ -14,6 +14,7 @@ from pathlib import Path
 import random
 import re
 import secrets
+import threading
 import time
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
@@ -28,6 +29,7 @@ START_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
 # Warm-instance cache so rapid reads never regress to an older Vercel Blob edge copy.
 _MEM_ROOMS = {}
 _MEM_ROOMS_MAX = 64
+_LOCAL_LOCK = threading.Lock()
 
 # Unambiguous uppercase alphanumeric alphabet (no 0/O, 1/I/L)
 CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
@@ -128,16 +130,17 @@ def save_room(code, room, etag=None):
     code = normalize_code(code)
     payload = json.dumps(room, separators=(",", ":"), allow_nan=False).encode("utf-8")
     if state._local():
-        path = _local_path(code)
-        path.parent.mkdir(parents=True, exist_ok=True)
-        current = path.read_bytes() if path.exists() else None
-        current_etag = hashlib.sha256(current).hexdigest() if current is not None else None
-        if etag != current_etag:
-            raise state.StateConflict("Room updated simultaneously — retrying.")
-        tmp = path.with_suffix(".tmp")
-        tmp.write_bytes(payload)
-        os.replace(tmp, path)
-        return hashlib.sha256(payload).hexdigest()
+        with _LOCAL_LOCK:
+            path = _local_path(code)
+            path.parent.mkdir(parents=True, exist_ok=True)
+            current = path.read_bytes() if path.exists() else None
+            current_etag = hashlib.sha256(current).hexdigest() if current is not None else None
+            if etag != current_etag:
+                raise state.StateConflict("Room updated simultaneously — retrying.")
+            tmp = path.with_suffix(f".{secrets.token_hex(4)}.tmp")
+            tmp.write_bytes(payload)
+            os.replace(tmp, path)
+            return hashlib.sha256(payload).hexdigest()
 
     token, _ = state._credentials()
     headers = {
@@ -235,17 +238,22 @@ def create_room(*, name="You", color="random", tc_id="10+0", allow_takebacks=Tru
 
 def _mutate(code, fn):
     """Optimistic concurrency read-modify-write loop on a room."""
-    for _ in range(3):
+    for attempt in range(5):
         room, etag = load_room(code)
         if room is None:
             raise RoomError("Room not found. Check the code and try again.", 404)
         extra = fn(room)
+        if isinstance(extra, dict) and extra.get("_noop"):
+            extra = {k: v for k, v in extra.items() if k != "_noop"}
+            return room, extra
         room["v"] = int(room.get("v", 1)) + 1
         room["updatedAt"] = now_ms()
         try:
             save_room(code, room, etag=etag)
             return room, extra
         except state.StateConflict:
+            _MEM_ROOMS.pop(code, None)
+            time.sleep(0.12 * (attempt + 1))
             continue
     raise state.StateConflict("Room is busy — please try again.")
 
@@ -310,7 +318,7 @@ def apply_action(code, token, payload):
             if r["status"] != "over":
                 raise RoomError("Finish the current game before starting a rematch.", 400)
             if r.get("rematchCode"):
-                return {"rematchCode": r["rematchCode"], "rematchToken": None}
+                return {"rematchCode": r["rematchCode"], "rematchToken": None, "_noop": True}
             # Swap colors in the new room!
             my_name = r["white"]["name"] if me == "w" else r["black"]["name"]
             new_color = "black" if me == "w" else "white"
@@ -325,11 +333,20 @@ def apply_action(code, token, payload):
             raise RoomError("This game is not currently active.", 409)
 
         if action == "move":
-            if r["turn"] != me:
-                raise RoomError("It is not your turn.", 409)
             uci = str(payload.get("uci") or "").strip().lower()
             san = str(payload.get("san") or "").strip()[:16]
             fen_after = str(payload.get("fenAfter") or "").strip()[:120]
+            expected_ply = payload.get("expectedPly")
+            # Idempotent retry: if a mobile client retried after a dropped response and this exact move already landed, succeed cleanly.
+            if (
+                isinstance(expected_ply, int)
+                and len(r["moves"]) == expected_ply + 1
+                and r["moves"][-1].get("uci") == uci
+                and r["moves"][-1].get("color") == me
+            ):
+                return {"_noop": True}
+            if r["turn"] != me:
+                raise RoomError("It is not your turn.", 409)
             if not UCI_RE.match(uci) or not san or len(fen_after.split()) < 4:
                 raise RoomError("Invalid move payload.", 400)
             if _apply_clock_tick(r, me, ts):

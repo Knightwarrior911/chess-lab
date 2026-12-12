@@ -78,24 +78,37 @@ function inviteUrl(code) {
   return `${location.origin}/#${buildPath('/play/friend', { join: code })}`;
 }
 
-async function apiFetch(path, { method = 'GET', body = null, token = null } = {}) {
+async function apiFetch(path, { method = 'GET', body = null, token = null, timeoutMs = 10000, signal = null } = {}) {
   const headers = { 'X-Chess-Request': '1' };
   if (body != null) headers['Content-Type'] = 'application/json';
   if (token) headers['X-Room-Token'] = token;
-  const resp = await fetch(path, {
-    method,
-    headers,
-    body: body != null ? JSON.stringify(body) : undefined,
-    cache: 'no-store',
-  });
-  let data = null;
-  try { data = await resp.json(); } catch { data = null; }
-  if (!resp.ok) {
-    const err = new Error(data?.error || `Request failed (${resp.status})`);
-    err.status = resp.status;
-    throw err;
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  const onAbort = () => ctrl.abort();
+  if (signal) {
+    if (signal.aborted) ctrl.abort();
+    else signal.addEventListener('abort', onAbort, { once: true });
   }
-  return data;
+  try {
+    const resp = await fetch(path, {
+      method,
+      headers,
+      body: body != null ? JSON.stringify(body) : undefined,
+      cache: 'no-store',
+      signal: ctrl.signal,
+    });
+    let data = null;
+    try { data = await resp.json(); } catch { data = null; }
+    if (!resp.ok) {
+      const err = new Error(data?.error || `Request failed (${resp.status})`);
+      err.status = resp.status;
+      throw err;
+    }
+    return data;
+  } finally {
+    clearTimeout(timer);
+    if (signal) signal.removeEventListener('abort', onAbort);
+  }
 }
 
 async function shareInvite(code, hostName) {
@@ -336,6 +349,9 @@ async function renderRoom(root, params) {
   let room = null;
   let serverOffsetMs = 0; // serverNow - Date.now()
   let pollTimer = null;
+  let pollInFlight = false;
+  let activePollCtrl = null;
+  let lastSyncAt = Date.now();
   let clockTimer = null;
   let timeoutClaimed = false;
   let savedToArchiveId = null;
@@ -375,7 +391,14 @@ async function renderRoom(root, params) {
     orientation: myColor === 'b' ? 'black' : 'white',
     interactive: 'none',
     ...boardSettings(),
-    onMove: (m) => { handleLocalMove(m); return false; },
+    onMove: (m) => tryCommitLocalMove(m, { animateBoard: false }),
+    onSquareTap: () => {
+      // Never let a player feel stuck because they accidentally tapped an earlier move in the move list!
+      if (!plan.active && room && room.status === 'playing' && room.turn === myColor && viewPly < plies.length && !sendingMove) {
+        browse(plies.length);
+        toast('Returned to live position — your turn', { kind: 'info' });
+      }
+    },
   });
 
   const plan = createPlanMode({
@@ -384,6 +407,26 @@ async function renderRoom(root, params) {
     onChange: (on) => {
       planHeadBtn.classList.toggle('plan-active', on);
       renderBar();
+    },
+    onExit: ({ committed } = {}) => {
+      // CRITICAL: If opponent moved (or game ended/changed) while in Plan Mode, plan.js restored
+      // the pre-plan baseFen and savedInteractive='none'. Always re-sync to the live room state!
+      if (dead || !room) return;
+      if (!committed || !sendingMove) {
+        const targetFen = fens[viewPly] || START_FEN;
+        const lp = plies[viewPly - 1];
+        if (board.fen !== targetFen) {
+          board.setPosition(targetFen, { animate: true, lastMove: lp ? [lp.from, lp.to] : null });
+        } else if (lp) {
+          board.setLastMove(lp.from, lp.to);
+        }
+        updateHeader();
+        updateInteractive();
+        renderStrips();
+        renderMoves();
+        renderWaitAndBanners();
+        renderBar();
+      }
     },
     getState: () => {
       if (!room || room.status === 'waiting') return null;
@@ -394,10 +437,10 @@ async function renderRoom(root, params) {
         fen: fens[viewPly] || START_FEN,
         lastMove: lp ? [lp.from, lp.to] : null,
         interactive: myTurn ? (myColor === 'w' ? 'white' : 'black') : 'none',
-        onMove: (m) => { handleLocalMove(m); return false; },
+        onMove: (m) => tryCommitLocalMove(m, { animateBoard: false }),
         canCommit: myTurn,
         commitColor: myColor,
-        onCommit: (mv) => handleLocalMove(mv),
+        onCommit: (mv) => tryCommitLocalMove(mv, { animateBoard: true }),
       };
     },
   });
@@ -520,15 +563,34 @@ async function renderRoom(root, params) {
     });
   }
 
+  function updateHeader() {
+    if (!room) return;
+    const opp = myColor === 'w' ? room.black?.name : room.white?.name;
+    titleEl.textContent = opp ? `vs ${opp}` : 'Play a Friend';
+    if (room.status === 'playing' && viewPly < plies.length && !plan.active) {
+      subEl.textContent = room.turn === myColor
+        ? `Viewing move ${Math.ceil(viewPly / 2)} · Your turn (tap board or Live)`
+        : `Viewing move ${Math.ceil(viewPly / 2)} of ${Math.ceil(plies.length / 2)}`;
+      return;
+    }
+    subEl.textContent = [
+      `Room ${fmtCode(code)}`,
+      room.tc?.label || null,
+      room.status === 'playing' ? (room.turn === myColor ? 'Your turn' : `${opp || 'Friend'}'s turn`) : room.status === 'over' ? 'Game over' : 'Waiting',
+    ].filter(Boolean).join(' · ');
+  }
+
   function browse(i) {
     if (plan.active) plan.exit({ restoreBoard: false });
     i = Math.max(0, Math.min(plies.length, i));
     viewPly = i;
     const lp = plies[i - 1];
     board.setPosition(fens[i], { animate: true, lastMove: lp ? [lp.from, lp.to] : null });
+    updateHeader();
     updateInteractive();
     renderStrips();
     renderMoves();
+    renderWaitAndBanners();
     renderBar();
   }
 
@@ -592,7 +654,7 @@ async function renderRoom(root, params) {
       return;
     }
     const canAct = !!(room && room.status === 'playing' && myColor);
-    const liveBtn = viewPly < plies.length ? mk('last', 'Live', () => browse(plies.length)) : null;
+    const liveBtn = viewPly < plies.length ? mk('last', 'Live', () => browse(plies.length), 'mp-live-btn') : null;
     setKids(barEl,
       mk('settings', 'Options', () => openOptions()),
       mk('compass', 'Plan', () => plan.toggle(), '', !room || room.status === 'waiting'),
@@ -671,12 +733,17 @@ async function renderRoom(root, params) {
     overInline.hidden = false;
   }
 
+  let rematchBusy = false;
   async function requestRematch() {
-    if (!room) return;
-    if (room.rematchCode) return joinRematch(room.rematchCode);
+    if (!room || rematchBusy) return;
+    rematchBusy = true;
     try {
+      if (room.rematchCode) {
+        await joinRematch(room.rematchCode);
+        return;
+      }
       const res = await apiFetch(`/api/rooms/${encodeURIComponent(code)}/action`, {
-        method: 'POST', token, body: { type: 'rematch' },
+        method: 'POST', token, body: { type: 'rematch' }, timeoutMs: 12000,
       });
       const rc = res.extra?.rematchCode;
       const rt = res.extra?.rematchToken;
@@ -684,9 +751,14 @@ async function renderRoom(root, params) {
       if (rc && rt) {
         saveActiveRoom({ code: rc, token: rt, color: col, name: saved?.name });
         navigate(`/play/friend/${rc}`, { replace: true });
+      } else if (rc) {
+        // Opponent beat us to creating the rematch room — join their room automatically!
+        await joinRematch(rc);
       }
     } catch (e) {
       toast(e.message || 'Could not start rematch', { kind: 'bad' });
+    } finally {
+      rematchBusy = false;
     }
   }
 
@@ -694,7 +766,7 @@ async function renderRoom(root, params) {
     const myName = saved?.name || savedNick() || store.get('profile.name') || 'Player';
     try {
       const j = await apiFetch(`/api/rooms/${encodeURIComponent(rematchCode)}/join`, {
-        method: 'POST', body: { name: myName },
+        method: 'POST', body: { name: myName }, timeoutMs: 12000,
       });
       saveActiveRoom({ code: j.code, token: j.token, color: j.color, name: myName });
       navigate(`/play/friend/${j.code}`, { replace: true });
@@ -704,67 +776,104 @@ async function renderRoom(root, params) {
   }
 
   async function sendAction(payload) {
-    if (!token || dead) return;
-    const myEpoch = ++syncEpoch;
+    if (!token || dead) return false;
+    ++syncEpoch;
     try {
       const res = await apiFetch(`/api/rooms/${encodeURIComponent(code)}/action`, {
-        method: 'POST', token, body: payload,
+        method: 'POST', token, body: payload, timeoutMs: 12000,
       });
-      if (dead || myEpoch !== syncEpoch) return;
+      if (dead) return false;
+      lastSyncAt = Date.now();
       if (res.serverNow) serverOffsetMs = res.serverNow - Date.now();
       if (res.room) applyRoomState(res.room, { local: true });
+      schedulePoll();
+      return true;
     } catch (e) {
-      toast(e.message || 'Action failed', { kind: 'bad' });
+      if (dead) return false;
+      if (payload?.type !== 'claim_timeout') {
+        toast(e.message || 'Action failed', { kind: 'bad' });
+      }
+      if (e.status === 409) pollOnce({ force: true });
+      return false;
     }
   }
 
-  async function handleLocalMove({ from, to, promotion }) {
-    if (!room || room.status !== 'playing' || room.turn !== myColor || sendingMove || viewPly !== plies.length) return;
+  function isThreefoldWith(nextFen) {
+    const key = (f) => String(f || '').split(' ').slice(0, 4).join(' ');
+    const target = key(nextFen);
+    let hits = 1;
+    for (const f of fens) {
+      if (key(f) === target) hits++;
+    }
+    return hits >= 3;
+  }
+
+  /**
+   * Synchronous gate for Board.onMove (returns true so Board plays ONE smooth glide animation
+   * without _finalizeMove cancelling it!) and Plan Mode onCommit (animateBoard=true).
+   */
+  function tryCommitLocalMove({ from, to, promotion }, { animateBoard = false } = {}) {
+    if (!room || room.status !== 'playing' || room.turn !== myColor || sendingMove || viewPly !== plies.length) {
+      return false;
+    }
     const test = new Chess(chess.fen());
     let mv = null;
     try { mv = test.move({ from, to, promotion }); } catch { mv = null; }
-    if (!mv) return;
+    if (!mv) return false;
 
+    const expectedPly = plies.length;
     sendingMove = true;
-    const myEpoch = ++syncEpoch;
+    ++syncEpoch;
+    if (activePollCtrl) { try { activePollCtrl.abort(); } catch { /* ignore */ } }
     board.setInteractive('none');
-    // Optimistic board glide!
-    board.playMove({ from, to, promotion }, { animate: true });
+    if (animateBoard) {
+      board.playMove({ from, to, promotion }, { animate: true });
+    }
     sound.play(soundForMove(mv, test.inCheck()));
 
     let gameOver = null;
     if (test.isCheckmate()) gameOver = { result: myColor === 'w' ? '1-0' : '0-1', reason: 'checkmate' };
     else if (test.isStalemate()) gameOver = { result: '1/2-1/2', reason: 'stalemate' };
-    else if (test.isThreefoldRepetition()) gameOver = { result: '1/2-1/2', reason: 'repetition' };
+    else if (isThreefoldWith(test.fen())) gameOver = { result: '1/2-1/2', reason: 'repetition' };
     else if (test.isInsufficientMaterial()) gameOver = { result: '1/2-1/2', reason: 'insufficient material' };
     else if (test.isDraw()) gameOver = { result: '1/2-1/2', reason: '50-move rule' };
 
+    sendMoveToServer(mv, test.fen(), expectedPly, gameOver);
+    return true;
+  }
+
+  async function sendMoveToServer(mv, fenAfter, expectedPly, gameOver) {
     try {
       const res = await apiFetch(`/api/rooms/${encodeURIComponent(code)}/action`, {
         method: 'POST',
         token,
+        timeoutMs: 12000,
         body: {
           type: 'move',
           uci: mv.from + mv.to + (mv.promotion || ''),
           san: mv.san,
-          fenAfter: test.fen(),
+          fenAfter,
+          expectedPly,
           gameOver,
         },
       });
       if (dead) return;
+      lastSyncAt = Date.now();
       if (res.serverNow) serverOffsetMs = res.serverNow - Date.now();
       sendingMove = false;
-      if (res.room && myEpoch === syncEpoch) {
-        applyRoomState(res.room, { local: true });
-        schedulePoll();
-      }
+      if (res.room) applyRoomState(res.room, { local: true });
+      else updateInteractive();
+      schedulePoll();
     } catch (e) {
       sendingMove = false;
       if (dead) return;
-      toast(e.message || 'Move could not be sent — retrying sync', { kind: 'bad' });
+      toast(e.message || 'Connection hiccup — syncing game…', { kind: 'bad' });
       const lp = plies[plies.length - 1];
       board.setPosition(chess.fen(), { animate: true, lastMove: lp ? [lp.from, lp.to] : null });
       updateInteractive();
+      // Immediately force-fetch full server state in case the move actually committed before response dropped!
+      await pollOnce({ force: true });
+      schedulePoll();
     }
   }
 
@@ -782,12 +891,6 @@ async function renderRoom(root, params) {
     const newLen = plies.length;
 
     const opp = myColor === 'w' ? room.black?.name : room.white?.name;
-    titleEl.textContent = opp ? `vs ${opp}` : 'Play a Friend';
-    subEl.textContent = [
-      `Room ${fmtCode(code)}`,
-      room.tc?.label || null,
-      room.status === 'playing' ? (room.turn === myColor ? 'Your turn' : `${opp || 'Friend'}'s turn`) : room.status === 'over' ? 'Game over' : 'Waiting',
-    ].filter(Boolean).join(' · ');
 
     if (prevStatus === 'waiting' && room.status === 'playing') {
       sound.play('start');
@@ -809,7 +912,10 @@ async function renderRoom(root, params) {
       if (board.fen === targetFen) {
         if (last) board.setLastMove(last.from, last.to);
       } else if (!local && !initial && newLen === prevLen + 1 && last && board.fen === fens[prevLen]) {
-        board.playMove({ from: last.from, to: last.to, promotion: last.uci[4] || undefined }, { animate: true });
+        const applied = board.playMove({ from: last.from, to: last.to, promotion: last.uci[4] || undefined }, { animate: true });
+        if (!applied || board.fen !== targetFen) {
+          board.setPosition(targetFen, { animate: false, lastMove: [last.from, last.to] });
+        }
         sound.play(soundForMove({ captured: last.captured, san: last.san }, chess.inCheck()));
       } else {
         board.setPosition(targetFen, { animate: !initial && !local, lastMove: last ? [last.from, last.to] : null });
@@ -827,6 +933,7 @@ async function renderRoom(root, params) {
       }
     }
 
+    updateHeader();
     renderWaitAndBanners();
     renderStrips();
     renderMoves();
@@ -835,18 +942,37 @@ async function renderRoom(root, params) {
     renderBar();
   }
 
-  async function pollOnce() {
-    if (dead || document.hidden || sendingMove) return;
+  async function pollOnce({ force = false } = {}) {
+    if (dead || sendingMove) return;
+    if (!force && document.hidden) return;
+    if (pollInFlight) {
+      if (!force) return;
+      if (activePollCtrl) { try { activePollCtrl.abort(); } catch { /* ignore */ } }
+    }
     const pollEpoch = syncEpoch;
+    const ctrl = new AbortController();
+    activePollCtrl = ctrl;
+    pollInFlight = true;
     try {
-      const qv = room?.v != null ? `?v=${room.v}` : '';
-      const res = await apiFetch(`/api/rooms/${encodeURIComponent(code)}${qv}`, { token });
+      const qv = (!force && room?.v != null) ? `?v=${room.v}` : '';
+      const res = await apiFetch(`/api/rooms/${encodeURIComponent(code)}${qv}`, {
+        token,
+        timeoutMs: 9000,
+        signal: ctrl.signal,
+      });
       if (dead || sendingMove || pollEpoch !== syncEpoch) return;
+      lastSyncAt = Date.now();
       if (res.serverNow) serverOffsetMs = res.serverNow - Date.now();
-      if (res.changed && res.room) {
+      if ((res.changed || force) && res.room) {
         applyRoomState(res.room, { initial: !room });
       }
-    } catch { /* transient network blip; next poll retries */ }
+    } catch { /* transient network blip or timeout; next poll retries cleanly */ }
+    finally {
+      if (activePollCtrl === ctrl) {
+        activePollCtrl = null;
+        pollInFlight = false;
+      }
+    }
   }
 
   function schedulePoll() {
@@ -856,18 +982,30 @@ async function renderRoom(root, params) {
     const waitingOnOther = !room || room.status === 'waiting' || (room.status === 'playing' && room.turn !== myColor);
     const ms = room?.status === 'over' ? 2500 : waitingOnOther ? 700 : 1200;
     pollTimer = setTimeout(async () => {
-      await pollOnce();
-      schedulePoll();
+      try {
+        await pollOnce();
+      } finally {
+        schedulePoll();
+      }
     }, ms);
   }
 
   function tickClocks() {
-    if (dead || !room || room.status !== 'playing' || !room.clock) return;
+    if (dead || !room) return;
+    // Watchdog: even in untimed games, if polling stalled (e.g. iOS Safari timer freeze), kick it alive!
+    if (!document.hidden && !sendingMove && !pollInFlight && room.status !== 'over' && Date.now() - lastSyncAt > 4500) {
+      pollOnce({ force: true }).finally(() => schedulePoll());
+    }
+    if (room.status !== 'playing' || !room.clock) return;
     updateClocksOnly();
     const clk = liveClocks();
     if (clk && room.turn !== myColor && clk[room.turn] <= 0 && !timeoutClaimed) {
       timeoutClaimed = true;
-      sendAction({ type: 'claim_timeout' });
+      sendAction({ type: 'claim_timeout' }).then((ok) => {
+        if (!ok && !dead && room?.status === 'playing') {
+          setTimeout(() => { timeoutClaimed = false; }, 1500);
+        }
+      });
     }
   }
 
@@ -888,15 +1026,21 @@ async function renderRoom(root, params) {
     back('/play/friend');
   }
 
-  const onVis = () => {
-    if (!document.hidden && !dead) pollOnce();
+  const onWake = () => {
+    if (!document.hidden && !dead) {
+      pollOnce({ force: true }).finally(() => schedulePoll());
+    }
   };
-  document.addEventListener('visibilitychange', onVis);
+  document.addEventListener('visibilitychange', onWake);
+  window.addEventListener('pageshow', onWake);
+  window.addEventListener('focus', onWake);
+  window.addEventListener('online', onWake);
 
   // Initial load: if user doesn't hold a token yet, redirect to lobby invite view so they can join cleanly
   try {
-    const res = await apiFetch(`/api/rooms/${encodeURIComponent(code)}`, { token });
+    const res = await apiFetch(`/api/rooms/${encodeURIComponent(code)}`, { token, timeoutMs: 12000 });
     if (dead) return;
+    lastSyncAt = Date.now();
     if (res.serverNow) serverOffsetMs = res.serverNow - Date.now();
     if (!res.room.yourColor) {
       navigate(buildPath('/play/friend', { join: code }), { replace: true });
@@ -916,7 +1060,11 @@ async function renderRoom(root, params) {
     dead = true;
     clearTimeout(pollTimer);
     clearInterval(clockTimer);
-    document.removeEventListener('visibilitychange', onVis);
+    if (activePollCtrl) { try { activePollCtrl.abort(); } catch { /* ignore */ } }
+    document.removeEventListener('visibilitychange', onWake);
+    window.removeEventListener('pageshow', onWake);
+    window.removeEventListener('focus', onWake);
+    window.removeEventListener('online', onWake);
     if (overSheet) overSheet.close();
     plan.destroy();
     board.destroy();

@@ -270,13 +270,24 @@ class AppTests(unittest.TestCase):
         fen_e4 = "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1"
         r_m1 = self.client.post(
             f"/api/rooms/{code}/action",
-            json={"type": "move", "uci": "e2e4", "san": "e4", "fenAfter": fen_e4},
+            json={"type": "move", "uci": "e2e4", "san": "e4", "fenAfter": fen_e4, "expectedPly": 0},
             headers={**HEADERS, "X-Room-Token": tok_w},
             base_url=ORIGIN,
         )
         self.assertEqual(r_m1.status_code, 200)
         self.assertEqual(r_m1.get_json()["room"]["turn"], "b")
         self.assertEqual(len(r_m1.get_json()["room"]["moves"]), 1)
+
+        # Idempotent retry of same move after dropped mobile response succeeds without duplicating
+        r_m1_dup = self.client.post(
+            f"/api/rooms/{code}/action",
+            json={"type": "move", "uci": "e2e4", "san": "e4", "fenAfter": fen_e4, "expectedPly": 0},
+            headers={**HEADERS, "X-Room-Token": tok_w},
+            base_url=ORIGIN,
+        )
+        self.assertEqual(r_m1_dup.status_code, 200)
+        self.assertEqual(len(r_m1_dup.get_json()["room"]["moves"]), 1)
+        self.assertEqual(r_m1_dup.get_json()["room"]["v"], r_m1.get_json()["room"]["v"])
 
         # Friendly takeback: White asks, Black accepts -> back to start position
         r_tb1 = self.client.post(f"/api/rooms/{code}/action", json={"type": "takeback_offer"}, headers={**HEADERS, "X-Room-Token": tok_w}, base_url=ORIGIN)
@@ -296,12 +307,16 @@ class AppTests(unittest.TestCase):
         self.assertEqual(r_res.get_json()["room"]["status"], "over")
         self.assertEqual(r_res.get_json()["room"]["result"], "1-0")
 
-        # Rematch creates linked room with swapped colors
+        # Rematch creates linked room with swapped colors; second player's simultaneous rematch returns same code cleanly
         r_rem = self.client.post(f"/api/rooms/{code}/action", json={"type": "rematch"}, headers={**HEADERS, "X-Room-Token": tok_w}, base_url=ORIGIN)
         self.assertEqual(r_rem.status_code, 200)
         rem = r_rem.get_json()
         self.assertEqual(rem["extra"]["rematchColor"], "b")
         self.assertEqual(rem["room"]["rematchCode"], rem["extra"]["rematchCode"])
+        r_rem2 = self.client.post(f"/api/rooms/{code}/action", json={"type": "rematch"}, headers={**HEADERS, "X-Room-Token": tok_b}, base_url=ORIGIN)
+        self.assertEqual(r_rem2.status_code, 200)
+        self.assertEqual(r_rem2.get_json()["extra"]["rematchCode"], rem["extra"]["rematchCode"])
+        self.assertIsNone(r_rem2.get_json()["extra"]["rematchToken"])
 
 
 if __name__ == "__main__":
