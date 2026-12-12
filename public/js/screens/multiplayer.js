@@ -114,7 +114,7 @@ async function shareInvite(code, hostName) {
 
 // ------------------------------------------------------------------ Lobby
 
-async function renderLobby(root, query) {
+async function renderLobby(root, params, query = {}) {
   const { body } = frame(root, { title: 'Play a Friend', back: '/', bodyClass: 'mp-lobby' });
   const active = loadActiveRoom();
   const joinParam = String(query.join || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
@@ -176,13 +176,13 @@ async function renderLobby(root, query) {
         },
       }, openSeat ? `Join ${host}'s Game (as ${openSeat})` : 'Room is already full');
 
-      inviteSlot.replaceChildren(
+      inviteSlot.replaceChildren(...[
         h('div', { class: 'home-card-kicker' }, 'Game invite'),
         h('div', { class: 'mp-invite-title' }, `${host} invited you to play`),
         h('div', { class: 'list-item-sub' }, `Room ${fmtCode(joinParam)} · ${room.tc?.label || 'No clock'}${room.allowTakebacks ? ' · Friendly takebacks on' : ''}`),
         openSeat ? h('div', { style: { marginTop: '10px' } }, nickIn) : null,
         h('div', { style: { marginTop: '10px' } }, joinBtn),
-      );
+      ].filter(Boolean));
     }).catch((e) => {
       if (dead) return;
       inviteSlot.replaceChildren(
@@ -340,21 +340,24 @@ async function renderRoom(root, params) {
   let timeoutClaimed = false;
   let savedToArchiveId = null;
   let sendingMove = false;
+  let syncEpoch = 0; // incremented on every local action so stale in-flight polls are discarded
   let viewPly = 0;
-  let plies = []; // [{san, uci, from, to, color}]
+  let plies = []; // [{san, uci, from, to, color, captured}]
   let fens = [START_FEN];
   let chess = new Chess(START_FEN);
   let myColor = saved?.code === code ? saved.color : null;
   let overSheet = null;
+  const clockEls = { w: null, b: null };
+  let lastStripSig = '';
 
   // Layout
-  const titleEl = h('div', { class: 'play-title' }, 'Play a Friend');
-  const subEl = h('div', { class: 'play-sub' }, `Room ${fmtCode(code)}`);
+  const titleEl = h('div', { class: 'play-title-main' }, 'Play a Friend');
+  const subEl = h('div', { class: 'play-title-sub' }, `Room ${fmtCode(code)}`);
   const planHeadBtn = h('button', { class: 'screen-header-btn', 'aria-label': 'Plan moves', title: 'Plan mode' }, icon('compass', 20));
   const flipBtn = h('button', { class: 'screen-header-btn', 'aria-label': 'Flip board' }, icon('flip', 20));
-  const header = h('header', { class: 'screen-header play-header' },
+  const header = h('header', { class: 'screen-header' },
     h('button', { class: 'screen-header-back', 'aria-label': 'Back', onclick: () => leaveRoom() }, icon('back')),
-    h('div', { class: 'play-header-mid' }, titleEl, subEl),
+    h('div', { class: 'screen-header-title play-title' }, titleEl, subEl),
     h('div', { class: 'screen-header-right' }, planHeadBtn, flipBtn));
 
   const waitPanel = h('div', { class: 'mp-wait-panel', hidden: true });
@@ -429,7 +432,7 @@ async function renderRoom(root, params) {
         mv = c.move(m.uci ? { from: m.uci.slice(0, 2), to: m.uci.slice(2, 4), promotion: m.uci[4] || undefined } : m.san);
       } catch { mv = null; }
       if (!mv) break;
-      nextPlies.push({ san: mv.san, uci: mv.from + mv.to + (mv.promotion || ''), from: mv.from, to: mv.to, color: mv.color });
+      nextPlies.push({ san: mv.san, uci: mv.from + mv.to + (mv.promotion || ''), from: mv.from, to: mv.to, color: mv.color, captured: !!mv.captured });
       nextFens.push(c.fen());
     }
     chess = c;
@@ -447,12 +450,38 @@ async function renderRoom(root, params) {
     return base;
   }
 
-  function renderStrips() {
+  /** Fast clock-only text update (runs 4x/sec with ZERO DOM teardown or image reloading). */
+  function updateClocksOnly() {
+    if (!room?.clock) return;
+    const clk = liveClocks();
+    if (!clk) return;
+    for (const c of ['w', 'b']) {
+      const el = clockEls[c];
+      if (!el) continue;
+      const ms = clk[c];
+      const txt = fmtClock(ms);
+      if (el.textContent !== txt) el.textContent = txt;
+      const active = room.status === 'playing' && room.turn === c;
+      const low = ms < 20000;
+      el.classList.toggle('running', active);
+      el.classList.toggle('low', low);
+    }
+  }
+
+  function renderStrips(force = false) {
     if (!room) return;
     const topColor = board.orientation === 'white' ? 'b' : 'w';
     const botColor = topColor === 'w' ? 'b' : 'w';
     const fen = fens[viewPly] || START_FEN;
+    const sig = `${board.orientation}|${room.status}|${room.turn}|${room.white?.name || ''}|${room.black?.name || ''}|${fen.split(' ')[0]}|${room.clock ? 1 : 0}`;
+    if (!force && sig === lastStripSig) {
+      updateClocksOnly();
+      return;
+    }
+    lastStripSig = sig;
     const clk = liveClocks();
+    clockEls.w = null;
+    clockEls.b = null;
     const fillStrip = (el, c) => {
       const seat = c === 'w' ? room.white : room.black;
       const isMe = c === myColor;
@@ -460,12 +489,17 @@ async function renderRoom(root, params) {
       const name = seat ? `${seat.name}${isMe ? ' (You)' : ''}` : 'Waiting…';
       const ms = clk ? clk[c] : null;
       const low = ms != null && ms < 20000;
+      const clockNode = clk ? h('div', { class: `player-strip-clock${active ? ' running' : ''}${low ? ' low' : ''}` }, fmtClock(ms)) : null;
+      if (clockNode) clockEls[c] = clockNode;
+      el.classList.toggle('to-move', active);
       setKids(el,
-        avatar(null, 32),
-        h('div', { class: 'player-strip-info' },
-          h('div', { class: 'player-strip-name' }, name, active ? h('span', { class: 'mp-turn-dot' }) : null),
-          h('div', { class: 'player-strip-caps' }, capturedRow(fen, c, START_FEN))),
-        clk ? h('div', { class: `player-clock${active ? ' active' : ''}${low ? ' low' : ''}` }, fmtClock(ms)) : null);
+        h('div', { class: 'play-strip-avatar' }, avatar(null, 32)),
+        h('div', { class: 'play-strip-info' },
+          h('div', { class: 'play-strip-line' },
+            h('span', { class: 'player-strip-name' }, name),
+            active ? h('span', { class: 'mp-turn-dot' }) : null),
+          h('div', { class: 'player-strip-captured' }, capturedRow(fen, c, START_FEN))),
+        clockNode);
     };
     fillStrip(topStrip, topColor);
     fillStrip(botStrip, botColor);
@@ -671,10 +705,12 @@ async function renderRoom(root, params) {
 
   async function sendAction(payload) {
     if (!token || dead) return;
+    const myEpoch = ++syncEpoch;
     try {
       const res = await apiFetch(`/api/rooms/${encodeURIComponent(code)}/action`, {
         method: 'POST', token, body: payload,
       });
+      if (dead || myEpoch !== syncEpoch) return;
       if (res.serverNow) serverOffsetMs = res.serverNow - Date.now();
       if (res.room) applyRoomState(res.room, { local: true });
     } catch (e) {
@@ -690,6 +726,7 @@ async function renderRoom(root, params) {
     if (!mv) return;
 
     sendingMove = true;
+    const myEpoch = ++syncEpoch;
     board.setInteractive('none');
     // Optimistic board glide!
     board.playMove({ from, to, promotion }, { animate: true });
@@ -714,11 +751,16 @@ async function renderRoom(root, params) {
           gameOver,
         },
       });
+      if (dead) return;
       if (res.serverNow) serverOffsetMs = res.serverNow - Date.now();
       sendingMove = false;
-      if (res.room) applyRoomState(res.room, { local: true });
+      if (res.room && myEpoch === syncEpoch) {
+        applyRoomState(res.room, { local: true });
+        schedulePoll();
+      }
     } catch (e) {
       sendingMove = false;
+      if (dead) return;
       toast(e.message || 'Move could not be sent — retrying sync', { kind: 'bad' });
       const lp = plies[plies.length - 1];
       board.setPosition(chess.fen(), { animate: true, lastMove: lp ? [lp.from, lp.to] : null });
@@ -727,6 +769,8 @@ async function renderRoom(root, params) {
   }
 
   function applyRoomState(next, { initial = false, local = false } = {}) {
+    // Strictly monotonic version check: NEVER regress to an older room state.
+    if (!initial && room && next.v != null && room.v != null && next.v <= room.v) return;
     const prevStatus = room?.status;
     const prevLen = plies.length;
     const wasAtLive = viewPly === prevLen;
@@ -760,17 +804,27 @@ async function renderRoom(root, params) {
     } else if (wasAtLive || initial || newLen !== prevLen) {
       viewPly = newLen;
       const last = plies[newLen - 1];
-      if (!local && !initial && newLen === prevLen + 1 && last && board.fen === fens[prevLen]) {
+      const targetFen = fens[viewPly];
+      // If the board already matches targetFen (e.g. optimistic local move), do NOT reset/flash pieces!
+      if (board.fen === targetFen) {
+        if (last) board.setLastMove(last.from, last.to);
+      } else if (!local && !initial && newLen === prevLen + 1 && last && board.fen === fens[prevLen]) {
         board.playMove({ from: last.from, to: last.to, promotion: last.uci[4] || undefined }, { animate: true });
-        sound.play(soundForMove({ captured: false, san: last.san }, chess.inCheck()));
+        sound.play(soundForMove({ captured: last.captured, san: last.san }, chess.inCheck()));
       } else {
-        board.setPosition(fens[viewPly], { animate: !initial && !local, lastMove: last ? [last.from, last.to] : null });
+        board.setPosition(targetFen, { animate: !initial && !local, lastMove: last ? [last.from, last.to] : null });
       }
     }
 
     if (prevStatus !== 'over' && room.status === 'over') {
       sound.play('end');
+      clearInterval(clockTimer);
+      clockTimer = null;
       if (plan.active) plan.exit({ restoreBoard: true });
+      if (!local && room.reason === 'resignation') {
+        const won = (room.result === '1-0' && myColor === 'w') || (room.result === '0-1' && myColor === 'b');
+        if (won) toast(`${opp || 'Opponent'} resigned — You won!`, { kind: 'good' });
+      }
     }
 
     renderWaitAndBanners();
@@ -782,11 +836,12 @@ async function renderRoom(root, params) {
   }
 
   async function pollOnce() {
-    if (dead || document.hidden) return;
+    if (dead || document.hidden || sendingMove) return;
+    const pollEpoch = syncEpoch;
     try {
       const qv = room?.v != null ? `?v=${room.v}` : '';
       const res = await apiFetch(`/api/rooms/${encodeURIComponent(code)}${qv}`, { token });
-      if (dead) return;
+      if (dead || sendingMove || pollEpoch !== syncEpoch) return;
       if (res.serverNow) serverOffsetMs = res.serverNow - Date.now();
       if (res.changed && res.room) {
         applyRoomState(res.room, { initial: !room });
@@ -797,7 +852,9 @@ async function renderRoom(root, params) {
   function schedulePoll() {
     clearTimeout(pollTimer);
     if (dead) return;
-    const ms = !room ? 1000 : room.status === 'over' ? 3000 : 1200;
+    // Fast 700ms polling when waiting for friend to join or move; relaxed when game is over.
+    const waitingOnOther = !room || room.status === 'waiting' || (room.status === 'playing' && room.turn !== myColor);
+    const ms = room?.status === 'over' ? 2500 : waitingOnOther ? 700 : 1200;
     pollTimer = setTimeout(async () => {
       await pollOnce();
       schedulePoll();
@@ -806,7 +863,7 @@ async function renderRoom(root, params) {
 
   function tickClocks() {
     if (dead || !room || room.status !== 'playing' || !room.clock) return;
-    renderStrips();
+    updateClocksOnly();
     const clk = liveClocks();
     if (clk && room.turn !== myColor && clk[room.turn] <= 0 && !timeoutClaimed) {
       timeoutClaimed = true;
@@ -816,8 +873,17 @@ async function renderRoom(root, params) {
 
   async function leaveRoom() {
     if (room && room.status === 'playing' && myColor) {
-      const ok = await confirmDialog('Leave this room? Your game stays active and you can rejoin from Play a Friend.', { ok: 'Leave', cancel: 'Stay' });
-      if (!ok || dead) return;
+      const s = sheet({
+        title: 'Leave game?',
+        body: h('div', { class: 'muted', style: { fontSize: '14px', lineHeight: '1.45' } },
+          'You can step away and rejoin later, or resign to end the match for both players.'),
+        actions: [
+          { label: 'Resign & leave', kind: 'danger', onClick: async () => { s.close(); await sendAction({ type: 'resign' }); back('/play/friend'); } },
+          { label: 'Leave (rejoin later)', kind: 'secondary', onClick: () => { s.close(); back('/play/friend'); } },
+          { label: 'Stay', kind: 'primary', onClick: () => s.close() },
+        ],
+      });
+      return;
     }
     back('/play/friend');
   }

@@ -664,6 +664,24 @@
   height: 8px;
   border-radius: 50%;
   background: var(--green);
-  margin-left: 6px;
-  vertical-align: middle;
+  margin-left: 4px;
+  flex-shrink: 0;
 }
+.mp-screen { display: flex; flex-direction: column; height: 100%; overflow: hidden; }
+.mp-screen .player-strip {
+  padding: 6px 12px;
+  min-height: 46px;
+  height: 46px;
+  border-radius: 0;
+  flex-shrink: 0;
+}
+.mp-screen .play-board-row {
+  width: min(100%, calc(100dvh - 300px));
+  flex-shrink: 0;
+}
+.mp-screen.planning .play-board-row {
+  width: min(100%, calc(100dvh - 385px));
+}
+.mp-screen .move-list { flex-shrink: 0; }
+.mp-screen .play-feedback { margin: 6px 10px; flex-shrink: 0; }
+.mp-screen .play-bar { margin-top: auto; }

@@ -25,6 +25,10 @@ ROOT = Path(__file__).resolve().parent
 LOCAL_ROOMS_DIR = ROOT / "data" / "rooms"
 START_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
 
+# Warm-instance cache so rapid reads never regress to an older Vercel Blob edge copy.
+_MEM_ROOMS = {}
+_MEM_ROOMS_MAX = 64
+
 # Unambiguous uppercase alphanumeric alphabet (no 0/O, 1/I/L)
 CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
 CODE_RE = re.compile(r"^[A-Z2-9]{6}$")
@@ -76,8 +80,14 @@ def _local_path(code):
     return LOCAL_ROOMS_DIR / f"{code}.json"
 
 
+def _cache_set(code, room, etag):
+    if len(_MEM_ROOMS) >= _MEM_ROOMS_MAX and code not in _MEM_ROOMS:
+        _MEM_ROOMS.pop(next(iter(_MEM_ROOMS)), None)
+    _MEM_ROOMS[code] = (json.loads(json.dumps(room)), etag)
+
+
 def load_room(code):
-    """Return (room_dict, etag) or (None, None) if missing."""
+    """Return (room_dict, etag) or (None, None) if missing. Never regresses behind warm cache."""
     code = normalize_code(code)
     if state._local():
         path = _local_path(code)
@@ -87,18 +97,30 @@ def load_room(code):
         return json.loads(raw.decode("utf-8")), hashlib.sha256(raw).hexdigest()
 
     token, store_id = state._credentials()
-    url = f"https://{store_id.lower()}.private.blob.vercel-storage.com/{_blob_path(code)}?cache=0&t={now_ms()}"
+    cb = secrets.token_hex(6)
+    url = f"https://{store_id.lower()}.private.blob.vercel-storage.com/{_blob_path(code)}?cache=0&cb={cb}"
+    blob_room, blob_etag = None, None
     try:
-        with urlopen(Request(url, headers={"Authorization": f"Bearer {token}", "Cache-Control": "no-cache"}), timeout=12) as resp:
-            etag = resp.headers.get("ETag")
-            raw = resp.read()
+        with urlopen(Request(url, headers={
+            "Authorization": f"Bearer {token}",
+            "Cache-Control": "no-store, no-cache, max-age=0",
+            "Pragma": "no-cache",
+        }), timeout=12) as resp:
+            blob_etag = resp.headers.get("ETag")
+            blob_room = json.loads(resp.read().decode("utf-8"))
     except HTTPError as exc:
-        if exc.code == 404:
-            return None, None
-        raise state.StorageError("Unable to read live room.") from exc
+        if exc.code != 404:
+            raise state.StorageError("Unable to read live room.") from exc
     except (URLError, TimeoutError, OSError) as exc:
         raise state.StorageError("Unable to read live room.") from exc
-    return json.loads(raw.decode("utf-8")), etag
+
+    cached = _MEM_ROOMS.get(code)
+    if blob_room is None:
+        return (json.loads(json.dumps(cached[0])), cached[1]) if cached else (None, None)
+    if cached and int(cached[0].get("v", 0)) > int(blob_room.get("v", 0)):
+        return json.loads(json.dumps(cached[0])), cached[1]
+    _cache_set(code, blob_room, blob_etag)
+    return blob_room, blob_etag
 
 
 def save_room(code, room, etag=None):
@@ -144,7 +166,9 @@ def save_room(code, room, etag=None):
         raise state.StorageError("Unable to save live room.") from exc
     except (URLError, TimeoutError, OSError) as exc:
         raise state.StorageError("Unable to save live room.") from exc
-    return result.get("etag")
+    new_etag = result.get("etag")
+    _cache_set(code, room, new_etag)
+    return new_etag
 
 
 def _generate_code():

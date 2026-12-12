@@ -401,7 +401,7 @@ def api_room_get(code):
     token = request.headers.get("X-Room-Token") or ""
     since = request.args.get("v", type=int)
     ts = rooms.now_ms()
-    if since is not None and room.get("v") == since:
+    if since is not None and int(room.get("v", 0)) <= since:
         return jsonify(ok=True, changed=False, serverNow=ts)
     return jsonify(
         ok=True, changed=True,

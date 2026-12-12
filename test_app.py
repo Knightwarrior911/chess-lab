@@ -26,11 +26,13 @@ class AppTests(unittest.TestCase):
         self.original_rooms = rooms.LOCAL_ROOMS_DIR
         state.LOCAL_PATH = Path(self.folder.name) / "state-v1.json.gz"
         rooms.LOCAL_ROOMS_DIR = Path(self.folder.name) / "rooms"
+        rooms._MEM_ROOMS.clear()
         self.client = chesslab.app.test_client()
 
     def tearDown(self):
         state.LOCAL_PATH = self.original
         rooms.LOCAL_ROOMS_DIR = self.original_rooms
+        rooms._MEM_ROOMS.clear()
         self.folder.cleanup()
 
     def login(self, code=CODE):
@@ -226,10 +228,13 @@ class AppTests(unittest.TestCase):
         self.assertEqual(c["room"]["status"], "waiting")
         self.assertNotIn("tokenHash", c["room"]["white"])
 
-        # Unchanged poll returns changed=False
+        # Unchanged or higher-version poll returns changed=False (monotonic guard against stale reads)
         r_poll = self.client.get(f"/api/rooms/{code}?v={c['room']['v']}", headers={"X-Room-Token": tok_w}, base_url=ORIGIN)
         self.assertEqual(r_poll.status_code, 200)
         self.assertFalse(r_poll.get_json()["changed"])
+        r_ahead = self.client.get(f"/api/rooms/{code}?v={c['room']['v'] + 5}", headers={"X-Room-Token": tok_w}, base_url=ORIGIN)
+        self.assertEqual(r_ahead.status_code, 200)
+        self.assertFalse(r_ahead.get_json()["changed"])
 
         # Brother joins room as Black
         r_join = self.client.post(f"/api/rooms/{code}/join", json={"name": "Brother"}, headers=HEADERS, base_url=ORIGIN)
