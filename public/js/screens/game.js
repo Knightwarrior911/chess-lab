@@ -209,11 +209,32 @@ export function engineQueue() {
 }
 
 let catalogMod = null;
+let explorerMod = null;
+let coursesIndexCache = null;
+async function loadCatalogMod() {
+  if (!catalogMod) catalogMod = await import('/js/catalog.js').catch(() => null);
+  return catalogMod;
+}
+async function loadExplorerMod() {
+  if (!explorerMod) explorerMod = await import('/js/explorer.js').catch(() => null);
+  return explorerMod;
+}
+async function matchCourseForOpening(openingName) {
+  if (!openingName) return null;
+  if (!coursesIndexCache) coursesIndexCache = (await getJSON('/data/openings/courses/index.json')) || [];
+  const base = openingName.split(':')[0].trim().toLowerCase();
+  const hit = coursesIndexCache.find((c) => {
+    const cn = c.name.toLowerCase();
+    return cn === base || base.startsWith(cn) || cn.startsWith(base);
+  });
+  if (!hit) return null;
+  return getJSON(`/data/openings/courses/${hit.id}.json`);
+}
 export async function isBook(fenAfter, ply) {
   if (ply > 30) return false;
   try {
-    catalogMod ||= await import('/js/catalog.js');
-    return await catalogMod.isBookPosition(fenAfter);
+    const mod = await loadCatalogMod();
+    return mod ? await mod.isBookPosition(fenAfter) : false;
   } catch {
     return false;
   }
@@ -221,16 +242,33 @@ export async function isBook(fenAfter, ply) {
 
 /** evaluateMove equivalent that reuses cached engine results (call inside q.run()). */
 export async function evaluateWith(q, fenBefore, uci, { depth = 12, movetime, ply = 99, prevOpponentClass = null } = {}) {
-  const before = await q.analyse(fenBefore, { depth, movetime, multipv: 2 });
+  const before = await q.analyse(fenBefore, { depth, movetime, multipv: 3 });
   const chess = new Chess(fenBefore);
   const mover = chess.turn();
   chess.move(splitUci(uci));
   const fenAfter = chess.fen();
   const terminal = terminalScore(fenAfter);
-  const afterLine = terminal ? null : (await q.analyse(fenAfter, { depth, movetime, multipv: 1 })).lines[0];
-  const evalAfter = terminal || afterLine.score;
   const bl = before.lines[0];
   const best = { uci: bl.pv[0], san: bl.san[0], pv: bl.pv, score: bl.score };
+  // Reuse the same search tree when the played move was already evaluated in multipv:
+  // avoids asymmetric depth drift between `before` and `after` causing false inaccuracies.
+  const matchedLine = before.lines.find((l) => l.pv?.[0] === uci) || null;
+  let afterLine = null;
+  let evalAfter = terminal;
+  if (!terminal) {
+    if (uci === best.uci && bl.pv?.length >= 2) {
+      evalAfter = bl.score;
+      afterLine = { score: bl.score, pv: bl.pv.slice(1) };
+    } else {
+      afterLine = (await q.analyse(fenAfter, { depth, movetime, multipv: 1 })).lines[0];
+      evalAfter = afterLine.score;
+      // If `before` already ranked this move in the same search tree with a better mover score,
+      // prefer the consistent baseline so depth noise never fabricates a false mistake.
+      if (matchedLine?.score && winPct(matchedLine.score, mover) > winPct(evalAfter, mover)) {
+        evalAfter = matchedLine.score;
+      }
+    }
+  }
   const book = await isBook(fenAfter, ply);
   const kind = classify({
     played: uci, best: best.uci, evalBefore: bl.score, evalAfter,
@@ -1065,11 +1103,116 @@ function createGame(root, rawOpts, { rematch }) {
     else renderClocks();
   }
 
+  // ---- opening awareness (live opening identification + Coach opening tips)
+  let detectedOpening = null; // { eco, name, course }
+  let announcedOpeningFamily = '';
+  let announcedOutOfBook = false;
+  let wasInBook = o.startFen === START_FEN;
+  let openingGuideBtn = null;
+
+  function renderSubtitle() {
+    if (!bot) return;
+    const opTag = detectedOpening ? `${detectedOpening.name.split(':')[0]}${detectedOpening.eco ? ` (${detectedOpening.eco})` : ''}` : (o.from || null);
+    subEl.textContent = [
+      o.coach ? `Coach Elias · ${bot.elo}` : `${bot.elo}`,
+      o.mode !== 'coach' ? o.mode[0].toUpperCase() + o.mode.slice(1) : null,
+      o.tc ? o.tc.label : null,
+      opTag,
+    ].filter(Boolean).join(' · ');
+    if (openingGuideBtn) openingGuideBtn.hidden = !(o.coach && o.startFen === START_FEN && plies.length >= 1 && plies.length <= 22);
+  }
+
+  async function syncOpeningAwareness({ speak = false, mover = null } = {}) {
+    if (destroyed || o.startFen !== START_FEN || plies.length < 2 || plies.length > 24) {
+      renderSubtitle();
+      return;
+    }
+    try {
+      const mod = await loadCatalogMod();
+      if (!mod || destroyed) return;
+      const sans = plies.map((p) => p.san);
+      const id = await mod.identify(sans);
+      const inBookNow = await mod.isBookPosition(chess.fen());
+      if (destroyed) return;
+      if (id) {
+        const fam = id.name.split(':')[0].trim();
+        let course = detectedOpening?.course || null;
+        if (!course || detectedOpening?.name?.split(':')[0].trim() !== fam) {
+          course = await matchCourseForOpening(id.name);
+        }
+        if (destroyed) return;
+        detectedOpening = { eco: id.eco, name: id.name, course };
+        renderSubtitle();
+        if (o.coach && speak && phase !== 'coach' && plies.length >= 3 && fam !== announcedOpeningFamily) {
+          announcedOpeningFamily = fam;
+          const sideKey = colorName(playerColor);
+          const idea = course?.ideas?.[sideKey]?.[0] || course?.plans?.[sideKey]?.[0] || course?.summary || '';
+          const msg = idea
+            ? `We're in the ${id.name}! For ${sideKey[0].toUpperCase() + sideKey.slice(1)}: ${idea}`
+            : `We're playing the ${id.name} (${id.eco}). Keep developing smoothly, fight for the center, and castle early.`;
+          coachSpokePly = plies.length;
+          setBubble({ who: 'coach', text: msg, speak: true });
+        }
+      }
+      if (o.coach && speak && phase !== 'coach' && wasInBook && !inBookNow && !announcedOutOfBook && plies.length >= 5) {
+        announcedOutOfBook = true;
+        const opName = detectedOpening?.name?.split(':')[0] || 'opening';
+        const whoLeft = mover === playerColor ? 'You just stepped' : 'I just stepped';
+        const msg = `${whoLeft} out of ${opName} book theory — we're entering the middlegame! From here, focus on piece coordination, king safety, and concrete threats.`;
+        if (coachSpokePly !== plies.length) {
+          coachSpokePly = plies.length;
+          setBubble({ who: 'coach', text: msg, speak: true });
+        }
+      }
+      wasInBook = inBookNow;
+    } catch { /* non-fatal */ }
+  }
+
+  async function coachOpeningGuide() {
+    if (!o.coach || viewPly !== plies.length || destroyed) return;
+    stopCoachDemo({ restore: true });
+    voice.unlock();
+    const fen = chess.fen();
+    await syncOpeningAwareness({ speak: false });
+    const exMod = await loadExplorerMod();
+    let bookMoves = [];
+    try {
+      const res = exMod ? await exMod.lookup(fen) : null;
+      bookMoves = (res?.moves || []).slice(0, 3);
+    } catch { bookMoves = []; }
+    if (destroyed || chess.fen() !== fen) return;
+
+    const sideKey = colorName(playerColor);
+    const opName = detectedOpening?.name || 'the opening';
+    const course = detectedOpening?.course;
+    const idea = course?.ideas?.[sideKey]?.[0] || course?.plans?.[sideKey]?.[0] || '';
+    const arrows = [];
+    const items = [];
+    if (detectedOpening) items.push({ label: 'Opening', value: `${detectedOpening.name}${detectedOpening.eco ? ` (${detectedOpening.eco})` : ''}` });
+    if (bookMoves.length) {
+      const total = bookMoves.reduce((s, m) => s + (m.total || 0), 0) || 1;
+      const moveSummary = bookMoves.map((m, i) => {
+        if (i < 2 && m.uci) arrows.push({ ...splitUci(m.uci), color: i === 0 ? 'g' : 'b', opacity: i === 0 ? 0.85 : 0.65 });
+        return `${m.san} (${Math.round(((m.total || 0) / total) * 100)}%)`;
+      }).join(', ');
+      items.push({ label: 'Master book', value: moveSummary });
+      resetHint();
+      toolAnno = { fen, arrows, marks: [] };
+      refreshAnnotations();
+      const text = `Opening guide for ${opName}: top master moves here are ${bookMoves.map((m) => m.san).join(', ')}.${idea ? ` Key plan: ${idea}` : ' Focus on development, center control, and king safety.'}`;
+      setBubble({ who: 'coach', text, speak: true, items });
+    } else {
+      const text = `We're past standard ${opName} book theory.${idea ? ` Stick to the main plan: ${idea}` : ' Fall back on core principles: activate your pieces, protect your king, and check for opponent threats.'}`;
+      setBubble({ who: 'coach', text, speak: true, items: items.length ? items : null });
+    }
+  }
+
   // ---- moves
   function pushMove(mv, fenBefore) {
     plies.push({ san: mv.san, uci: mv.from + mv.to + (mv.promotion || ''), from: mv.from, to: mv.to, color: mv.color, fenBefore });
     fens.push(chess.fen());
     viewPly = plies.length;
+    if (openingGuideBtn) openingGuideBtn.hidden = !(o.coach && o.startFen === START_FEN && plies.length >= 1 && plies.length <= 22);
   }
 
   function onUserMove({ from, to, promotion }) {
@@ -1156,10 +1299,12 @@ function createGame(root, rawOpts, { rematch }) {
     }
     if (o.coach && ev) {
       const paused = coachReact(mv, ev);
-      if (paused) return;
+      if (paused) { syncOpeningAwareness({ speak: false, mover: playerColor }); return; }
+      syncOpeningAwareness({ speak: true, mover: playerColor });
     } else if (ev) {
       if (o.assist.has('feedback')) showFeedback(ev, mv);
       reactToPlayer(ev);
+      syncOpeningAwareness({ speak: false, mover: playerColor });
     }
     await think;
     if (destroyed || epoch !== q.epoch) return;
@@ -1294,13 +1439,17 @@ function createGame(root, rawOpts, { rematch }) {
     refreshAnnotations();
     if (checkEnd()) return;
     if (o.coach) {
-      if (Math.random() < 0.3 && coachSpokePly !== plies.length - 1) {
+      syncOpeningAwareness({ speak: true, mover: botColor });
+      if (Math.random() < 0.3 && coachSpokePly !== plies.length - 1 && coachSpokePly !== plies.length) {
         const t = coachIntention(fen, mv, playerColor);
         if (t) setBubble({ who: 'coach', text: t, speak: true });
       }
-    } else if (chess.inCheck()) botSay('check', { prob: 0.5 });
-    else if (mv.captured && mv.captured !== 'p') botSay('capture', { prob: 0.45 });
-    else if (mv.captured) botSay('capture', { prob: 0.15 });
+    } else {
+      syncOpeningAwareness({ speak: false, mover: botColor });
+      if (chess.inCheck()) botSay('check', { prob: 0.5 });
+      else if (mv.captured && mv.captured !== 'p') botSay('capture', { prob: 0.45 });
+      else if (mv.captured) botSay('capture', { prob: 0.15 });
+    }
     startLive(mv, fen);
   }
 
@@ -1770,7 +1919,9 @@ function createGame(root, rawOpts, { rematch }) {
 
   // ---- coach tools
   if (o.coach) {
+    openingGuideBtn = h('button', { class: 'chip play-tool', hidden: true, onclick: () => coachOpeningGuide() }, icon('book', 16), 'Opening guide');
     coachTools.append(
+      openingGuideBtn,
       h('button', { class: 'chip play-tool', onclick: () => coachThreat() }, icon('search', 16), "What's the threat?"),
       h('button', { class: 'chip play-tool', onclick: () => coachExplain() }, icon('coach', 16), 'Explain position'));
   } else coachTools.hidden = true;
@@ -1792,7 +1943,8 @@ function createGame(root, rawOpts, { rematch }) {
       }
     }
     titleEl.textContent = o.coach ? 'Play Coach' : `vs ${bot.name}`;
-    subEl.textContent = [o.coach ? `Coach Elias · ${bot.elo}` : `${bot.elo}`, o.mode !== 'coach' ? o.mode[0].toUpperCase() + o.mode.slice(1) : null, o.tc ? o.tc.label : null, o.from || null].filter(Boolean).join(' · ');
+    renderSubtitle();
+    if (plies.length >= 2) syncOpeningAwareness({ speak: false });
     phase = chess.turn() === playerColor ? 'player' : 'bot';
     renderAll();
     sound.play('start');

@@ -254,3 +254,26 @@ test('threats(): in check, the coach names the checking piece instead of "no thr
   assert.match(t.text, /in check from the queen on d2/);
   assert.deepEqual(t.arrows, [{ from: 'd2', to: 'e1', color: 'r' }]);
 });
+
+test('explainMove(): equal knight trade is NEVER falsely described as "knight is unprotected"', () => {
+  // White plays Nxe5 capturing a black knight; Black recaptures dxe5. Even if judged an inaccuracy,
+  // net material delta is 0 so Coach must NOT claim "your knight on e5 is unprotected"!
+  const fenBefore = 'r1bqkb1r/ppp2ppp/3p4/4n3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 0 4';
+  const r = explainMove({
+    fenBefore,
+    uci: 'f3e5',
+    kind: 'inaccuracy',
+    best: { uci: 'd2d4' },
+    evalBefore: { cp: 60 },
+    evalAfter: { cp: 0 },
+    color: 'w',
+    replyPv: ['d6e5'],
+  });
+  assert.doesNotMatch(r.text, /unprotected|undefended|loses your knight/i);
+});
+
+test('see(): pinned attacker cannot legally capture so see() returns 0', () => {
+  // White rook on e1 pins Black knight on e5 to Black king on e8. Black knight cannot capture White bishop on c4!
+  const fen = '4k3/8/8/4n3/2B5/8/8/4R1K1 b - - 0 1';
+  assert.equal(see(fen, 'c4'), 0);
+});

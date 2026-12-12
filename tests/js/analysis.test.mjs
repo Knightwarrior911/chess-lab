@@ -156,3 +156,38 @@ test('reviewGame reports an AbortError when the signal fires mid-review', async 
   });
   await assert.rejects(reviewPromise, (err) => err.name === 'AbortError');
 });
+
+test('classify: small cp drift (<45cp) and already-decided (+8 -> +5) positions are never false blunders/inaccuracies', () => {
+  const drift = classify({
+    played: 'd2d3',
+    best: 'd2d4',
+    evalBefore: { cp: 30 },
+    evalAfter: { cp: -10 },
+    secondBestEval: { cp: 20 },
+    fenBefore: START_FEN,
+    isBook: false,
+  });
+  assert.ok(['good', 'excellent'].includes(drift), `40cp drift should not be an inaccuracy, got ${drift}`);
+
+  const winningStill = classify({
+    played: 'a2a3',
+    best: 'd1h5',
+    evalBefore: { cp: 800 },
+    evalAfter: { cp: 550 },
+    secondBestEval: { cp: 700 },
+    fenBefore: START_FEN,
+    isBook: false,
+  });
+  assert.ok(['good', 'excellent'].includes(winningStill), `staying +5.5 winning should not be blunder/mistake, got ${winningStill}`);
+
+  const slowerMate = classify({
+    played: 'a2a3',
+    best: 'd1h5',
+    evalBefore: { mate: 2 },
+    evalAfter: { mate: 4 },
+    secondBestEval: { mate: 3 },
+    fenBefore: START_FEN,
+    isBook: false,
+  });
+  assert.ok(['good', 'excellent'].includes(slowerMate), `mate in 4 instead of mate in 2 should not be a blunder, got ${slowerMate}`);
+});

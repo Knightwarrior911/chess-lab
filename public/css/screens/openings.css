@@ -223,3 +223,29 @@
 .op-cat-row { gap: 10px; }
 .op-summary-card { margin-left: 50px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 10px 13px; font-size: 14px; line-height: 1.45; color: var(--text-2); }
 .op-sum-ring { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 11px; font-weight: 700; color: var(--muted); flex-shrink: 0; }
+
+.op-struct-moves { font-size: 12.5px; font-family: ui-monospace, Menlo, monospace; margin: 6px 0 4px; line-height: 1.4; }
+.op-struct-idea { margin: 4px 0 0; }
+.op-spar-icon { background: rgba(230, 145, 44, .14) !important; color: #c97714 !important; }
+.op-spar-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 12px;
+  background: rgba(230, 145, 44, .13);
+  border-bottom: 1px solid rgba(230, 145, 44, .32);
+  flex-shrink: 0;
+}
+.op-spar-banner[hidden] { display: none; }
+.op-spar-pill {
+  font-size: 10.5px;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+  padding: 2px 7px;
+  border-radius: 99px;
+  background: #e6912c;
+  color: #fff;
+  flex-shrink: 0;
+}
+.op-spar-msg { font-size: 12.5px; font-weight: 800; color: var(--text); min-width: 0; }

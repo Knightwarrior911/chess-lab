@@ -38,12 +38,46 @@ export function winPct(score, color) {
   return color === 'w' ? white : 100 - white;
 }
 
-function baseKindFromLoss(loss) {
+function moverCp(score, mover) {
+  if (!score || score.mate != null) return null;
+  return mover === 'w' ? score.cp : -score.cp;
+}
+
+function moverMateOf(score, mover) {
+  if (!score || score.mate == null) return null;
+  return mover === 'w' ? score.mate : -score.mate;
+}
+
+function baseKindFromLoss(loss, { cpLoss = null, wpBest = 50, wpPlayed = 50, mateBefore = null, mateAfter = null } = {}) {
+  // Forced mate before & still forced mate after (e.g. mate in 2 -> mate in 4): never a blunder or mistake.
+  if (mateBefore != null && mateBefore > 0 && mateAfter != null && mateAfter > 0) {
+    if (mateAfter <= mateBefore) return 'best';
+    return mateAfter - mateBefore <= 1 ? 'excellent' : 'good';
+  }
   if (loss <= 0) return 'best';
+  // Already completely winning and still completely winning (+8 -> +5, or mate -> +6):
+  if (wpBest >= 93 && wpPlayed >= 88) {
+    if (mateBefore != null && mateBefore > 0 && mateAfter == null) return 'inaccuracy';
+    return loss <= 0.03 ? 'excellent' : 'good';
+  }
+  // Already dead lost and still dead lost (-7 -> -9): don't spam "blunder" unless walking into immediate mate.
+  if (wpBest <= 7 && wpPlayed <= 7) {
+    if (mateAfter != null && mateAfter < 0 && mateAfter >= -2 && (mateBefore == null || mateBefore < -3)) return 'blunder';
+    return loss <= 0.03 ? 'good' : 'inaccuracy';
+  }
+  // Guard against shallow-search centipawn noise in equal positions (e.g. 35cp diff crossing 5% win%).
+  if (cpLoss != null && mateBefore == null && mateAfter == null) {
+    if (cpLoss < 45) return loss <= 0.02 ? 'excellent' : 'good';
+    if (loss <= 0.02) return 'excellent';
+    if (loss <= 0.06 || cpLoss < 65) return 'good';
+    if (loss <= 0.12 || cpLoss < 120) return 'inaccuracy';
+    if (loss <= 0.22 || cpLoss < 220) return 'mistake';
+    return 'blunder';
+  }
   if (loss <= 0.02) return 'excellent';
-  if (loss <= 0.05) return 'good';
-  if (loss <= 0.1) return 'inaccuracy';
-  if (loss <= 0.2) return 'mistake';
+  if (loss <= 0.06) return 'good';
+  if (loss <= 0.12) return 'inaccuracy';
+  if (loss <= 0.22) return 'mistake';
   return 'blunder';
 }
 
@@ -85,8 +119,13 @@ export function classify({ played, best, evalBefore, evalAfter, secondBestEval, 
   const wpBest = winPct(evalBefore, mover);
   const wpPlayed = winPct(evalAfter, mover);
   const loss = Math.max(0, (wpBest - wpPlayed) / 100);
+  const cpBefore = moverCp(evalBefore, mover);
+  const cpAfter = moverCp(evalAfter, mover);
+  const cpLoss = cpBefore != null && cpAfter != null ? Math.max(0, cpBefore - cpAfter) : null;
+  const mateBefore = moverMateOf(evalBefore, mover);
+  const mateAfter = moverMateOf(evalAfter, mover);
 
-  let kind = played && best && played === best ? 'best' : baseKindFromLoss(loss);
+  let kind = played && best && played === best ? 'best' : baseKindFromLoss(loss, { cpLoss, wpBest, wpPlayed, mateBefore, mateAfter });
 
   if (kind === 'best' || kind === 'excellent') {
     const mateIn = evalBefore?.mate != null ? (mover === 'w' ? evalBefore.mate : -evalBefore.mate) : null;
@@ -105,7 +144,7 @@ export function classify({ played, best, evalBefore, evalAfter, secondBestEval, 
     kind = 'book';
   }
 
-  if ((prevOpponentClass === 'mistake' || prevOpponentClass === 'blunder') && loss >= 0.1 && loss <= 0.2 && kind !== 'brilliant' && kind !== 'great') {
+  if ((prevOpponentClass === 'mistake' || prevOpponentClass === 'blunder') && loss >= 0.1 && (loss <= 0.25 || wpPlayed >= 45) && kind !== 'brilliant' && kind !== 'great') {
     kind = 'miss';
   }
 

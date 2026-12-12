@@ -439,4 +439,29 @@ test('Universal Plan Mode toggles cleanly in Drills, Puzzles, Openings Practice,
   assert.ok(mRoot.textContent.includes('Create Private Room'));
   assert.ok(mRoot.textContent.includes('Have a room code?'));
   mClean?.();
+
+  // Openings Course shows Structure by line switcher + Handle off-book surprises CTA, and Spar route mounts cleanly
+  const rCourse = findRoute(openingsMod, '/openings/course/:id');
+  const cRoot = new FakeNode('main');
+  const cClean = await rCourse.render(cRoot, { id: 'italian-game' }, {});
+  assert.ok(cRoot.textContent.includes('Structure by line'));
+  assert.ok(cRoot.textContent.includes('Handle off-book surprises'));
+  cClean?.();
+
+  const rSpar = findRoute(openingsMod, '/openings/spar/:id');
+  const sRoot = new FakeNode('main');
+  const sClean = await rSpar.render(sRoot, { id: 'italian-game' }, {});
+  assert.ok(sRoot.textContent.includes('Italian Game'));
+  sClean?.();
+
+  // Play Coach detects Italian Game and renders Opening guide button
+  const rPlay = findRoute(gameMod, '/play');
+  const gRoot = new FakeNode('main');
+  const gHandle = rPlay.render(gRoot, {}, { coach: '1', color: 'white', moves: 'e4 e5 Nf3 Nc6 Bc4' });
+  await new Promise((r) => setTimeout(r, 120));
+  const opGuide = gRoot.querySelectorAll('button').find((b) => b.textContent.includes('Opening guide'));
+  assert.ok(opGuide, 'Opening guide Coach tool should exist in Play Coach');
+  opGuide.click();
+  await new Promise((r) => setTimeout(r, 60));
+  gHandle?.destroy?.();
 });

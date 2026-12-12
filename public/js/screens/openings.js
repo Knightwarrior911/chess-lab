@@ -9,10 +9,11 @@ import { sound, soundForMove } from '/js/sound.js';
 import { navigate, frame, headerButton, buildPath } from '/js/router.js';
 import { miniBoard } from '/js/mini.js';
 import { getJSON, estimateStrength } from '/js/screens/home.js';
-import { spokenSan } from '/js/explain.js';
+import { spokenSan, hints as explainHints } from '/js/explain.js';
 import { loadCatalog, identify, search as searchCatalog } from '/js/catalog.js';
 import { lookup, prefetch as prefetchExplorer } from '/js/explorer.js';
-import { createPlanMode } from '/js/plan.js';
+import { createPlanMode, createCoachLinePlayer } from '/js/plan.js';
+import { engineQueue, evaluateWith, plyOfFen, splitUci, budget } from '/js/screens/game.js';
 
 const DAY = 86400000;
 const DUE_SLACK = 2 * 3600000; // a line reviewed at 9pm is due again by 7pm the next day
@@ -468,6 +469,16 @@ async function renderCourse(root, params) {
 
   const gamesSection = h('div');
   f.body.append(h('div', { class: 'list op-actions-list' },
+    h('a', { class: 'list-item op-spar-cta', href: `#/openings/spar/${cid}` },
+      h('span', { class: 'op-li-icon op-spar-icon' }, icon('target', 20)),
+      h('div',
+        h('div', { class: 'list-item-title' }, 'Handle off-book surprises'),
+        h('div', { class: 'list-item-sub' }, 'Coach throws unexpected replies so you never get bamboozled')),
+      h('span', { class: 'list-item-chevron' }, icon('chevron', 18))),
+    h('a', { class: 'list-item', href: `#${buildPath('/play', { coach: 1, moves: (main?.moves || []).slice(0, 6).join(' '), from: course.name, color: course.side })}` },
+      h('span', { class: 'op-li-icon' }, icon('coach', 20)),
+      h('div', h('div', { class: 'list-item-title' }, 'Play this opening with Coach Elias'), h('div', { class: 'list-item-sub' }, 'Live move explanations from this opening')),
+      h('span', { class: 'list-item-chevron' }, icon('chevron', 18))),
     h('button', { class: 'list-item op-li-btn', onclick: () => playVsBotSheet(course) },
       h('span', { class: 'op-li-icon' }, icon('bot', 20)),
       h('div', h('div', { class: 'list-item-title' }, 'Play from here vs a bot'), h('div', { class: 'list-item-sub' }, 'Start a game after the opening moves')),
@@ -499,21 +510,48 @@ async function renderCourse(root, params) {
       segmented([{ value: 'white', label: 'White' }, { value: 'black', label: 'Black' }], course.side, showIdeas), ideaList));
   }
 
-  // ---- structure + key squares
-  if (course.structure || course.keySquares?.length) {
+  // ---- structure + key squares (interactive switcher across ALL lines & traps!)
+  const structItems = [
+    ...lines.map((l) => ({ id: l.id, name: l.name, moves: l.moves || [], idea: l.idea || course.structure || '', kind: 'line' })),
+    ...traps.map((t) => ({ id: t.id, name: `Trap: ${t.name}`, moves: t.moves || [], idea: t.explain || '', kind: 'trap' })),
+  ];
+  if (structItems.length) {
     const boardEl = h('div', { class: 'op-struct-board' });
     const keys = course.keySquares || [];
-    const card = h('div', { class: 'card op-prose op-struct' }, boardEl,
-      keys.length ? h('div', { class: 'op-keys' }, h('span', { class: 'muted' }, 'Key squares'), keys.map((sq) => h('button', { class: 'chip op-key', onclick: () => board.pulse(sq) }, sq))) : null,
-      course.structure ? h('p', course.structure) : null);
-    f.body.append(h('div', { class: 'section-title' }, 'Structure'), card);
+    const ideaEl = h('p', { class: 'op-struct-idea' });
+    const movesEl = h('div', { class: 'op-struct-moves muted' });
+    const chipBar = h('div', { class: 'chip-row op-chips' });
+    let activeIdx = 0;
+
     const board = makeBoard(boardEl, { fen: mf.fen, orientation: course.side, interactive: 'none' });
-    board.setMarks(keys.map((square) => ({ square, color: 'y' })));
-    if (mf.lastMove) board.setLastMove(...mf.lastMove);
+    const showStruct = (idx) => {
+      activeIdx = idx;
+      const it = structItems[idx];
+      const pos = finalFen(it.moves);
+      board.setPosition(pos.fen, { animate: true, lastMove: pos.lastMove });
+      board.setMarks(keys.map((square) => ({ square, color: 'y' })));
+      ideaEl.textContent = it.idea || course.structure || '';
+      ideaEl.hidden = !ideaEl.textContent;
+      movesEl.textContent = moveText(it.moves);
+      chipBar.replaceChildren(...structItems.map((x, k) => h('button', {
+        type: 'button',
+        class: `chip${k === activeIdx ? ' active' : ''}`,
+        onclick: () => showStruct(k),
+      }, x.name)));
+    };
+    const card = h('div', { class: 'card op-prose op-struct' },
+      structItems.length > 1 ? chipBar : null,
+      boardEl,
+      movesEl,
+      keys.length ? h('div', { class: 'op-keys' }, h('span', { class: 'muted' }, 'Key squares'), keys.map((sq) => h('button', { class: 'chip op-key', onclick: () => board.pulse(sq) }, sq))) : null,
+      ideaEl,
+      course.structure && structItems[0]?.idea && structItems[0].idea !== course.structure ? h('p', { class: 'muted', style: { fontSize: '13px' } }, course.structure) : null);
+    f.body.append(h('div', { class: 'section-title' }, 'Structure by line'), card);
+    showStruct(0);
     cleanups.push(() => board.destroy());
   }
 
-  // ---- lines
+  // ---- lines (with a mini-board diagram for EVERY line!)
   const now = Date.now();
   function lineSnippet(l, all) {
     // Show where this line departs from the others rather than the shared opening moves.
@@ -531,25 +569,29 @@ async function renderCourse(root, params) {
   f.body.append(h('div', { class: 'section-title' }, `Lines (${lines.length})`), h('div', { class: 'list' }, lines.map((l, i) => {
     const rec = lineRec(cid, l.id);
     const state = lineState(rec, now);
-    const sub = state === 'learned' || state === 'learning' ? `Next review ${fmtDue(rec.srs.due, now)}` : lineSnippet(l, lines);
+    const sub = state === 'learned' || state === 'learning' ? `Next review ${fmtDue(rec.srs.due, now)}` : (l.idea || lineSnippet(l, lines));
+    const lf = finalFen(l.moves || []);
     return h('div', { class: 'list-item op-line' },
       h('a', { class: 'op-line-main', href: `#/openings/learn/${cid}/${l.id}` },
-        h('span', { class: 'op-line-num' }, String(i + 1)),
-        h('div', { style: { minWidth: 0 } },
-          h('div', { class: 'list-item-title' }, l.name),
+        miniBoard(lf.fen, { orientation: course.side, size: 52, lastMove: lf.lastMove }),
+        h('div', { style: { minWidth: 0, flex: 1 } },
+          h('div', { class: 'list-item-title' }, `${i + 1}. ${l.name}`),
           h('div', { class: 'list-item-sub op-ellipsis' }, sub)),
         h('span', { class: `op-state op-state-${state}` }, STATE_LABEL[state])),
       h('button', { class: 'op-line-drill', 'aria-label': `Practice ${l.name}`, onclick: () => navigate(`/openings/practice/${cid}?line=${encodeURIComponent(l.id)}`) }, icon('refresh', 18)));
   })));
 
-  // ---- traps
+  // ---- traps (with a mini-board diagram for EVERY trap!)
   if (traps.length) {
-    f.body.append(h('div', { class: 'section-title' }, `Traps (${traps.length})`), h('div', { class: 'list' }, traps.map((t) => h('a', { class: 'list-item', href: `#/openings/learn/${cid}/${t.id}` },
-      h('span', { class: 'op-li-icon op-trap-icon' }, icon('flag', 18)),
-      h('div', { style: { minWidth: 0, flex: 1 } },
-        h('div', { class: 'list-item-title' }, t.name),
-        h('div', { class: 'list-item-sub op-clamp2' }, t.explain || moveText(t.moves))),
-      h('span', { class: 'list-item-chevron' }, icon('chevron', 18))))));
+    f.body.append(h('div', { class: 'section-title' }, `Traps (${traps.length})`), h('div', { class: 'list' }, traps.map((t) => {
+      const tf = finalFen(t.moves || []);
+      return h('a', { class: 'list-item', href: `#/openings/learn/${cid}/${t.id}` },
+        miniBoard(tf.fen, { orientation: course.side, size: 52, lastMove: tf.lastMove }),
+        h('div', { style: { minWidth: 0, flex: 1 } },
+          h('div', { class: 'list-item-title' }, t.name),
+          h('div', { class: 'list-item-sub op-clamp2' }, t.explain || moveText(t.moves))),
+        h('span', { class: 'list-item-chevron' }, icon('chevron', 18)));
+    })));
   }
 
   // ---- plans
@@ -831,6 +873,11 @@ async function renderLearn(root, params) {
     const nt = noteFor(p);
     bubble.set(nt.k, nt.t, nt.generic ? 'op-generic' : '');
     renderStrip(scr.strip, sans, p, (to) => jump(to));
+    if (p === 0 && course.keySquares?.length) {
+      board.setMarks(course.keySquares.map((square) => ({ square, color: 'y' })));
+    } else {
+      board.setMarks([]);
+    }
     endActions.replaceChildren();
     summaryEl.replaceChildren();
     const wrap = p === n ? showEnd() : '';
@@ -1477,6 +1524,379 @@ async function renderCatalog(root, params, query) {
   return () => clearTimeout(deb);
 }
 
+// ======================================================== DEVIATION SPAR ====
+
+/**
+ * Anti-bamboozle training (/openings/spar/:id):
+ * Starts along the chosen opening course, then the opponent deliberately plays an
+ * unexpected off-book move (from real Explorer sidelines or common practical surprises).
+ * Coach Elias alerts you, explains the opening principle to fall back on, grades any
+ * strong reply live with Stockfish, and offers Plan Mode, Hints, Show better, and Show why.
+ */
+async function renderSpar(root, params) {
+  const course = await loadCourse(params.id);
+  if (!course) return notFound(root, 'Course not found');
+  const lines = course.lines || [];
+  if (!lines.length) return notFound(root, 'No lines in this course');
+
+  const coach = await coachAvatar();
+  const sColor = course.side === 'white' ? 'w' : 'b';
+  const oppColor = sColor === 'w' ? 'b' : 'w';
+  const q = engineQueue();
+  let dead = false;
+  let round = 0;
+  let phase = 'loading'; // loading | book | offbook | checking | wrong | follow | done
+  let chess = new Chess(START_FEN);
+  let lastMove = null;
+  let followPliesLeft = 0;
+  let expectedBookSan = '';
+  let surpriseSan = '';
+  let wrongState = null;
+  let lastEval = null;
+  let hintLevel = 0;
+  let hintList = null;
+  let timers = new Set();
+  const later = (fn, ms) => { const t = setTimeout(() => { timers.delete(t); if (!dead) fn(); }, ms); timers.add(t); };
+  const clearTimers = () => { for (const t of timers) clearTimeout(t); timers.clear(); };
+
+  const planBtn = h('button', { class: 'screen-header-btn', 'aria-label': 'Plan moves', title: 'Plan mode' }, icon('compass', 20));
+  const flipBtn = headerButton('flip', () => board.flip(), 'Flip board');
+  const scr = boardScreen(root, { title: `${course.name} · Surprises`, back: `/openings/course/${course.id}`, right: [planBtn, flipBtn] });
+  const screenEl = root.firstElementChild;
+  const board = makeBoard(scr.boardEl, { orientation: course.side, interactive: 'none', onMove: (m) => { onStudentMove(m); return false; } });
+
+  const alertBanner = h('div', { class: 'op-spar-banner', hidden: true });
+  scr.strip.replaceWith(alertBanner);
+  const bubble = coachBubble(coach);
+  const demoBarEl = h('div', { class: 'play-demo-bar', hidden: true });
+  scr.panel.append(bubble.el, demoBarEl);
+
+  const demo = createCoachLinePlayer({
+    board,
+    screenEl,
+    barEl: demoBarEl,
+    onStart: () => { if (plan.active) plan.exit({ restoreBoard: false }); },
+    getRestoreState: () => ({
+      fen: wrongState ? wrongState.fenAfter : chess.fen(),
+      lastMove: wrongState ? [wrongState.mv.from, wrongState.mv.to] : lastMove,
+      interactive: (phase === 'offbook' || phase === 'follow') ? course.side : 'none',
+    }),
+    onStop: () => renderControls(),
+  });
+
+  const plan = createPlanMode({
+    board,
+    screenEl,
+    onEnter: () => demo.stop({ restore: false }),
+    onChange: (on) => { planBtn.classList.toggle('plan-active', on); renderControls(); },
+    getState: () => {
+      if (['loading', 'book', 'checking'].includes(phase)) return null;
+      return {
+        fen: wrongState ? wrongState.fenBefore : chess.fen(),
+        lastMove,
+        interactive: (phase === 'offbook' || phase === 'follow') ? course.side : 'none',
+        onMove: (m) => { onStudentMove(m); return false; },
+        canCommit: phase === 'offbook' || phase === 'follow' || phase === 'wrong',
+        commitColor: sColor,
+        onCommit: (mv) => {
+          if (phase === 'wrong') revertWrong();
+          onStudentMove(mv);
+        },
+      };
+    },
+  });
+  planBtn.onclick = () => plan.toggle();
+  scr.planSlot.replaceWith(plan.barEl);
+
+  async function pickDeviationMove(c, expectedSan) {
+    const legal = c.moves({ verbose: true });
+    const nonBook = legal.filter((m) => normSan(m.san) !== normSan(expectedSan));
+    if (!nonBook.length) return legal[0] || null;
+
+    // 1. Prefer real off-book human/master sidelines from Explorer!
+    try {
+      const ex = await lookup(c.fen());
+      const cands = (ex?.moves || [])
+        .filter((m) => normSan(m.san) !== normSan(expectedSan))
+        .map((m) => legal.find((l) => normSan(l.san) === normSan(m.san)))
+        .filter(Boolean);
+      if (cands.length) return cands[Math.floor(Math.random() * Math.min(4, cands.length))];
+    } catch { /* explorer optional */ }
+
+    // 2. Fallback: plausible amateur surprises (developing moves, pawn pushes, early queen/flank moves — never hanging a piece outright)
+    const plausible = nonBook.filter((m) => !m.captured && (['p', 'n', 'b', 'q'].includes(m.piece)));
+    const pool = plausible.length ? plausible : nonBook;
+    return pool[Math.floor(Math.random() * pool.length)];
+  }
+
+  function principleTip(mv) {
+    if (mv.piece === 'q') return 'Your opponent brought their queen out early — look for ways to develop your minor pieces with tempo by attacking her, without leaving pawns loose.';
+    if (['a', 'h', 'g', 'f'].includes(mv.to[0]) && mv.piece === 'p') return 'A flank pawn push ignores the center! Strike in the center, develop smoothly, and prepare to castle.';
+    if (mv.captured) return 'Check whether recapturing opens lines for your pieces or if you have a stronger in-between move.';
+    const idea = course.ideas?.[course.side]?.[0];
+    return idea
+      ? `Don't memorize blindly — fall back on the ${course.name} principles: ${idea}`
+      : 'When your opponent leaves theory, fall back on the golden rules: control the center, develop knights and bishops, and keep your king safe.';
+  }
+
+  async function startRound() {
+    clearTimers();
+    q.cancel();
+    demo.stop({ restore: false });
+    if (plan.active) plan.exit({ restoreBoard: false });
+    voice.stop();
+
+    round++;
+    phase = 'book';
+    wrongState = null;
+    lastEval = null;
+    hintLevel = 0;
+    hintList = null;
+    followPliesLeft = 2;
+    alertBanner.hidden = true;
+    board.clearAnnotations();
+    board.setInteractive('none');
+
+    const line = lines[(round - 1) % lines.length];
+    const steps = replay(line.moves);
+    // Pick an opponent ply between ply 2 and ply 7 to deviate!
+    const oppPlies = [];
+    for (let p = 1; p < Math.min(steps.length - 1, 9); p++) {
+      const mover = p % 2 === 0 ? 'w' : 'b';
+      if (mover === oppColor && p >= 2) oppPlies.push(p);
+    }
+    const devPly = oppPlies.length ? oppPlies[Math.floor(Math.random() * oppPlies.length)] : Math.min(steps.length - 2, 2);
+
+    chess = new Chess(START_FEN);
+    lastMove = null;
+    board.setPosition(START_FEN, { animate: false });
+    bubble.set(`Surprise #${round} · ${line.name}`, 'Setting up your opening — watch closely for when your opponent leaves book…');
+    renderControls();
+
+    // Play the opening smoothly up to the deviation ply
+    for (let p = 1; p <= devPly; p++) {
+      await sleep(340);
+      if (dead) return;
+      const st = steps[p];
+      if (!st?.mv) break;
+      chess.move({ from: st.mv.from, to: st.mv.to, promotion: st.mv.promotion });
+      board.playMove({ from: st.mv.from, to: st.mv.to, promotion: st.mv.promotion }, { animate: true });
+      lastMove = [st.mv.from, st.mv.to];
+      sound.play(soundForMove(st.mv, chess.inCheck()));
+    }
+
+    if (dead) return;
+    expectedBookSan = steps[devPly + 1]?.mv?.san || '';
+    const surprise = await pickDeviationMove(chess, expectedBookSan);
+    if (dead || !surprise) return;
+
+    await sleep(450);
+    if (dead) return;
+    const mv = chess.move({ from: surprise.from, to: surprise.to, promotion: surprise.promotion });
+    board.playMove({ from: mv.from, to: mv.to, promotion: mv.promotion }, { animate: true });
+    lastMove = [mv.from, mv.to];
+    surpriseSan = mv.san;
+    sound.play(soundForMove(mv, chess.inCheck()));
+    board.setMarks([{ square: mv.to, color: 'o' }]);
+    board.pulse(mv.to);
+
+    alertBanner.hidden = false;
+    alertBanner.replaceChildren(
+      h('span', { class: 'op-spar-pill' }, 'Off-book!'),
+      h('span', { class: 'op-spar-msg' }, expectedBookSan ? `Opponent played ${surpriseSan} instead of ${expectedBookSan}` : `Unexpected move: ${surpriseSan}`));
+
+    phase = 'offbook';
+    board.setInteractive(course.side);
+    const intro = `Whoa — your opponent left the ${course.name} book with ${surpriseSan}${expectedBookSan ? ` instead of ${expectedBookSan}` : ''}! ${principleTip(mv)} How do you respond?`;
+    bubble.set('Off-book surprise', intro);
+    voice.speak(intro, { inline: true });
+    renderControls();
+  }
+
+  async function onStudentMove({ from, to, promotion }) {
+    if (!['offbook', 'follow'].includes(phase) || dead) return;
+    demo.stop({ restore: false });
+    const fenBefore = chess.fen();
+    const uci = from + to + (promotion || '');
+    const test = new Chess(fenBefore);
+    let mv = null;
+    try { mv = test.move({ from, to, promotion }); } catch { mv = null; }
+    if (!mv) return;
+
+    board.clearAnnotations();
+    board.playMove({ from, to, promotion }, { animate: true });
+    sound.play(soundForMove(mv, test.inCheck()));
+    phase = 'checking';
+    board.setInteractive('none');
+    bubble.set('Checking…', `Evaluating ${mv.san} against the surprise…`);
+    renderControls();
+
+    try {
+      const ev = await q.run(() => evaluateWith(q, fenBefore, uci, { ...budget('live'), ply: plyOfFen(fenBefore) }));
+      if (dead) return;
+      lastEval = ev;
+      const good = ['brilliant', 'great', 'best', 'excellent', 'good', 'book'].includes(ev.kind);
+      if (!good) {
+        phase = 'wrong';
+        board.setBadge(to, ev.kind);
+        sound.play('wrong');
+        wrongState = { fenBefore, fenAfter: test.fen(), mv, ev };
+        const txt = `${mv.san} got caught off guard! ${ev.explanation?.text || `Try again, or tap Show better / Show why.`}`;
+        bubble.set('Tricky spot', txt, 'op-bad');
+        voice.speak(txt, { inline: true });
+        renderControls();
+        return;
+      }
+
+      // Good principled response!
+      chess = test;
+      lastMove = [from, to];
+      hintLevel = 0;
+      hintList = null;
+      board.setBadge(to, ev.kind);
+      sound.play('correct');
+
+      if (followPliesLeft > 0 && !chess.isGameOver() && ev.replyPv?.length) {
+        followPliesLeft--;
+        const praise = `Great composure! ${mv.san} handles ${surpriseSan} well — ${ev.explanation?.text || 'solid principled play.'} Let's play one more move to lock in your position.`;
+        bubble.set('Handled well!', praise, 'op-good');
+        voice.speak(praise, { inline: true });
+        later(() => {
+          if (dead) return;
+          const replyUci = ev.replyPv[0];
+          const rm = splitUci(replyUci);
+          let oppMv = null;
+          try { oppMv = chess.move(rm); } catch { oppMv = null; }
+          if (!oppMv) { phase = 'done'; renderControls(); return; }
+          board.clearAnnotations();
+          board.playMove(rm, { animate: true });
+          lastMove = [oppMv.from, oppMv.to];
+          sound.play(soundForMove(oppMv, chess.inCheck()));
+          phase = 'follow';
+          board.setInteractive(course.side);
+          bubble.set('Follow through', `Opponent replies ${oppMv.san}. Keep developing and stay sharp!`);
+          renderControls();
+        }, 900);
+      } else {
+        phase = 'done';
+        const doneMsg = `Well navigated! ${mv.san} leaves you with a healthy middlegame — you weren't bamboozled at all. Ready for another surprise?`;
+        bubble.set('Crisis averted!', doneMsg, 'op-good');
+        voice.speak(doneMsg, { inline: true });
+        renderControls();
+      }
+    } catch {
+      if (dead) return;
+      phase = 'offbook';
+      board.setPosition(fenBefore, { animate: true, lastMove });
+      board.setInteractive(course.side);
+      renderControls();
+    }
+  }
+
+  function revertWrong() {
+    if (!wrongState) return;
+    const fen = wrongState.fenBefore;
+    wrongState = null;
+    board.clearAnnotations();
+    board.setPosition(fen, { animate: true, lastMove });
+    phase = 'offbook';
+    board.setInteractive(course.side);
+    bubble.set('Try again', 'Take a breath — check center control, piece safety, and development.');
+    renderControls();
+  }
+
+  async function doHint() {
+    if (!['offbook', 'follow'].includes(phase) || dead) return;
+    demo.stop({ restore: false });
+    if (plan.active) plan.exit();
+    const fen = chess.fen();
+    if (!hintList || hintList.fen !== fen) {
+      bubble.set('Hint', 'Coach Elias is scanning the best principled reply…');
+      try {
+        const res = await q.run(() => q.analyse(fen, { ...budget('hint'), multipv: 1 }));
+        if (dead || chess.fen() !== fen) return;
+        const l = res.lines[0];
+        hintList = { fen, pv: l.pv || [], steps: explainHints(fen, { uci: l.pv[0], pv: l.pv, san: l.san[0] }) };
+      } catch { return; }
+    }
+    const lv = Math.min(hintLevel, hintList.steps.length - 1);
+    const st = hintList.steps[lv];
+    hintLevel = Math.min(hintLevel + 1, 2);
+    board.setMarks(st.marks || []);
+    board.setArrows(st.arrows || []);
+    if (st.marks?.[0]) board.pulse(st.marks[0].square);
+    bubble.set(`Hint ${lv + 1}/3`, st.text);
+    voice.speak(st.text, { inline: true });
+    if (lv >= 2 && hintList.pv?.length) {
+      demo.play({ startFen: fen, ucis: hintList.pv, title: 'Principled line', tone: 'good', lastMove, maxPlies: 4 });
+    }
+    renderControls();
+  }
+
+  function showBetter() {
+    const ev = wrongState?.ev || lastEval;
+    if (!ev?.best?.pv?.length) return;
+    demo.play({ startFen: ev.fenBefore, ucis: ev.best.pv, title: `Better: ${ev.best.san}`, tone: 'good', lastMove, maxPlies: 4 });
+  }
+
+  function showWhy() {
+    if (!wrongState?.ev?.replyPv?.length) return;
+    demo.play({
+      startFen: wrongState.fenAfter,
+      ucis: wrongState.ev.replyPv,
+      title: `Why ${wrongState.mv.san} slips`,
+      tone: 'bad',
+      lastMove: [wrongState.mv.from, wrongState.mv.to],
+      maxPlies: 4,
+    });
+  }
+
+  function renderControls() {
+    const mk = (label, ic, onclick, cls = '', disabled = false) =>
+      h('button', { class: `op-ctl op-ctl-wide ${cls}`, onclick, disabled }, ic ? icon(ic, 18) : null, h('span', label));
+    if (plan.active) {
+      scr.controls.replaceChildren(mk('Back to game', 'compass', () => plan.exit()));
+      return;
+    }
+    if (phase === 'wrong') {
+      scr.controls.replaceChildren(
+        mk('Try again', 'undo', revertWrong),
+        wrongState?.ev?.replyPv?.length ? mk('Show why', 'play', showWhy) : null,
+        wrongState?.ev?.best?.pv?.length ? mk('Show better', 'play', showBetter) : null,
+        mk('Plan', 'compass', () => plan.enter()),
+      );
+      return;
+    }
+    if (phase === 'done') {
+      scr.controls.replaceChildren(
+        lastEval?.best?.pv?.length ? mk('Show better', 'play', showBetter) : null,
+        mk('Plan', 'compass', () => plan.enter()),
+        mk('Next surprise', 'next', () => startRound(), 'op-ctl-main'),
+      );
+      return;
+    }
+    const busy = !['offbook', 'follow'].includes(phase);
+    scr.controls.replaceChildren(
+      mk(hintLevel === 0 ? 'Hint' : `Hint ${hintLevel + 1}/3`, 'lightbulb', doHint, '', busy),
+      mk('Plan', 'compass', () => plan.enter(), '', busy),
+      mk('New surprise', 'refresh', () => startRound()),
+    );
+  }
+
+  startRound();
+
+  return () => {
+    dead = true;
+    clearTimers();
+    q.cancel();
+    demo.destroy();
+    plan.destroy();
+    bubble.destroy();
+    voice.stop();
+    board.destroy();
+  };
+}
+
 // ================================================================== ROUTES ==
 
 export const routes = [
@@ -1484,6 +1904,7 @@ export const routes = [
   { path: '/openings/course/:id', tab: 'openings', title: 'Opening course', render: renderCourse },
   { path: '/openings/learn/:id/:line', tab: 'openings', title: 'Learn', render: renderLearn, hideTabbar: true },
   { path: '/openings/practice/:id', tab: 'openings', title: 'Practice', render: renderPractice, hideTabbar: true },
+  { path: '/openings/spar/:id', tab: 'openings', title: 'Handle Surprises', render: renderSpar, hideTabbar: true },
   { path: '/openings/review', tab: 'openings', title: 'Review', render: renderReview, hideTabbar: true },
   { path: '/openings/explorer', tab: 'openings', title: 'Explorer', render: renderExplorer },
   { path: '/openings/catalog', tab: 'openings', title: 'Opening catalog', render: renderCatalog },

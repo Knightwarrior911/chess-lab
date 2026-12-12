@@ -77,14 +77,30 @@ function leastValuableAttacker(chess, square, color) {
 }
 
 // Static exchange evaluation for the side to move capturing on `square`, in centipawns.
-// Note: like most lightweight SEE implementations this ignores absolute pins (it assumes every
-// attacker found is free to recapture), which is an accepted approximation for coaching heuristics.
+// Verifies the initial capture is actually legal (so pinned pieces are not treated as free attackers).
 export function see(fen, square) {
   const chess = new Chess(fen);
   const target = chess.get(square);
-  const gain = [target ? PIECE_VALUES[target.type] : 0];
+  if (!target) return 0;
+  // Require at least one legal capture onto `square` so absolute pins / check obligations are respected.
+  let legalCaps;
+  try {
+    legalCaps = chess.moves({ verbose: true }).filter((m) => m.to === square && m.captured);
+  } catch {
+    legalCaps = [];
+  }
+  if (!legalCaps.length) return 0;
+  // Start with the least valuable LEGAL attacker on the first ply.
+  legalCaps.sort((a, b) => SEE_VALUES[a.piece] - SEE_VALUES[b.piece]);
+  const first = legalCaps[0];
+  const gain = [PIECE_VALUES[target.type]];
   let side = chess.turn();
-  let d = 0;
+  let d = 1;
+  gain[1] = SEE_VALUES[first.piece];
+  chess.remove(first.from);
+  chess.remove(square);
+  chess.put({ type: first.piece, color: side }, square);
+  side = opponentOf(side);
   while (true) {
     const attackerSq = leastValuableAttacker(chess, square, side);
     if (!attackerSq) break;
@@ -775,10 +791,12 @@ function badMoveReason(fenBefore, moveObj, replyPv, evalAfter) {
     return { text: `it allows a forced mate in ${oppMate}${reply ? `, starting with ${reply.san}` : ''}`, arrows, marks };
   }
 
-  // Concrete material loss along the refutation.
-  const out = lineOutcome(afterFen, replyPv || [], color, 6);
-  const lost = out.captures.filter((c) => c.by === opp);
-  if (out.delta <= -180 && lost.length) {
+  // Concrete NET material loss across [playedMove, ...replyPv] starting from fenBefore
+  // (so an equal trade like Nxe5 dxe5 computes delta = 0 instead of falsely claiming a lost knight!).
+  const fullOut = lineOutcome(fenBefore, [uciOf(moveObj), ...(replyPv || [])], color, 7);
+  const replyOut = lineOutcome(afterFen, replyPv || [], color, 6);
+  const lost = replyOut.captures.filter((c) => c.by === opp);
+  if (fullOut.delta <= -180 && lost.length) {
     const big = lost.reduce((a, b) => (PIECE_VALUES[b.piece] > PIECE_VALUES[a.piece] ? b : a));
     marks.push({ square: big.square, color: 'r' });
     if (reply) {
@@ -793,20 +811,34 @@ function badMoveReason(fenBefore, moveObj, replyPv, evalAfter) {
         if (ps) return { text: `${reply.san} ${ps.type === 'pin' ? 'pins' : 'skewers'} your ${pieceName(ps.front.cell.type)} on ${ps.front.sq}, and you lose material`, arrows, marks };
       }
       if (reply.captured && big.ply === 0) {
-        const where = big.square === moveObj.to ? `your ${pieceName(moveObj.piece)} on ${big.square} is unprotected` : `your ${pieceName(big.piece)} on ${big.square} is left loose`;
-        return { text: `${where}, and ${oppName} simply takes it with ${reply.san}`, arrows, marks };
+        const defenders = after.attackers(big.square, color).length;
+        const where = big.square === moveObj.to
+          ? (defenders === 0 ? `your ${pieceName(moveObj.piece)} on ${big.square} is unprotected` : `your ${pieceName(moveObj.piece)} on ${big.square} loses material on capture`)
+          : (defenders === 0 ? `your ${pieceName(big.piece)} on ${big.square} is left undefended` : `your ${pieceName(big.piece)} on ${big.square} is under-defended`);
+        return { text: `${where}, and ${oppName} wins material with ${reply.san}`, arrows, marks };
       }
       return { text: `after ${reply.san}, ${oppName} wins your ${pieceName(big.piece)}`, arrows, marks };
     }
     return { text: `it loses your ${pieceName(big.piece)}`, arrows, marks };
   }
-  if (out.delta <= -80 && lost.length && reply) return { text: `it drops a pawn after ${reply.san}`, arrows, marks };
+  if (fullOut.delta <= -80 && lost.length && reply) return { text: `it drops a pawn after ${reply.san}`, arrows, marks };
 
-  const hangNow = hanging(afterFen, color);
-  if (hangNow.length && hangNow[0].value >= 200) {
+  // Only cite static hanging pieces when no replyPv exists OR when net material along
+  // [moveObj, ...replyPv] actually loses material (never on an equal trade like Nxe5 dxe5!).
+  const hangBeforeSet = new Set(hanging(fenBefore, color).map((x) => x.square));
+  const hangNow = hanging(afterFen, color).filter((x) => x.value >= 200 && (x.square === moveObj.to || !hangBeforeSet.has(x.square) || reply?.to === x.square));
+  const pvConfirmsLoss = !replyPv?.length || fullOut.delta <= -120;
+  if (hangNow.length && pvConfirmsLoss) {
     const hp = hangNow[0];
+    const defenders = after.attackers(hp.square, color).length;
     marks.push({ square: hp.square, color: 'r' });
-    return { text: `it leaves your ${pieceName(hp.piece)} on ${hp.square} undefended`, arrows, marks };
+    return {
+      text: defenders === 0
+        ? `it leaves your ${pieceName(hp.piece)} on ${hp.square} undefended`
+        : `it leaves your ${pieceName(hp.piece)} on ${hp.square} vulnerable to a profitable capture`,
+      arrows,
+      marks,
+    };
   }
 
   const fullmove = parseInt(fenBefore.split(' ')[5], 10) || 1;
@@ -823,7 +855,13 @@ function badMoveReason(fenBefore, moveObj, replyPv, evalAfter) {
       return { text: 'pushing the pawns in front of your king weakens its shelter', arrows, marks };
     }
   }
-  if (reply) return { text: `it gives ${oppName} the chance to play ${reply.san}`, arrows, marks };
+  if (reply) {
+    const replyReason = goodMoveReason(afterFen, reply, replyPv, evalAfter);
+    if (replyReason && !['trade'].includes(replyReason.tag)) {
+      return { text: `it lets ${oppName} play ${reply.san}, which ${replyReason.text}`, arrows, marks };
+    }
+    return { text: `it gives ${oppName} the chance to play ${reply.san}`, arrows, marks };
+  }
   return { text: 'it lets your advantage slip', arrows, marks };
 }
 
