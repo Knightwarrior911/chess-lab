@@ -131,7 +131,7 @@ async function renderCoach(root) {
         navigate(buildPath('/review', { game: lastGame.id, narrate: 1 }));
       }, lastGame ? '' : 'dim'),
       tile('flag', 'Drills', 'Opening, middlegame & endgame', () => navigate('/coach/drills')),
-      tile('trophy', 'Master Games', 'Guess the move', () => navigate('/masters')),
+      tile('trophy', 'Master Games', 'Train key turning points', () => navigate('/masters')),
       tile('target', 'Practice my weaknesses', weakSub, () => navigate('/coach/weaknesses'))));
 
   // Learning path

@@ -339,6 +339,7 @@ test('Openings, Learn, Practice, Explorer, Master Games, Lessons, Analysis, and 
     [mastersMod, '/masters/:collection', { collection: 'famous' }, {}],
     [mastersMod, '/masters/:collection/:gameId', { collection: 'famous', gameId: 'immortal-game' }, {}],
     [mastersMod, '/masters/:collection/:gameId', { collection: 'famous', gameId: 'immortal-game' }, { mode: 'guess' }],
+    [mastersMod, '/masters/:collection/:gameId', { collection: 'famous', gameId: 'opera-game' }, { mode: 'moments' }],
     [mastersMod, '/masters/:collection/:gameId', { collection: 'famous', gameId: 'immortal-game' }, { mode: 'replay' }],
     [analysisMod, '/analysis', {}, { moves: 'e4 e5 Nf3' }],
   ]) {

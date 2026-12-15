@@ -4,7 +4,7 @@ import { Board } from '/js/board.js';
 import { Chess } from '/js/vendor/chess.js';
 import { Engine, formatScore } from '/js/engine.js';
 import { classify, reviewGame } from '/js/analysis.js';
-import { explainMove, spokenSan } from '/js/explain.js';
+import { explainMove, spokenSan, hints as explainHints, describePosition } from '/js/explain.js';
 import { store } from '/js/store.js';
 import { voice } from '/js/voice.js';
 import { sound } from '/js/sound.js';
@@ -88,47 +88,154 @@ async function evalAfter(fen, depth) {
 }
 const uciOf = (m) => m.from + m.to + (m.promotion || '');
 
+// Curated lessons & playstyle tracks so Master Games teaches concrete habits (not just raw game lists)
+const FAMOUS_LESSONS = {
+  'opera-game': { style: 'attack', tag: 'Development & Sacrifice', lesson: 'Punish an uncastled king by activating every piece before sacrificing.' },
+  'game-of-the-century': { style: 'tactics', tag: 'Queen Sacrifice & Counterattack', lesson: 'Ignore passive defense when a sharp counterattack seizes the initiative.' },
+  'immortal-game': { style: 'attack', tag: 'All-Out King Hunt', lesson: 'Material means nothing when your pieces overwhelm a stranded king.' },
+  'evergreen-game': { style: 'attack', tag: 'Deflection & Mating Net', lesson: 'Combine pins and deflections to seal every escape square.' },
+  'rubinsteins-immortal': { style: 'tactics', tag: 'Overloaded Defenders', lesson: 'Aim all pieces at the king and shatter overloaded defenders in one blow.' },
+  'avro-1938-botvinnik-capablanca': { style: 'positional', tag: 'Passed Pawn & Strategy', lesson: 'Build a central passed pawn, then ignite a decisive tactical breakthrough.' },
+  'kasparovs-immortal': { style: 'attack', tag: 'Deep Calculation', lesson: 'Drag the enemy king across the board with forcing checks and rook sacs.' },
+  'fischer-spassky-1972-g6': { style: 'positional', tag: 'Positional Domination', lesson: 'Turn quiet space and piece harmony into an unstoppable kingside attack.' },
+  'karpov-kasparov-1985-g16': { style: 'positional', tag: 'Outpost Mastery', lesson: 'Plant an unshakable knight outpost deep in enemy territory.' },
+  'carlsen-anand-2013-g9': { style: 'endgame', tag: 'Defensive Steel & Counterplay', lesson: 'Stay ice-cold under a fierce attack and punish one single inaccuracy.' },
+};
+
+const LEGEND_TRACK = {
+  morphy: { style: 'attack', learn: 'Rapid development & open-file attacks' },
+  anderssen: { style: 'attack', learn: 'Fearless mating combinations' },
+  tal: { style: 'attack', learn: 'Intuitive sacrifices & chaos' },
+  kasparov: { style: 'attack', learn: 'Dynamic energy & king hunts' },
+  alekhine: { style: 'attack', learn: 'Relentless tactical pressure' },
+  polgar: { style: 'attack', learn: 'Aggressive initiative & tactics' },
+  nepomniachtchi: { style: 'attack', learn: 'Fast dynamic attacks' },
+  firouzja: { style: 'attack', learn: 'Creative attacking flair' },
+  fischer: { style: 'tactics', learn: 'Crystal-clear calculation & precision' },
+  anand: { style: 'tactics', learn: 'Lightning tactical vision' },
+  nakamura: { style: 'tactics', learn: 'Practical tricks & counterplay' },
+  topalov: { style: 'tactics', learn: 'Exchange sacrifices & initiative' },
+  spassky: { style: 'tactics', learn: 'Universal attacking & positional play' },
+  gukesh: { style: 'tactics', learn: 'Concrete deep calculation' },
+  capablanca: { style: 'endgame', learn: 'Effortless endgame simplicity' },
+  carlsen: { style: 'endgame', learn: 'Squeezing wins from equal endgames' },
+  smyslov: { style: 'endgame', learn: 'Piece harmony & rook endings' },
+  lasker: { style: 'endgame', learn: 'Practical fighting defense & endings' },
+  kramnik: { style: 'endgame', learn: 'Solid structure & technical conversion' },
+  rubinstein: { style: 'endgame', learn: 'Classical rook endgame mastery' },
+  karpov: { style: 'positional', learn: 'Prophylaxis & restricting opponent plans' },
+  petrosian: { style: 'positional', learn: 'Iron defense & exchange sacrifices' },
+  botvinnik: { style: 'positional', learn: 'Deep strategic planning & structure' },
+  nimzowitsch: { style: 'positional', learn: 'Blockade, overprotection & prophylaxis' },
+  steinitz: { style: 'positional', learn: 'Accumulating small positional edges' },
+  caruana: { style: 'positional', learn: 'Deep opening prep & concrete strategy' },
+  ding: { style: 'positional', learn: 'Calm positional balance & counterpunching' },
+  aronian: { style: 'positional', learn: 'Creative middlegame plans' },
+  euwe: { style: 'positional', learn: 'Logical structured play' },
+};
+
+const STYLE_TABS = [
+  { id: 'all', label: 'All' },
+  { id: 'attack', label: 'Attack & Sacrifices' },
+  { id: 'tactics', label: 'Tactics' },
+  { id: 'positional', label: 'Positional Plans' },
+  { id: 'endgame', label: 'Endgame' },
+];
+
 // ---------------------------------------------------------------------- /masters ---
 
 async function renderLibrary(root) {
   const f = frame(root, { title: 'Master Games', back: '/coach', bodyClass: 'masters-home' });
-  const cols = await loadCollections();
+  const [cols, famousGames, coach] = await Promise.all([
+    loadCollections(),
+    getJSON('/data/masters/famous.json').catch(() => []),
+    getCoach(),
+  ]);
   const prog = store.get('masters') || {};
   const doneIn = (col) => Object.entries(prog).filter(([k, v]) => v?.col === col.id || k.startsWith(col.id + '-')).length;
-  const famous = cols.filter((c) => !c.legend);
   const legends = cols.filter((c) => c.legend);
   const studiedAll = Object.values(prog);
   const avg = studiedAll.length ? Math.round(studiedAll.reduce((s, r) => s + (r.total ? r.score / r.total : 0), 0) / studiedAll.length * 100) : null;
 
-  f.body.append(h('div', { class: 'card masters-intro' },
-    h('div', { class: 'masters-intro-icon' }, icon('trophy', 28)),
-    h('div', { style: { flex: 1 } },
-      h('div', { class: 'home-card-title' }, 'Guess the move'),
-      h('div', { class: 'home-card-sub' }, 'Step into a master\'s shoes: predict each move, and Elias scores your choice against the master and the engine.')),
-    h('div', { class: 'masters-intro-stat' }, h('div', { class: 'v' }, String(studiedAll.length)), h('div', { class: 'l' }, avg != null ? `games · ${avg}%` : 'games'))));
+  // Pick a tailored recommended masterpiece (prefer unstudied classic matching recent weakness area if any!)
+  const mistakes = Object.values(store.get('coach.mistakes') || {});
+  const catCounts = {};
+  for (const m of mistakes) if (m?.category) catCounts[m.category] = (catCounts[m.category] || 0) + 1;
+  const topWeak = Object.entries(catCounts).sort((a, b) => b[1] - a[1])[0]?.[0] || null;
+  const preferredStyle = topWeak === 'endgame' ? 'endgame'
+    : topWeak === 'middlegame' ? 'positional'
+    : topWeak === 'tactics' ? 'tactics' : 'attack';
+  const unstudiedFamous = (famousGames || []).filter((g) => !prog[g.id]);
+  const recPool = unstudiedFamous.length ? unstudiedFamous : (famousGames || []);
+  const recGame = recPool.find((g) => FAMOUS_LESSONS[g.id]?.style === preferredStyle) || recPool[0] || null;
+  const recMeta = recGame ? FAMOUS_LESSONS[recGame.id] : null;
 
-  for (const c of famous) {
-    const cnt = c.id === 'famous'
-      ? Object.entries(prog).filter(([k, v]) => v?.col === 'famous' || (!v?.col && !legends.some((l) => k.startsWith(l.id + '-')))).length
-      : doneIn(c);
-    f.body.append(h('a', { class: 'card masters-featured', href: `#/masters/${c.id}` },
-      h('div', { class: 'masters-featured-main' },
-        h('div', { class: 'home-card-kicker' }, 'Collection'),
-        h('div', { class: 'home-card-title' }, c.name),
-        h('div', { class: 'home-card-sub' }, c.description || ''),
-        h('div', { class: 'masters-count' }, `${c.count} games · ${cnt} studied`)),
-      h('span', { class: 'list-item-chevron' }, icon('chevron', 18))));
+  let activeStyle = 'all';
+  const content = h('div', { class: 'stack' });
+  f.body.append(content);
+
+  function draw() {
+    const heroText = recGame
+      ? `Study how grandmasters think without guessing 40 quiet moves! Start with ${gameTitle(recGame)} (${recGame.year}) — ${recMeta?.lesson || 'test yourself on the 5 turning points that decided the game.'}`
+      : 'Step into a master’s shoes at the exact turning points that decided chess history — with hints, Plan Mode, and Coach Elias commentary.';
+
+    const hero = h('div', { class: 'card wk-hero' },
+      h('div', { class: 'wk-hero-top' },
+        avatar(coach.avatar, 52),
+        h('div', { class: 'wk-hero-body' },
+          h('div', { class: 'wk-cat-head' },
+            h('span', { class: 'home-card-kicker', style: { margin: 0 } }, 'Coach Elias · Master Study'),
+            studiedAll.length ? h('span', { class: 'pill' }, `${studiedAll.length} studied${avg != null ? ` · ${avg}%` : ''}`) : null),
+          h('div', { class: 'wk-hero-text' }, heroText))),
+      recGame ? h('button', {
+        class: 'btn btn-primary btn-block',
+        onclick: () => navigate(buildPath(`/masters/famous/${recGame.id}`, { mode: 'moments' })),
+      }, icon('sparkles', 18), h('span', `Train Key Moments: ${gameTitle(recGame)}`)) : null);
+
+    const styleBar = h('div', { class: 'wk-sit-filters' }, STYLE_TABS.map((t) => h('button', {
+      class: `chip${activeStyle === t.id ? ' active' : ''}`,
+      onclick: () => { activeStyle = t.id; draw(); },
+    }, t.label)));
+
+    const filteredFamous = (famousGames || []).filter((g) => activeStyle === 'all' || FAMOUS_LESSONS[g.id]?.style === activeStyle);
+    const famousList = filteredFamous.length ? [
+      h('div', { class: 'section-title' }, activeStyle === 'all' ? 'Curated Masterpieces (Key Moments)' : `${STYLE_TABS.find((t) => t.id === activeStyle)?.label} Masterpieces`),
+      h('div', { class: 'wk-cat-list' }, filteredFamous.map((g) => {
+        const meta = FAMOUS_LESSONS[g.id] || { tag: 'Classic', lesson: g.opening || '' };
+        const st = prog[g.id];
+        return h('button', {
+          class: 'card wk-cat-card',
+          onclick: () => navigate(buildPath(`/masters/famous/${g.id}`, { mode: 'moments' })),
+        },
+        h('span', { class: 'wk-cat-icon priority' }, icon('trophy', 18)),
+        h('div', { class: 'wk-cat-main' },
+          h('div', { class: 'wk-cat-head' },
+            h('span', { class: 'wk-cat-title' }, `${gameTitle(g)} (${g.year})`),
+            st ? h('span', { class: 'wk-priority-pill' }, `${pctOf(st)}%`) : h('span', { class: 'pill' }, meta.tag)),
+          h('div', { class: 'wk-cat-goal' }, meta.lesson)),
+        h('span', { class: 'list-item-chevron' }, icon('chevron', 17)));
+      })),
+    ] : [];
+
+    const filteredLegends = legends.filter((c) => activeStyle === 'all' || (LEGEND_TRACK[c.id]?.style || 'positional') === activeStyle);
+    const legendSection = filteredLegends.length ? [
+      h('div', { class: 'section-title' }, 'Study by Legend'),
+      h('div', { class: 'list' }, filteredLegends.map((c) => {
+        const track = LEGEND_TRACK[c.id];
+        return h('a', { class: 'list-item masters-legend', href: `#/masters/${c.id}` },
+          h('span', { class: 'masters-mono' }, initials(c.legend.name || c.name)),
+          h('div', { class: 'masters-legend-main' },
+            h('div', { class: 'list-item-title' }, c.legend.name || c.name, h('span', { class: 'masters-years' }, c.legend.years || '')),
+            h('div', { class: 'masters-legend-style' }, track?.learn || c.legend.style || c.description || ''),
+            h('div', { class: 'list-item-sub' }, `${c.count} games${doneIn(c) ? ` · ${doneIn(c)} studied` : ''}`)),
+          h('span', { class: 'list-item-chevron' }, icon('chevron', 18)));
+      })),
+    ] : [];
+
+    content.replaceChildren(hero, styleBar, ...famousList, ...legendSection);
   }
-  if (legends.length) {
-    f.body.append(h('div', { class: 'section-title' }, 'Legends'),
-      h('div', { class: 'list' }, legends.map((c) => h('a', { class: 'list-item masters-legend', href: `#/masters/${c.id}` },
-        h('span', { class: 'masters-mono' }, initials(c.legend.name || c.name)),
-        h('div', { class: 'masters-legend-main' },
-          h('div', { class: 'list-item-title' }, c.legend.name || c.name, h('span', { class: 'masters-years' }, c.legend.years || '')),
-          h('div', { class: 'masters-legend-style' }, c.legend.style || c.description || ''),
-          h('div', { class: 'list-item-sub' }, `${c.count} games${doneIn(c) ? ` · ${doneIn(c)} studied` : ''}`)),
-        h('span', { class: 'list-item-chevron' }, icon('chevron', 18))))));
-  }
+
+  draw();
 }
 
 // ---------------------------------------------------------- /masters/:collection ---
@@ -238,7 +345,8 @@ async function renderGame(root, { collection, gameId }, query) {
       segmented([{ value: 'w', label: `White · ${surname(game.white)}` }, { value: 'b', label: `Black · ${surname(game.black)}` }], side, (v) => { side = v; }),
       h('div', { class: 'card masters-opts' }, toggle('Skip the opening (start at move 6)', skipOpening, (v) => { skipOpening = v; })),
       h('div', { class: 'masters-setup-actions' },
-        h('button', { class: 'btn btn-primary btn-block', onclick: () => startGuess(side, skipOpening) }, 'Guess the move'),
+        h('button', { class: 'btn btn-primary btn-block', onclick: () => startKeyMoments(side) }, icon('sparkles', 18), 'Train Key Moments (Recommended)'),
+        h('button', { class: 'btn btn-secondary btn-block', onclick: () => startGuess(side, skipOpening) }, 'Full Guess the Move'),
         h('button', { class: 'btn btn-secondary btn-block', onclick: () => startReplay(side) }, icon('play', 18), 'Replay with narration'),
         nextGame ? h('button', { class: 'btn btn-ghost btn-block', onclick: () => navigate(`/masters/${collection}/${nextGame.id}`, { replace: true }) }, 'Next game in collection') : null),
     );
@@ -468,24 +576,29 @@ async function renderGame(root, { collection, gameId }, query) {
       ply++;
       updateScore();
 
-      const opener = exact ? `Spot on — ${master} played ${mm.san}.` : guess ? `${master} played ${mm.san}; you chose ${guess.san}.` : `${master} played ${mm.san}.`;
-      const engineLine = best === masterUci ? 'The engine agrees completely.' : bestSan ? `The engine slightly prefers ${bestSan}.` : '';
+      const opener = exact ? `Spot on — ${master} played ${mm.san}!` : guess ? `${master} went with ${mm.san}; you tried ${guess.san}.` : `${master} played ${mm.san}.`;
+      const topPickLine = best === masterUci ? 'That was the sharpest move on the board.' : bestSan ? `Another strong option here was ${bestSan}.` : '';
       say(`${opener} ${expl.text}`.trim(), { kind: pts >= 4 ? 'good' : pts === 0 && guess ? 'bad' : '' });
       extra.replaceChildren(h('div', { class: 'masters-feedback' },
         h('div', { class: `masters-pts p${pts}` }, `+${pts}`),
         h('div', { class: 'masters-fb-main' },
-          h('div', { class: 'masters-fb-label' }, label),
+          h('div', { class: 'masters-fb-label' }, label === 'Engine-equal' ? 'Master-level move' : label),
           h('div', { class: 'masters-fb-row' }, h('span', { class: 'muted' }, 'Master'), h('b', mm.san), CLASSIFICATIONS[kind] ? h('span', { class: 'masters-kind', style: { color: CLASSIFICATIONS[kind].color } }, `${CLASSIFICATIONS[kind].glyph} ${CLASSIFICATIONS[kind].label}`) : null),
           guess && !exact ? h('div', { class: 'masters-fb-row' }, h('span', { class: 'muted' }, 'You'), h('b', guess.san), h('span', { class: 'muted' }, formatScore(guessScore))) : null,
-          h('div', { class: 'masters-fb-row' }, h('span', { class: 'muted' }, 'Engine'), h('b', bestSan || '—'), h('span', { class: 'muted' }, `${formatScore(bestScore)} · ${engineLine}`)))));
+          h('div', { class: 'masters-fb-row' }, h('span', { class: 'muted' }, 'Top idea'), h('b', bestSan || '—'), h('span', { class: 'muted' }, `${formatScore(bestScore)} · ${topPickLine}`)))));
       const restoreFen = fens[ply];
       const restoreLast = [mm.from, mm.to];
       const restoreBadge = { sq: mm.to, kind };
       const watchBtn = pv.length >= 2
         ? h('button', { class: 'btn btn-secondary', onclick: () => watchLine(fenBefore, pv, restoreFen, restoreLast, arrows, restoreBadge) }, icon('play', 16), 'Watch line')
         : null;
+      const sparBtn = h('button', {
+        class: 'btn btn-secondary',
+        onclick: () => navigate(buildPath('/play', { coach: 1, fen: fenBefore, color: sideColor === 'w' ? 'white' : 'black', from: gameTitle(game) })),
+      }, icon('coach', 16), 'Spar here');
       actions.replaceChildren(...[
         watchBtn,
+        sparBtn,
         h('button', { class: 'btn btn-primary', onclick: () => advance() }, ply >= moves.length ? 'See summary' : ['Next', icon('chevron', 18)]),
       ].filter(Boolean));
     }
@@ -692,7 +805,344 @@ async function renderGame(root, { collection, gameId }, query) {
     cleanupMode = () => { dead = true; autoSeq++; watchSeq++; replayDemo.destroy(); ctrl.abort(); try { Engine.shared().stop(); } catch { /* idle */ } board.destroy(); voice.stop(); };
   }
 
-  if (query.mode === 'guess') startGuess(query.side === 'b' ? 'b' : query.side === 'w' ? 'w' : winner, query.skip !== '0');
+  // ---------------- Key Moments Trainer (5–6 true turning points with Hints, Plan Mode & Takeaways)
+  async function startKeyMoments(side) {
+    cleanupMode?.();
+    const speakerBtn = h('button', { class: 'screen-header-btn', 'aria-label': 'Replay voice' }, icon('volume'));
+    const flipBtn = h('button', { class: 'screen-header-btn', 'aria-label': 'Flip board' }, icon('flip'));
+    const ui = scaffold('Key Moments', [speakerBtn, flipBtn]);
+    const { board, say, extra, actions, top } = ui;
+    speakerBtn.onclick = ui.replay;
+    flipBtn.onclick = () => board.flip();
+    board.setOrientation(side === 'b' ? 'black' : 'white');
+    const master = surname(side === 'w' ? game.white : game.black);
+    const sideColor = side;
+    const lessonMeta = FAMOUS_LESSONS[game.id] || null;
+
+    let dead = false;
+    let seq = 0;
+    let score = 0;
+    let total = 0;
+    let momentIdx = 0;
+    let hintLevel = 0;
+    let hintList = null;
+    let restoreSnap = null;
+    let curMoment = null;
+    const log = [];
+    const ctrl = new AbortController();
+
+    const demo = createCoachLinePlayer({
+      board,
+      screenEl: ui.screenEl,
+      barEl: ui.demoBarEl,
+      backLabel: 'Back',
+      onStart: () => { if (ui.plan.active) ui.plan.exit({ restoreBoard: false }); },
+      getRestoreState: () => restoreSnap ? { fen: restoreSnap.fen, lastMove: restoreSnap.lastMove, interactive: restoreSnap.interactive } : null,
+      onStop: () => {
+        if (!restoreSnap || dead) return;
+        if (restoreSnap.arrows) board.setArrows(restoreSnap.arrows);
+        if (restoreSnap.badge) board.setBadge(restoreSnap.badge.sq, restoreSnap.badge.kind);
+      },
+    });
+
+    const scoreEl = h('div', { class: 'masters-scorebox' });
+    const progEl = h('div', { class: 'lesson-progress-fill' });
+    const bannerEl = h('div', { class: 'wk-checklist-bar', style: { borderRadius: '8px', border: '1px solid var(--line)' } });
+    top.append(
+      h('div', { class: 'masters-scoreline' }, scoreEl, h('div', { class: 'lesson-progress-bar' }, progEl)),
+      bannerEl);
+
+    cleanupMode = () => {
+      dead = true;
+      seq++;
+      ctrl.abort();
+      demo.destroy();
+      try { Engine.shared().stop(); } catch { /* idle */ }
+      board.destroy();
+      voice.stop();
+    };
+
+    // Pick 4-6 sharpest critical moments for `sideColor` (from cached review or fast scan)
+    let review = masterReviewCache.get(game.id) || null;
+    if (!review) {
+      say(`Scanning ${gameTitle(game)} to pick out ${master}'s decisive turning points…`, { speak: false });
+      actions.replaceChildren(h('div', { class: 'masters-checking' }, h('span', { class: 'spinner' }), 'Finding turning points… 0%'));
+      try {
+        review = await reviewGame({
+          moves: moves.map((m) => m.san),
+          depth: 9,
+          movetime: 220,
+          signal: ctrl.signal,
+          onProgress: (done, tot) => {
+            if (!dead) actions.replaceChildren(h('div', { class: 'masters-checking' }, h('span', { class: 'spinner' }), `Finding turning points… ${Math.round((done / Math.max(1, tot)) * 100)}%`));
+          },
+        });
+        if (!dead) masterReviewCache.set(game.id, review);
+      } catch {
+        if (dead) return;
+        review = null;
+      }
+    }
+    if (dead) return;
+
+    // Score each move by `sideColor` after opening ply 8 to select the 5 most instructive turning points
+    const candidates = [];
+    for (let i = 0; i < moves.length; i++) {
+      const m = moves[i];
+      if (m.color !== sideColor || i < 8) continue;
+      const r = review?.moves?.[i];
+      let weight = 0;
+      if (r) {
+        if (r.kind === 'brilliant') weight += 100;
+        else if (r.kind === 'great') weight += 85;
+        else if (r.kind === 'best') weight += 45;
+        else if (r.kind === 'excellent') weight += 20;
+        if (review.keyMoments?.includes(i + 1)) weight += 35;
+      }
+      if (m.san.includes('#')) weight += 60;
+      else if (m.san.includes('+')) weight += 22;
+      if (m.captured) weight += 18;
+      if (weight > 0 || !review) candidates.push({ ply: i, move: m, rev: r, weight });
+    }
+    // Space out selected moments (at least 4 plies apart) so each moment is a distinct chapter
+    candidates.sort((a, b) => b.weight - a.weight);
+    const chosen = [];
+    for (const c of candidates) {
+      if (chosen.length >= 5) break;
+      if (chosen.every((x) => Math.abs(x.ply - c.ply) >= 4)) chosen.push(c);
+    }
+    if (chosen.length < 3) {
+      for (const c of candidates) {
+        if (chosen.length >= 5) break;
+        if (!chosen.includes(c)) chosen.push(c);
+      }
+    }
+    chosen.sort((a, b) => a.ply - b.ply);
+    if (!chosen.length) {
+      startGuess(side, true);
+      return;
+    }
+
+    function updateHeader() {
+      scoreEl.replaceChildren(
+        h('span', { class: 'masters-score-v' }, `${score}`),
+        h('span', { class: 'muted' }, ` / ${total}`),
+        h('span', { class: 'masters-score-move' }, `Moment ${Math.min(momentIdx + 1, chosen.length)} of ${chosen.length}`));
+      progEl.style.width = `${Math.round((momentIdx / Math.max(1, chosen.length)) * 100)}%`;
+    }
+
+    async function loadMoment(idx) {
+      if (dead) return;
+      if (idx >= chosen.length) {
+        finishMoments();
+        return;
+      }
+      const my = ++seq;
+      demo.stop({ restore: false });
+      if (ui.plan.active) ui.plan.exit({ restoreBoard: false });
+      momentIdx = idx;
+      curMoment = chosen[idx];
+      hintLevel = 0;
+      hintList = null;
+      restoreSnap = null;
+      extra.replaceChildren();
+      board.clearAnnotations();
+      board.setInteractive('none');
+      updateHeader();
+
+      const targetPly = curMoment.ply;
+      // Show 2 lead-in moves smoothly so the student feels the exact flow into the turning point!
+      const leadStart = Math.max(0, targetPly - 2);
+      board.setPosition(fens[leadStart], { animate: false, lastMove: leadStart ? [moves[leadStart - 1].from, moves[leadStart - 1].to] : null });
+      bannerEl.replaceChildren(
+        h('span', { class: 'wk-cl-k' }, `Move ${Math.floor(targetPly / 2) + 1}`),
+        h('span', { class: 'wk-cl-v' }, lessonMeta ? `${lessonMeta.tag} · ${master} to move` : `${gameTitle(game)} · ${master} to move`));
+      actions.replaceChildren(h('div', { class: 'masters-checking' }, 'Playing into the turning point…'));
+
+      for (let p = leadStart; p < targetPly; p++) {
+        await sleep(520);
+        if (dead || my !== seq) return;
+        const mv = moves[p];
+        board.playMove({ from: mv.from, to: mv.to, promotion: mv.promotion }, { animate: true });
+        moveSound(mv, new Chess(fens[p + 1]));
+      }
+      if (dead || my !== seq) return;
+
+      const fenBefore = fens[targetPly];
+      const posDesc = describePosition(fenBefore, curMoment.rev?.evalBefore);
+      const prompt = `Critical Moment ${idx + 1} of ${chosen.length}: ${posDesc.text} What did ${master} find here?`;
+      say(prompt, { speak: idx === 0 });
+      board.setInteractive(sideColor === 'w' ? 'white' : 'black');
+      restoreSnap = {
+        fen: fenBefore,
+        lastMove: targetPly ? [moves[targetPly - 1].from, moves[targetPly - 1].to] : null,
+        interactive: sideColor === 'w' ? 'white' : 'black',
+      };
+      renderPlayButtons();
+    }
+
+    function renderPlayButtons() {
+      actions.replaceChildren(
+        h('button', { class: 'btn btn-secondary', onclick: () => doHint() }, icon('lightbulb', 17), hintLevel === 0 ? 'Hint' : `Hint ${hintLevel + 1}/3`),
+        h('button', { class: 'btn btn-secondary', onclick: () => ui.plan.toggle() }, icon('compass', 17), 'Plan'),
+        h('button', { class: 'btn btn-ghost', onclick: () => evaluateMomentGuess(null) }, 'Reveal'),
+      );
+    }
+
+    function doHint() {
+      if (!curMoment || dead) return;
+      demo.stop({ restore: false });
+      const fenBefore = fens[curMoment.ply];
+      const masterUci = uciOf(curMoment.move);
+      const pv = curMoment.rev?.best?.uci === masterUci ? curMoment.rev.best.pv : [masterUci];
+      if (!hintList) hintList = explainHints(fenBefore, { uci: masterUci, pv }) || [];
+      const lv = Math.min(hintLevel, Math.max(0, hintList.length - 1));
+      const st = hintList[lv] || { text: `Look for ${master}'s most forcing move — checks, captures, or threats.` };
+      hintLevel = Math.min(hintLevel + 1, 2);
+      board.setMarks(st.marks || []);
+      board.setArrows(st.arrows || []);
+      if (st.marks?.[0]) board.pulse(st.marks[0].square);
+      say(st.text, { speak: true });
+      renderPlayButtons();
+    }
+
+    board.onMove = (m) => {
+      if (dead || !curMoment) return false;
+      const c = new Chess(fens[curMoment.ply]);
+      let mv;
+      try { mv = c.move(m); } catch { mv = null; }
+      if (!mv) return false;
+      board.setInteractive('none');
+      setTimeout(() => evaluateMomentGuess(mv), 20);
+      return true;
+    };
+
+    async function evaluateMomentGuess(guess) {
+      if (dead || !curMoment) return;
+      const my = ++seq;
+      const ply = curMoment.ply;
+      const fenBefore = fens[ply];
+      const mm = curMoment.move;
+      const masterUci = uciOf(mm);
+      const exact = guess && uciOf(guess) === masterUci;
+      board.setInteractive('none');
+      if (guess) moveSound(guess, new Chess(guess.after));
+
+      let best = curMoment.rev?.best?.uci || masterUci;
+      let bestScore = curMoment.rev?.evalBefore || { cp: 0 };
+      let masterScore = curMoment.rev?.evalAfter || bestScore;
+      let pv = curMoment.rev?.best?.pv || [masterUci];
+      let guessScore = null;
+      if (guess && !exact) {
+        actions.replaceChildren(h('div', { class: 'masters-checking' }, h('span', { class: 'spinner' }), 'Elias is checking your move…'));
+        try {
+          guessScore = await evalAfter(guess.after, 10);
+        } catch {
+          guessScore = bestScore;
+        }
+        if (dead || my !== seq) return;
+      }
+
+      const bestCp = cpFor(bestScore, sideColor);
+      let pts = 0;
+      let label = 'Revealed';
+      if (exact) { pts = 5; label = 'Master move!'; }
+      else if (guess) {
+        const loss = Math.max(0, bestCp - cpFor(guessScore, sideColor));
+        if (loss <= 40) { pts = 4; label = 'Master-level move'; }
+        else if (loss <= 95) { pts = 2; label = 'Solid idea'; }
+        else { pts = 0; label = 'Different plan'; }
+      }
+      score += pts;
+      total += 5;
+      const kind = curMoment.rev?.kind || classify({ played: masterUci, best, evalBefore: bestScore, evalAfter: masterScore, secondBestEval: null, fenBefore });
+      const expl = curMoment.rev?.explanation || explainMove({ fenBefore, uci: masterUci, kind, best: { uci: best, pv }, evalBefore: bestScore, evalAfter: masterScore, color: sideColor });
+      log.push({ ply, san: mm.san, guess: guess?.san || null, pts, kind });
+
+      board.setPosition(fenBefore, { animate: false, lastMove: ply ? [moves[ply - 1].from, moves[ply - 1].to] : null });
+      board.playMove({ from: mm.from, to: mm.to, promotion: mm.promotion });
+      const arrows = [{ from: mm.from, to: mm.to, color: 'g' }];
+      if (guess && !exact) arrows.push({ from: guess.from, to: guess.to, color: pts >= 2 ? 'b' : 'r' });
+      board.setArrows(arrows);
+      board.setBadge(mm.to, kind);
+      sound.play(pts >= 4 ? 'correct' : pts === 2 ? 'notify' : 'wrong');
+      updateHeader();
+
+      const opener = exact
+        ? `Boom — ${mm.san}! You found ${master}'s exact move!`
+        : guess
+          ? `${master} chose ${mm.san} (you tried ${guess.san}).`
+          : `${master} found ${mm.san} here.`;
+      say(`${opener} ${expl.text || ''}`.trim(), { kind: pts >= 4 ? 'good' : pts === 0 && guess ? 'bad' : '' });
+
+      extra.replaceChildren(h('div', { class: 'masters-feedback' },
+        h('div', { class: `masters-pts p${pts}` }, `+${pts}`),
+        h('div', { class: 'masters-fb-main' },
+          h('div', { class: 'masters-fb-label' }, label),
+          h('div', { class: 'masters-fb-row' }, h('span', { class: 'muted' }, master), h('b', mm.san), CLASSIFICATIONS[kind] ? h('span', { class: 'masters-kind', style: { color: CLASSIFICATIONS[kind].color } }, `${CLASSIFICATIONS[kind].glyph} ${CLASSIFICATIONS[kind].label}`) : null),
+          guess && !exact ? h('div', { class: 'masters-fb-row' }, h('span', { class: 'muted' }, 'You'), h('b', guess.san)) : null)));
+
+      // Show continuation of actual master game (4 plies from this turning point)
+      const masterCont = moves.slice(ply, ply + 5).map((x) => uciOf(x));
+      restoreSnap = { fen: fens[ply + 1], lastMove: [mm.from, mm.to], arrows, badge: { sq: mm.to, kind }, interactive: 'none' };
+      const watchMasterBtn = masterCont.length >= 2 ? h('button', {
+        class: 'btn btn-secondary',
+        onclick: () => demo.play({ startFen: fenBefore, ucis: masterCont, title: `${master}'s line: ${mm.san}`, tone: 'good', maxPlies: 5 }),
+      }, icon('play', 16), 'Watch line') : null;
+      const sparBtn = h('button', {
+        class: 'btn btn-secondary',
+        onclick: () => navigate(buildPath('/play', { coach: 1, fen: fenBefore, color: sideColor === 'w' ? 'white' : 'black', from: gameTitle(game) })),
+      }, icon('coach', 16), 'Spar here');
+      actions.replaceChildren(...[
+        watchMasterBtn,
+        sparBtn,
+        h('button', { class: 'btn btn-primary', onclick: () => loadMoment(momentIdx + 1) }, momentIdx + 1 >= chosen.length ? 'See takeaway' : ['Next moment', icon('chevron', 18)]),
+      ].filter(Boolean));
+    }
+
+    function finishMoments() {
+      seq++;
+      demo.stop({ restore: false });
+      board.setInteractive('none');
+      const pct = total ? Math.round((score / total) * 100) : 0;
+      if (total) {
+        const prev = studied(game.id);
+        store.set(`masters.${game.id}`, { col: col.id, ms: Date.now(), score, total, side: sideColor, bestPct: Math.max(pct, prev?.bestPct || 0) });
+      }
+      const level = pct >= 85 ? 'Grandmaster intuition!' : pct >= 70 ? 'Sharp master-level eye' : pct >= 50 ? 'Strong practical instinct' : 'Tricky masterpiece — great patterns to absorb';
+      const text = `You scored ${score} of ${total} (${pct}%) across ${chosen.length} turning points in ${gameTitle(game)}. ${lessonMeta?.lesson || level}`;
+      sound.play('end');
+      voice.speak(text, { inline: true });
+      root.replaceChildren();
+      showTabbar(true);
+      const f = frame(root, { title: 'Key Moments Complete', back: backTo, bodyClass: 'masters-summary' });
+      const nextGame = games[games.indexOf(game) + 1];
+      f.body.append(
+        h('div', { class: 'card masters-sum-hero' },
+          h('div', { class: 'home-card-kicker' }, `${gameTitle(game)} (${game.year})`),
+          h('div', { class: 'masters-sum-pct' }, `${pct}%`),
+          h('div', { class: 'masters-sum-score' }, `${score} / ${total} points · ${chosen.length} turning points`),
+          h('div', { class: 'masters-sum-level' }, level)),
+        lessonMeta ? h('div', { class: 'card wk-takeaway-card' },
+          h('div', { class: 'home-card-kicker' }, `Takeaway · ${lessonMeta.tag}`),
+          h('div', { class: 'wk-takeaway-text' }, lessonMeta.lesson)) : null,
+        h('div', { class: 'section-title' }, 'Turning points'),
+        h('div', { class: 'masters-guess-list' }, log.map((x) => h('div', { class: `masters-guess p${x.pts}` },
+          h('span', { class: 'n' }, `${Math.floor(x.ply / 2) + 1}${x.ply % 2 ? '…' : '.'}`),
+          h('b', x.san),
+          x.guess && x.pts < 5 ? h('span', { class: 'muted' }, `you: ${x.guess}`) : null,
+          h('span', { class: 'pts' }, `+${x.pts}`)))),
+        h('div', { class: 'masters-setup-actions' },
+          nextGame ? h('button', { class: 'btn btn-primary btn-block', onclick: () => navigate(buildPath(`/masters/${collection}/${nextGame.id}`, { mode: 'moments' }), { replace: true }) }, icon('sparkles', 18), `Next: ${gameTitle(nextGame)}`) : null,
+          h('button', { class: 'btn btn-secondary btn-block', onclick: () => startReplay(sideColor) }, icon('play', 18), 'Replay full game'),
+          h('button', { class: 'btn btn-ghost btn-block', onclick: () => navigate('/masters') }, 'Back to Master Games')));
+    }
+
+    loadMoment(0);
+  }
+
+  if (query.mode === 'moments') startKeyMoments(query.side === 'b' || query.side === 'w' ? query.side : winner);
+  else if (query.mode === 'guess') startGuess(query.side === 'b' ? 'b' : query.side === 'w' ? 'w' : winner, query.skip !== '0');
   else if (query.mode === 'replay') startReplay(query.side === 'b' ? 'b' : 'w');
   else setup();
   return () => { cleanupMode?.(); };

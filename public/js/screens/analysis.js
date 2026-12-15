@@ -1,18 +1,65 @@
-// Analysis board (/analysis?fen=&moves=&orient=&ply=): eval bar, 3 engine lines, explorer, explain, FEN/PGN tools.
+// Analysis Lab (/analysis?fen=&moves=&orient=&ply=):
+// Coach-powered "What-If?" Lab — test ideas live with Coach Elias verdicts,
+// position breakdowns, threat visualization, top lines with animated previews,
+// master-game stats, quick-load from your recent games/mistakes, and 1-tap Play vs Coach.
 import { Chess } from '/js/vendor/chess.js';
 import { Board, START_FEN } from '/js/board.js';
-import { h, icon, toast, sheet, segmented, toggle, formatCoachText, coachVoicePill } from '/js/ui.js';
+import {
+  h, icon, toast, sheet, segmented, toggle, badge, avatar,
+  CLASSIFICATIONS, formatCoachText, coachVoicePill,
+} from '/js/ui.js';
 import { store } from '/js/store.js';
 import { Engine, formatScore, fenProblem } from '/js/engine.js';
-import { describePosition, threats as threatsOf } from '/js/explain.js';
+import { classify } from '/js/analysis.js';
+import { describePosition, threats as threatsOf, explainMove } from '/js/explain.js';
 import { voice } from '/js/voice.js';
 import { sound, soundForMove } from '/js/sound.js';
 import { back, navigate, buildPath } from '/js/router.js';
 import { getJSON } from '/js/screens/home.js';
 import { evalBar, renderMoveList, boardSettings, copyText, setKids, splitUci, terminalScore, budget } from '/js/screens/game.js';
+import { createCoachLinePlayer } from '/js/plan.js';
 
 const maxDepth = () => budget('analysis').depth;
-let engineOn = true; // remembered for the session
+let engineOn = true;
+
+const STUDY_PRESETS = [
+  {
+    id: 'greek-gift',
+    title: 'Greek Gift Sacrifice',
+    tag: 'Attack',
+    desc: 'Classic Bxh7+ kingside sacrifice test — does the attack crash through?',
+    fen: 'r1bq1rk1/pppn1ppp/4pn2/3p4/3P4/2NBPN2/PP3PPP/R1BQK2R w KQ - 0 7',
+    moves: [],
+    orient: 'white',
+  },
+  {
+    id: 'fried-liver',
+    title: 'Italian Counterattack',
+    tag: 'Opening',
+    desc: 'White attacks f7 with Ng5 — test Na5, b5, and Nxf7 ideas live.',
+    fen: START_FEN,
+    moves: ['e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Nf6', 'Ng5', 'd5', 'exd5'],
+    orient: 'black',
+  },
+  {
+    id: 'iqp-break',
+    title: 'Central d4–d5 Break',
+    tag: 'Middlegame',
+    desc: 'Isolated queen pawn battle — calculate when to strike in the centre.',
+    fen: 'r1bq1rk1/pp2bppp/2n1pn2/8/3P4/2N2NP1/PP2PPBP/R1BQ1RK1 w - - 2 9',
+    moves: [],
+    orient: 'white',
+  },
+  {
+    id: 'lucena-bridge',
+    title: 'Lucena Rook Endgame',
+    tag: 'Endgame',
+    desc: 'Build the bridge to escort the 7th-rank pawn to promotion.',
+    fen: '1K1k4/1P6/8/8/8/8/r7/2R5 w - - 0 1',
+    moves: [],
+    orient: 'white',
+  },
+];
 
 function pvSans(fen, pv) {
   const c = new Chess(fen);
@@ -54,8 +101,22 @@ function parseInput(text) {
   return { startFen, moves };
 }
 
+function humanAdvantage(score) {
+  if (!score) return 'Evaluating…';
+  if (score.mate != null) {
+    const who = score.mate > 0 ? 'White' : 'Black';
+    return `${who} has forced mate in ${Math.abs(score.mate)}`;
+  }
+  const cp = score.cp || 0;
+  const abs = Math.abs(cp);
+  if (abs < 45) return 'Dead equal — balanced battle';
+  const who = cp > 0 ? 'White' : 'Black';
+  if (abs < 120) return `${who} has a slight edge (${formatScore(score)})`;
+  if (abs < 260) return `${who} is clearly better (${formatScore(score)})`;
+  return `${who} has a winning advantage (${formatScore(score)})`;
+}
+
 async function render(root, params, query) {
-  // ---- state
   let startFen = START_FEN;
   if (query.fen) {
     const f = String(query.fen).trim();
@@ -63,7 +124,7 @@ async function render(root, params, query) {
     if (!problem) startFen = new Chess(f).fen();
     else toast(`Can't analyse that position (${problem}) — showing the start position`, { kind: 'bad' });
   }
-  let moves = []; // [{san, uci, from, to, fen}]
+  let moves = []; // [{san, uci, from, to, color, fen, kind?, verdict?}]
   const loadMoves = (list) => {
     moves = [];
     const c = new Chess(startFen);
@@ -71,44 +132,66 @@ async function render(root, params, query) {
       let mv = null;
       try { mv = c.move(san); } catch { mv = null; }
       if (!mv) { toast(`Stopped at illegal move ${san}`, { kind: 'bad' }); break; }
-      moves.push({ san: mv.san, uci: mv.from + mv.to + (mv.promotion || ''), from: mv.from, to: mv.to, fen: c.fen() });
+      moves.push({ san: mv.san, uci: mv.from + mv.to + (mv.promotion || ''), from: mv.from, to: mv.to, color: mv.color, fen: c.fen() });
     }
   };
   loadMoves(String(query.moves || '').split(/\s+/).filter(Boolean));
   let cur = query.ply != null && query.ply !== '' ? Math.max(0, Math.min(moves.length, Number(query.ply) || 0)) : moves.length;
-  let tab = 'engine';
+  let tab = 'coach'; // 'coach' | 'engine' | 'explorer'
   let destroyed = false;
   let lines = [];
   let depth = 0;
   let searchToken = 0;
-  let explainCache = null;
-  let explainPill = null;
+  let coachData = null;
+  let coachPill = null;
+  let unsubVoice = null;
+  let coachText = '';
+  let lastSearchSnap = new Map(); // fen -> { lines, depth }
   const engine = Engine.shared();
   const fenAt = (i) => (i === 0 ? startFen : moves[i - 1].fen);
 
   // ---- DOM
+  const screenEl = h('div', { class: 'screen an-screen' });
   const header = h('header', { class: 'screen-header' },
     h('button', { class: 'screen-header-back', 'aria-label': 'Back', onclick: () => back('/') }, icon('back')),
-    h('div', { class: 'screen-header-title', style: { marginRight: 0 } }, 'Analysis'),
+    h('div', { class: 'screen-header-title', style: { marginRight: 0 } }, 'Analysis Lab'),
     h('div', { class: 'screen-header-right' },
-      h('button', { class: 'screen-header-btn', 'aria-label': 'Menu', onclick: () => openMenu() }, icon('settings'))));
+      h('button', { class: 'screen-header-btn', 'aria-label': 'Load position or tools', onclick: () => openMenu() }, icon('settings'))));
+
   const bar = evalBar();
   const boardEl = h('div', { class: 'play-board' });
   const boardRow = h('div', { class: 'play-board-row' }, bar.el, boardEl);
+  const demoBarEl = h('div', { class: 'play-demo-bar', hidden: true });
   const moveList = h('div', { class: 'move-list play-moves' });
+  const verdictEl = h('div', { class: 'an-verdict', hidden: true });
   const panel = h('div', { class: 'an-panel' });
   const tabs = h('div', { class: 'an-tabs' }, segmented([
-    { value: 'engine', label: 'Engine' }, { value: 'explorer', label: 'Explorer' }, { value: 'explain', label: 'Explain' },
+    { value: 'coach', label: 'Coach' },
+    { value: 'engine', label: 'Lines' },
+    { value: 'explorer', label: 'Masters' },
   ], tab, (v) => { tab = v; renderPanel(); }));
+
   const mk = (ic, label, fn) => h('button', { class: 'play-bar-btn', onclick: fn }, icon(ic), h('span', label));
-  const btnFirst = mk('first', 'Start', () => go(0));
+  const btnFlip = mk('flip', 'Flip', () => { board.flip(); bar.orient(board.orientation); });
   const btnPrev = mk('prev', 'Back', () => go(cur - 1));
   const btnNext = mk('next', 'Forward', () => go(cur + 1));
-  const btnLast = mk('last', 'End', () => go(moves.length));
-  const btnFlip = mk('flip', 'Flip', () => { board.flip(); bar.orient(board.orientation); });
-  const barEl = h('div', { class: 'play-bar' }, btnFlip, btnFirst, btnPrev, btnNext, btnLast);
-  root.append(h('div', { class: 'screen an-screen' }, header,
-    h('div', { class: 'play-main' }, boardRow, moveList), tabs, panel, barEl));
+  const btnPlay = mk('coach', 'Play Coach', () => {
+    const fen = fenAt(cur);
+    navigate(buildPath('/play', { coach: 1, fen, color: board.orientation }));
+  });
+  const btnLoad = mk('book', 'Load', () => openQuickLoad());
+  const barEl = h('div', { class: 'play-bar' }, btnFlip, btnPrev, btnNext, btnPlay, btnLoad);
+
+  screenEl.append(
+    header,
+    demoBarEl,
+    h('div', { class: 'play-main' }, boardRow, moveList),
+    verdictEl,
+    tabs,
+    panel,
+    barEl,
+  );
+  root.append(screenEl);
 
   const board = new Board(boardEl, {
     fen: fenAt(cur), orientation: query.orient === 'black' ? 'black' : 'white', interactive: 'both', ...boardSettings(),
@@ -118,8 +201,99 @@ async function render(root, params, query) {
   bar.orient(board.orientation);
   requestAnimationFrame(() => board.resize());
 
+  const demo = createCoachLinePlayer({
+    board,
+    screenEl,
+    barEl: demoBarEl,
+    backLabel: 'Back',
+    getRestoreState: () => {
+      const m = cur > 0 ? moves[cur - 1] : null;
+      return {
+        fen: fenAt(cur),
+        lastMove: m ? [m.from, m.to] : null,
+        interactive: 'both',
+      };
+    },
+    onStop: () => {
+      syncBestArrows();
+      requestAnimationFrame(() => board.resize());
+    },
+  });
+
+  function syncBestArrows() {
+    if (demo.active || destroyed) return;
+    if (!engineOn || !lines.length) { board.setArrows([]); return; }
+    const arrows = [];
+    if (lines[0]?.pv?.[0]) arrows.push({ ...splitUci(lines[0].pv[0]), color: 'g', opacity: 0.8 });
+    if (lines[1]?.pv?.[0]) arrows.push({ ...splitUci(lines[1].pv[0]), color: 'b', opacity: 0.45 });
+    board.setArrows(arrows);
+  }
+
+  function renderVerdict() {
+    const m = cur > 0 ? moves[cur - 1] : null;
+    if (!m?.verdict) {
+      verdictEl.hidden = true;
+      verdictEl.replaceChildren();
+      return;
+    }
+    const v = m.verdict;
+    const isBad = ['inaccuracy', 'mistake', 'miss', 'blunder'].includes(v.kind);
+    verdictEl.hidden = false;
+    verdictEl.className = `an-verdict${isBad ? ' bad' : ' good'}`;
+    setKids(verdictEl,
+      h('div', { class: 'an-verdict-main' },
+        badge(v.kind),
+        h('span', { class: 'an-verdict-san' }, m.san),
+        h('span', { class: 'an-verdict-txt' }, v.short || v.text)),
+      isBad && v.bestPv?.length ? h('button', {
+        class: 'play-demo-ctl',
+        type: 'button',
+        onclick: () => demo.play({
+          startFen: v.fenBefore,
+          ucis: v.bestPv,
+          title: `Better: ${v.bestSan || ''}`.trim(),
+          tone: 'good',
+          maxPlies: 4,
+        }),
+      }, icon('play', 12), 'Show better') : null);
+  }
+
+  function computeVerdictForCurrentMove() {
+    if (cur <= 0) return;
+    const m = moves[cur - 1];
+    const fenBefore = fenAt(cur - 1);
+    const snapBefore = lastSearchSnap.get(fenBefore);
+    const bl = snapBefore?.lines?.[0];
+    if (!bl?.pv?.[0]) return;
+    const term = terminalScore(m.fen);
+    const evalAfter = term || lines[0]?.score;
+    if (!evalAfter) return;
+    const best = { uci: bl.pv[0], san: pvSans(fenBefore, [bl.pv[0]])[0]?.san || bl.pv[0], pv: bl.pv, score: bl.score };
+    const secondBest = snapBefore.lines[1]?.score || null;
+    const kind = classify({
+      played: m.uci, best: best.uci, evalBefore: bl.score, evalAfter, secondBestEval: secondBest, fenBefore, isBook: false,
+    });
+    const expl = explainMove({
+      fenBefore, uci: m.uci, kind, best, evalBefore: bl.score, evalAfter, color: m.color,
+      replyPv: lines[0]?.pv || [], secondBest,
+    });
+    m.kind = kind;
+    m.verdict = {
+      kind,
+      fenBefore,
+      bestSan: best.san,
+      bestPv: best.pv.slice(0, 5),
+      text: expl.text,
+      short: expl.text,
+    };
+    board.setBadge(m.to, kind);
+    renderMoveList(moveList, moves, { startFen, current: cur, onSelect: (i) => go(i), showKinds: true });
+    renderVerdict();
+  }
+
   // ---- moves
   function onMove({ from, to, promotion }) {
+    demo.stop({ restore: false });
     const fen = fenAt(cur);
     const c = new Chess(fen);
     let mv = null;
@@ -129,8 +303,8 @@ async function render(root, params, query) {
     if (moves[cur] && moves[cur].uci === uci) {
       cur++;
     } else {
-      moves = moves.slice(0, cur); // a new variation replaces the tail
-      moves.push({ san: mv.san, uci, from: mv.from, to: mv.to, fen: c.fen() });
+      moves = moves.slice(0, cur);
+      moves.push({ san: mv.san, uci, from: mv.from, to: mv.to, color: mv.color, fen: c.fen() });
       cur = moves.length;
     }
     sound.play(soundForMove(mv, c.inCheck()));
@@ -139,6 +313,7 @@ async function render(root, params, query) {
   }
 
   function playUcis(ucis) {
+    demo.stop({ restore: false });
     for (const uci of ucis) {
       const fen = fenAt(cur);
       const c = new Chess(fen);
@@ -148,7 +323,7 @@ async function render(root, params, query) {
       if (moves[cur] && moves[cur].uci === uci) cur++;
       else {
         moves = moves.slice(0, cur);
-        moves.push({ san: mv.san, uci, from: mv.from, to: mv.to, fen: c.fen() });
+        moves.push({ san: mv.san, uci, from: mv.from, to: mv.to, color: mv.color, fen: c.fen() });
         cur = moves.length;
       }
     }
@@ -160,6 +335,7 @@ async function render(root, params, query) {
 
   function go(i) {
     if (i < 0 || i > moves.length || i === cur) return;
+    demo.stop({ restore: false });
     const prev = cur;
     const forwardOne = i === prev + 1;
     cur = i;
@@ -178,14 +354,15 @@ async function render(root, params, query) {
 
   function afterPosition() {
     if (destroyed) return;
-    explainCache = null;
     lines = [];
     depth = 0;
-    board.setArrows([]);
-    board.setMarks([]);
-    renderMoveList(moveList, moves, { startFen, current: cur, onSelect: (i) => go(i), showKinds: false });
-    btnFirst.disabled = btnPrev.disabled = cur <= 0;
-    btnLast.disabled = btnNext.disabled = cur >= moves.length;
+    board.clearAnnotations();
+    const m = cur > 0 ? moves[cur - 1] : null;
+    if (m?.kind) board.setBadge(m.to, m.kind);
+    renderMoveList(moveList, moves, { startFen, current: cur, onSelect: (i) => go(i), showKinds: true });
+    renderVerdict();
+    btnPrev.disabled = cur <= 0;
+    btnNext.disabled = cur >= moves.length;
     voice.stop();
     startSearch();
     renderPanel();
@@ -201,18 +378,29 @@ async function render(root, params, query) {
       bar.set(term);
       lines = [];
       depth = 0;
+      computeVerdictForCurrentMove();
+      renderPanel();
       return;
     }
     if (!engineOn) { engine.stop(); return; }
     const byIdx = new Map();
     let raf = 0;
-    const flush = () => {
+    let verdictDone = false;
+    const flush = (final = false) => {
       raf = 0;
       if (token !== searchToken || destroyed) return;
       lines = [...byIdx.entries()].sort((a, b) => a[0] - b[0]).map(([, l]) => l);
-      if (lines[0]) bar.set(lines[0].score);
+      if (lines[0]) {
+        bar.set(lines[0].score);
+        lastSearchSnap.set(fen, { lines: lines.slice(0, 3), depth });
+      }
+      if ((final || depth >= 10) && !verdictDone && lines.length) {
+        verdictDone = true;
+        computeVerdictForCurrentMove();
+      }
       if (tab === 'engine') renderEngine();
-      if (lines[0]?.pv[0]) board.setArrows([{ ...splitUci(lines[0].pv[0]), color: 'b', opacity: 0.8 }]);
+      else if (tab === 'coach' && (final || depth === 8 || depth === 12)) renderCoachTab();
+      syncBestArrows();
     };
     engine.analyse(fen, {
       depth: maxDepth(), multipv: 3,
@@ -220,18 +408,153 @@ async function render(root, params, query) {
         if (token !== searchToken || !info.pv?.length) return;
         byIdx.set(info.multipv, info);
         depth = Math.max(depth, info.depth);
-        if (!raf) raf = requestAnimationFrame(flush);
+        if (!raf) raf = requestAnimationFrame(() => flush(false));
       },
     }).then(() => {
-      if (token === searchToken) flush();
+      if (token === searchToken) flush(true);
     }).catch(() => {});
   }
 
   // ---- panel
   function renderPanel() {
-    if (tab === 'engine') renderEngine();
-    else if (tab === 'explorer') renderExplorer();
-    else renderExplain();
+    if (tab === 'coach') renderCoachTab();
+    else if (tab === 'engine') renderEngine();
+    else renderExplorer();
+  }
+
+  function buildQuickStartCards() {
+    const games = store.get('games') || [];
+    const lastGame = games.find((g) => (g.moves?.length || 0) >= 4);
+    const mistakes = Object.values(store.get('coach.mistakes') || {}).filter((m) => m?.fenBefore);
+    const recentMistake = mistakes.sort((a, b) => (b.gameDate || 0) - (a.gameDate || 0))[0];
+    const items = [];
+    if (lastGame) {
+      const targetPly = lastGame.review?.keyMoments?.[0] || Math.min(lastGame.moves.length, 10);
+      items.push(h('button', {
+        class: 'card an-quick-card',
+        onclick: () => {
+          reset(lastGame.startFen || START_FEN, lastGame.moves || [], targetPly, lastGame.color === 'black' ? 'black' : 'white');
+        },
+      },
+      h('span', { class: 'wk-cat-icon priority' }, icon('history', 17)),
+      h('div', { class: 'wk-cat-main' },
+        h('div', { class: 'list-item-title' }, `Your last game vs ${lastGame.opp?.name || 'Opponent'}`),
+        h('div', { class: 'list-item-sub' }, `Jump to move ${Math.ceil(targetPly / 2)} and test "what-if" lines`)),
+      h('span', { class: 'list-item-chevron' }, icon('chevron', 16))));
+    }
+    if (recentMistake) {
+      items.push(h('button', {
+        class: 'card an-quick-card',
+        onclick: () => {
+          reset(recentMistake.fenBefore, [], 0, recentMistake.color === 'b' ? 'black' : 'white');
+          toast(`Loaded move ${recentMistake.moveNum} vs ${recentMistake.oppName} — test alternatives!`, { kind: 'info' });
+        },
+      },
+      h('span', { class: 'wk-cat-icon priority' }, icon('target', 17)),
+      h('div', { class: 'wk-cat-main' },
+        h('div', { class: 'list-item-title' }, `Test your slip: ${recentMistake.playedSan} vs ${recentMistake.oppName}`),
+        h('div', { class: 'list-item-sub' }, `Try your own ideas and see how Coach Elias grades them`)),
+      h('span', { class: 'list-item-chevron' }, icon('chevron', 16))));
+    }
+    const presetChips = h('div', { class: 'an-preset-chips' }, STUDY_PRESETS.map((p) => h('button', {
+      class: 'chip',
+      onclick: () => {
+        reset(p.fen, p.moves, p.moves.length, p.orient);
+        toast(`${p.title} — ${p.desc}`, { kind: 'info', ms: 3200 });
+      },
+    }, `${p.title}`)));
+    return h('div', { class: 'an-quickstart' },
+      h('div', { class: 'home-card-kicker' }, 'Jump into a real position'),
+      ...items,
+      presetChips);
+  }
+
+  async function renderCoachTab() {
+    if (tab !== 'coach' || destroyed) return;
+    if (!coachData) coachData = (await getJSON('/data/bots.json'))?.coach || { name: 'Coach Elias', avatar: '/img/coach.svg' };
+    if (destroyed || tab !== 'coach') return;
+
+    const fen = fenAt(cur);
+    const d = describePosition(fen, lines[0]?.score);
+    const t = threatsOf(fen);
+    const side = fen.split(' ')[1] === 'w' ? 'White' : 'Black';
+    const topLine = lines[0];
+    const topSan = topLine?.pv?.[0] ? pvSans(fen, [topLine.pv[0]])[0]?.san : null;
+    const altLine = lines[1];
+    const altSan = altLine?.pv?.[0] ? pvSans(fen, [altLine.pv[0]])[0]?.san : null;
+    const evalSummary = lines[0] ? humanAdvantage(lines[0].score) : 'Scanning the position…';
+
+    const m = cur > 0 ? moves[cur - 1] : null;
+    const moveNote = m?.verdict?.text
+      ? `${m.san}: ${m.verdict.text} `
+      : '';
+    const candidateNote = topSan
+      ? ` Strongest idea for ${side} looks like ${topSan}${altSan ? ` (or ${altSan})` : ''}.`
+      : '';
+    coachText = `${moveNote}${d.text}${candidateNote}`.trim();
+
+    coachPill?.destroy();
+    unsubVoice?.();
+    const cAv = avatar(coachData.avatar, 40);
+    coachPill = coachVoicePill({ voice, store, getText: () => coachText, label: coachData.name || 'Coach Elias' });
+    unsubVoice = voice.subscribe((st) => cAv.classList.toggle('speaking', st.speaking && st.text === coachText));
+
+    const candRow = (topSan || altSan) ? h('div', { class: 'an-cands' },
+      topLine?.pv?.length ? h('button', {
+        class: 'an-cand best',
+        onclick: () => demo.play({ startFen: fen, ucis: topLine.pv, title: `Best: ${topSan}`, tone: 'good', maxPlies: 5 }),
+      },
+      h('span', { class: 'an-cand-k' }, '#1 Best'),
+      h('b', topSan),
+      h('span', { class: 'an-cand-sc' }, formatScore(topLine.score)),
+      icon('play', 12)) : null,
+      altLine?.pv?.length ? h('button', {
+        class: 'an-cand',
+        onclick: () => demo.play({ startFen: fen, ucis: altLine.pv, title: `Idea: ${altSan}`, tone: 'good', maxPlies: 5 }),
+      },
+      h('span', { class: 'an-cand-k' }, '#2 Alt'),
+      h('b', altSan),
+      h('span', { class: 'an-cand-sc' }, formatScore(altLine.score)),
+      icon('play', 12)) : null) : null;
+
+    const actionsRow = h('div', { class: 'an-coach-actions' },
+      h('button', {
+        class: 'btn btn-secondary btn-sm',
+        onclick: () => {
+          demo.stop({ restore: false });
+          board.setArrows(t.arrows || []);
+          board.setMarks(t.marks || []);
+          toast(t.text, { kind: 'info', ms: 3000 });
+        },
+      }, icon('flag', 15), 'Show threats'),
+      h('button', {
+        class: 'btn btn-secondary btn-sm',
+        onclick: () => {
+          voice.unlock();
+          voice.speak(coachText, { inline: true });
+        },
+      }, icon('volume', 15), 'Ask Elias'),
+      h('button', {
+        class: 'btn btn-primary btn-sm',
+        onclick: () => navigate(buildPath('/play', { coach: 1, fen, color: board.orientation })),
+      }, icon('coach', 15), 'Spar this spot'));
+
+    const isFreshStart = startFen === START_FEN && cur === 0 && moves.length === 0;
+    setKids(panel,
+      h('div', { class: 'an-eval-banner' },
+        h('span', { class: 'an-eval-side' }, `${side} to move`),
+        h('span', { class: 'an-eval-summary' }, evalSummary)),
+      h('div', { class: 'rv-step-bubble an-explain', dataset: { coachInline: '1' } },
+        cAv,
+        h('div', { class: 'rv-step-text' },
+          coachPill.el,
+          h('div', null, formatCoachText(coachText)),
+          h('div', { class: 'an-threat-line' }, h('b', 'Threat check: '), formatCoachText(t.text)),
+          h('div', { class: 'play-bubble-items' }, d.items.map((it) => h('div', { class: 'play-bubble-item' }, h('span', { class: 'muted' }, it.label), h('span', it.value)))))),
+      candRow,
+      actionsRow,
+      isFreshStart ? buildQuickStartCards() : null,
+    );
   }
 
   const engineHead = h('div', { class: 'an-engine-head' });
@@ -254,12 +577,12 @@ async function render(root, params, query) {
       setKids(linesEl, h('div', { class: 'an-line' }, c.isCheckmate() ? 'Checkmate.' : c.isStalemate() ? 'Stalemate — draw.' : 'Draw.'));
       return;
     }
-    if (!engineOn) { setKids(linesEl, h('div', { class: 'an-line muted' }, 'Engine is off.')); return; }
+    if (!engineOn) { setKids(linesEl, h('div', { class: 'an-line muted' }, 'Engine is off. Move freely to test variations.')); return; }
     if (!lines.length) { setKids(linesEl, h('div', { class: 'an-line muted' }, h('span', { class: 'spinner' }), ' Thinking…')); return; }
     const startNum = Number(fen.split(' ')[5]) || 1;
     const blackToMove = fen.split(' ')[1] === 'b';
-    setKids(linesEl, lines.slice(0, 3).map((l) => {
-      const mvs = pvSans(fen, l.pv.slice(0, 12));
+    setKids(linesEl, lines.slice(0, 3).map((l, lineIdx) => {
+      const mvs = pvSans(fen, l.pv.slice(0, 10));
       const whiteAhead = l.score.mate != null ? l.score.mate > 0 : l.score.cp >= 0;
       const tokens = [];
       mvs.forEach((m, j) => {
@@ -271,7 +594,13 @@ async function render(root, params, query) {
       });
       return h('div', { class: 'an-line' },
         h('button', { class: `an-line-score${whiteAhead ? ' white' : ''}`, onclick: () => playUcis(l.pv.slice(0, 1)) }, formatScore(l.score)),
-        h('div', { class: 'an-line-moves' }, tokens));
+        h('div', { class: 'an-line-moves' }, tokens),
+        l.pv?.length >= 2 ? h('button', {
+          class: 'play-demo-ctl',
+          type: 'button',
+          title: 'Watch this line',
+          onclick: () => demo.play({ startFen: fen, ucis: l.pv, title: `Line #${lineIdx + 1}: ${mvs[0]?.san || ''}`, tone: 'good', maxPlies: 5 }),
+        }, icon('play', 11)) : null);
     }));
   }
 
@@ -289,19 +618,24 @@ async function render(root, params, query) {
     if (destroyed || token !== explorerToken || tab !== 'explorer') return;
     const head = h('div', { class: 'an-explorer-head' },
       opening ? h('span', { class: 'an-eco' }, opening.eco) : null,
-      h('span', { class: 'an-opening' }, opening ? opening.name : startFen === START_FEN && !sans.length ? 'Starting position' : 'Master games'));
+      h('span', { class: 'an-opening' }, opening ? opening.name : startFen === START_FEN && !sans.length ? 'Starting position' : 'Master games'),
+      startFen === START_FEN ? h('a', {
+        class: 'play-demo-ctl',
+        style: { marginLeft: 'auto', textDecoration: 'none' },
+        href: `#${buildPath('/openings/explorer', { moves: sans.join(' ') || null })}`,
+      }, 'Explorer') : null);
     if (!rows || !rows.length) {
-      setKids(panel, head, h('div', { class: 'an-line muted' }, 'No master games reach this position.'));
+      setKids(panel, head, h('div', { class: 'an-line muted' }, 'No master games reach this position — pure middlegame or custom study!'));
       return;
     }
     const total = rows.reduce((s, r) => s + r.n, 0);
-    setKids(panel, head, h('div', { class: 'an-table' }, rows.slice(0, 12).map((r) => {
+    setKids(panel, head, h('div', { class: 'an-table' }, rows.slice(0, 12).map((r, i) => {
       const n = Math.max(1, r.w + r.d + r.b);
       const pw = Math.round((r.w / n) * 100);
       const pd = Math.round((r.d / n) * 100);
       const pb = Math.max(0, 100 - pw - pd);
       return h('button', { class: 'an-row', onclick: () => playUcis([r.uci]) },
-        h('span', { class: 'an-row-san' }, r.san),
+        h('span', { class: 'an-row-san' }, r.san, i === 0 ? h('small', { class: 'an-main-dot' }, '★') : null),
         h('span', { class: 'an-row-n' }, `${Math.round((r.n / total) * 100)}% · ${r.n >= 1000 ? `${(r.n / 1000).toFixed(1)}k` : r.n}`),
         h('div', { class: 'an-wdb' },
           h('span', { class: 'w', style: { width: `${pw}%` } }, pw >= 14 ? `${pw}%` : ''),
@@ -310,43 +644,65 @@ async function render(root, params, query) {
     })));
   }
 
-  async function renderExplain() {
-    const fen = fenAt(cur);
-    const coach = (await getJSON('/data/bots.json'))?.coach;
-    if (destroyed || tab !== 'explain') return;
-    if (!explainCache) {
-      const d = describePosition(fen, lines[0]?.score);
-      const t = threatsOf(fen);
-      const side = fen.split(' ')[1] === 'w' ? 'White' : 'Black';
-      explainCache = { text: `${d.text} ${side} to move: ${t.text}`, items: d.items, threat: t };
-    }
-    const e = explainCache;
-    explainPill?.destroy();
-    explainPill = coachVoicePill({ voice, store, getText: () => e.text, label: coach?.name || 'Coach Elias' });
-    setKids(panel,
-      h('div', { class: 'rv-step-bubble an-explain', dataset: { coachInline: '1' } },
-        h('span', { class: 'avatar', style: { width: '40px', height: '40px', borderRadius: '10px' } }, h('img', { src: coach?.avatar || '/img/coach.svg', alt: '' })),
-        h('div', { class: 'rv-step-text' },
-          explainPill.el,
-          h('div', null, formatCoachText(e.text)),
-          h('div', { class: 'play-bubble-items' }, e.items.map((it) => h('div', { class: 'play-bubble-item' }, h('span', { class: 'muted' }, it.label), h('span', it.value)))))),
-      h('div', { class: 'rv-step-actions' },
-        h('button', { class: 'btn btn-secondary btn-sm', onclick: () => { voice.unlock(); voice.speak(e.text, { inline: true }); } }, icon('volume', 18), 'Read aloud'),
-        h('button', { class: 'btn btn-secondary btn-sm', onclick: () => { board.setArrows(e.threat.arrows || []); board.setMarks(e.threat.marks || []); } }, 'Show threats')),
+  // ---- Quick Load & Tools sheets
+  function openQuickLoad() {
+    const games = (store.get('games') || []).filter((g) => (g.moves?.length || 0) >= 4).slice(0, 4);
+    const mistakes = Object.values(store.get('coach.mistakes') || {}).filter((m) => m?.fenBefore)
+      .sort((a, b) => (b.gameDate || 0) - (a.gameDate || 0)).slice(0, 3);
+    const body = h('div', { class: 'stack' },
+      h('button', { class: 'btn btn-primary btn-block', onclick: () => { sh.close(); openLoad(); } }, icon('book', 18), 'Paste FEN or PGN'),
+      games.length ? h('div', { class: 'section-title', style: { marginTop: '4px' } }, 'Your recent games') : null,
+      ...games.map((g) => h('button', {
+        class: 'list-item',
+        onclick: () => {
+          sh.close();
+          const p = g.review?.keyMoments?.[0] || g.moves.length;
+          reset(g.startFen || START_FEN, g.moves, p, g.color === 'black' ? 'black' : 'white');
+        },
+      },
+      h('div', { class: 'wk-cat-main' },
+        h('div', { class: 'list-item-title' }, `vs ${g.opp?.name || 'Opponent'} (${g.result || '*'})`),
+        h('div', { class: 'list-item-sub' }, `${Math.ceil(g.moves.length / 2)} moves · ${g.reason || g.mode}`)),
+      h('span', { class: 'list-item-chevron' }, icon('chevron', 16)))),
+      mistakes.length ? h('div', { class: 'section-title', style: { marginTop: '4px' } }, 'Experiment on your mistakes') : null,
+      ...mistakes.map((m) => h('button', {
+        class: 'list-item',
+        onclick: () => {
+          sh.close();
+          reset(m.fenBefore, [], 0, m.color === 'b' ? 'black' : 'white');
+        },
+      },
+      h('div', { class: 'wk-cat-main' },
+        h('div', { class: 'list-item-title' }, `Move ${m.moveNum} vs ${m.oppName} (played ${m.playedSan})`),
+        h('div', { class: 'list-item-sub' }, `Try alternative ideas against Coach Elias`)),
+      h('span', { class: 'list-item-chevron' }, icon('chevron', 16)))),
+      h('div', { class: 'section-title', style: { marginTop: '4px' } }, 'Classic study positions'),
+      ...STUDY_PRESETS.map((p) => h('button', {
+        class: 'list-item',
+        onclick: () => {
+          sh.close();
+          reset(p.fen, p.moves, p.moves.length, p.orient);
+        },
+      },
+      h('div', { class: 'wk-cat-main' },
+        h('div', { class: 'list-item-title' }, p.title, ' ', h('span', { class: 'pill' }, p.tag)),
+        h('div', { class: 'list-item-sub' }, p.desc)),
+      h('span', { class: 'list-item-chevron' }, icon('chevron', 16)))),
     );
+    const sh = sheet({ title: 'Load into Analysis Lab', body });
   }
 
-  // ---- menu / load
   function openMenu() {
     const fen = fenAt(cur);
     const sans = moves.map((m) => m.san);
     const s = sheet({
-      title: 'Analysis',
+      title: 'Analysis Lab Tools',
       body: h('div', { class: 'an-menu' },
-        h('button', { class: 'btn btn-secondary', onclick: () => { s.close(); openLoad(); } }, icon('book', 20), 'Load FEN / PGN'),
+        h('button', { class: 'btn btn-secondary', onclick: () => { s.close(); openQuickLoad(); } }, icon('book', 20), 'Load game, mistake, or study'),
+        h('button', { class: 'btn btn-secondary', onclick: () => { s.close(); openLoad(); } }, icon('search', 20), 'Paste FEN / PGN'),
         h('button', { class: 'btn btn-secondary', onclick: () => copyText(fen, 'FEN copied') }, icon('share', 20), 'Copy FEN'),
         h('button', { class: 'btn btn-secondary', onclick: () => copyText(pgnFor(startFen, sans), 'PGN copied') }, icon('share', 20), 'Copy PGN'),
-        h('button', { class: 'btn btn-secondary', onclick: () => { s.close(); navigate(buildPath('/play', { coach: 1, fen })); } }, icon('coach', 20), 'Play from here vs Coach'),
+        h('button', { class: 'btn btn-secondary', onclick: () => { s.close(); navigate(buildPath('/play', { coach: 1, fen, color: board.orientation })); } }, icon('coach', 20), 'Play from here vs Coach'),
         h('button', { class: 'btn btn-secondary', onclick: () => { s.close(); reset(START_FEN, []); } }, icon('refresh', 20), 'Reset board'),
       ),
     });
@@ -356,7 +712,7 @@ async function render(root, params, query) {
     const ta = h('textarea', { placeholder: 'Paste a FEN or a PGN…', autocapitalize: 'off', autocomplete: 'off', spellcheck: 'false' });
     const err = h('div', { class: 'setup-fen-err' });
     const s = sheet({
-      title: 'Load position',
+      title: 'Paste FEN or PGN',
       body: h('div', { class: 'an-load stack' }, ta, err),
       actions: [
         { label: 'Paste', kind: 'secondary', onClick: async () => { try { ta.value = await navigator.clipboard.readText(); } catch { err.textContent = 'Clipboard not available — paste manually.'; } } },
@@ -373,10 +729,15 @@ async function render(root, params, query) {
     setTimeout(() => ta.focus(), 250);
   }
 
-  function reset(fen, list) {
+  function reset(fen, list, targetPly = null, orient = null) {
+    demo.stop({ restore: false });
     startFen = fen;
     loadMoves(list);
-    cur = moves.length;
+    cur = targetPly != null ? Math.max(0, Math.min(moves.length, targetPly)) : moves.length;
+    if (orient) {
+      board.setOrientation(orient);
+      bar.orient(orient);
+    }
     const m = moves[cur - 1];
     board.setPosition(fenAt(cur), { animate: false, lastMove: m ? [m.from, m.to] : null });
     history.replaceState(null, '', `#${buildPath('/analysis', { fen: fen !== START_FEN ? fen : null, moves: list.join(' '), orient: board.orientation })}`);
@@ -397,7 +758,9 @@ async function render(root, params, query) {
   return () => {
     destroyed = true;
     window.removeEventListener('keydown', onKey);
-    explainPill?.destroy();
+    demo.destroy();
+    coachPill?.destroy();
+    unsubVoice?.();
     searchToken++;
     explorerToken++;
     engine.stop();
@@ -406,4 +769,4 @@ async function render(root, params, query) {
   };
 }
 
-export const routes = [{ path: '/analysis', tab: 'home', title: 'Analysis', hideTabbar: true, render }];
+export const routes = [{ path: '/analysis', tab: 'home', title: 'Analysis Lab', hideTabbar: true, render }];

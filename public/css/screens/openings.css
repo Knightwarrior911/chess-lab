@@ -215,6 +215,26 @@
 .op-wdb .b { background: #1d1c1a; color: #eee; }
 .op-ex-foot { font-size: 12.5px; text-align: center; padding: 10px 0 0; }
 .op-ex-loading, .op-ex-empty { padding: 18px 8px; text-align: center; color: var(--muted); display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.op-ex-quick { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+.op-ex-quick[hidden] { display: none; }
+.op-ex-quick-lbl { font-size: 11px; font-weight: 800; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.op-ex-coach { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; margin-top: 8px; }
+.op-ex-coach-top { display: flex; align-items: flex-start; gap: 10px; }
+.op-ex-coach-txt { font-size: 13.5px; line-height: 1.42; color: var(--text); margin-top: 2px; }
+.op-ex-coach-links { display: flex; gap: 6px; flex-wrap: wrap; }
+.op-ex-coach-links .btn { flex: 1 1 auto; min-width: 96px; margin-bottom: 0; font-size: 12.5px; padding: 6px 8px; white-space: nowrap; }
+.op-ex-tag {
+  display: inline-block;
+  margin-left: 4px;
+  font-size: 9.5px;
+  font-weight: 900;
+  text-transform: uppercase;
+  padding: 1px 5px;
+  border-radius: 99px;
+  vertical-align: middle;
+}
+.op-ex-tag.main { background: var(--green-soft); color: var(--green-ink); }
+.op-ex-tag.hot { background: rgba(230, 145, 44, .16); color: #b86a12; }
 
 /* ---------- catalog ---------- */
 .op-catalog .op-search { margin-bottom: 2px; }

@@ -14,6 +14,7 @@ import { loadCatalog, identify, search as searchCatalog } from '/js/catalog.js';
 import { lookup, prefetch as prefetchExplorer } from '/js/explorer.js';
 import { createPlanMode, createCoachLinePlayer } from '/js/plan.js';
 import { engineQueue, evaluateWith, plyOfFen, splitUci, budget } from '/js/screens/game.js';
+import { formatScore } from '/js/engine.js';
 
 const DAY = 86400000;
 const DUE_SLACK = 2 * 3600000; // a line reviewed at 9pm is due again by 7pm the next day
@@ -1320,13 +1321,26 @@ async function renderReview(root) {
 
 // ================================================================ EXPLORER ==
 
+const EXPLORER_PRESETS = [
+  { label: 'Italian', moves: ['e4', 'e5', 'Nf3', 'Nc6', 'Bc4'] },
+  { label: 'Sicilian', moves: ['e4', 'c5', 'Nf3', 'd6', 'd4'] },
+  { label: 'Queen’s Gambit', moves: ['d4', 'd5', 'c4'] },
+  { label: 'French', moves: ['e4', 'e6', 'd4', 'd5'] },
+  { label: 'Caro-Kann', moves: ['e4', 'c6', 'd4', 'd5'] },
+  { label: 'Ruy Lopez', moves: ['e4', 'e5', 'Nf3', 'Nc6', 'Bb5'] },
+  { label: 'London', moves: ['d4', 'd5', 'Bf4', 'Nf6', 'e3'] },
+  { label: 'King’s Indian', moves: ['d4', 'Nf6', 'c4', 'g6', 'Nc3', 'Bg7'] },
+];
+
 async function renderExplorer(root, params, query) {
   const initial = (query.moves || '').split(/\s+/).filter(Boolean);
   let line = [];
   let states = [{ fen: START_FEN, last: null, check: false }];
-  {
+  function loadLine(sans) {
+    line = [];
+    states = [{ fen: START_FEN, last: null, check: false }];
     const c = new Chess();
-    for (const san of initial) {
+    for (const san of sans) {
       try {
         const mv = c.move(san);
         line.push(mv.san);
@@ -1334,52 +1348,210 @@ async function renderExplorer(root, params, query) {
       } catch { break; }
     }
   }
+  loadLine(initial);
   let pos = line.length;
   let lastOpeningName = null;
+  let showMasterArrows = true;
+  let evalResult = null; // { fen, score, bestSan }
+  let dead = false;
+  const q = engineQueue();
+
+  const [courseIdx, coachAvSrc, pzMan] = await Promise.all([
+    loadIndex().catch(() => []),
+    coachAvatar().catch(() => '/img/coach.svg'),
+    getJSON('/data/puzzles/manifest.json').catch(() => null),
+  ]);
+  const courseCache = new Map();
+  async function findMatchingCourse(openingName) {
+    if (!openingName || !courseIdx.length) return null;
+    const base = openingName.split(':')[0].trim().toLowerCase();
+    const hit = courseIdx.find((c) => {
+      const cn = c.name.toLowerCase();
+      return cn === base || base.startsWith(cn) || cn.startsWith(base);
+    });
+    if (!hit) return null;
+    if (!courseCache.has(hit.id)) courseCache.set(hit.id, await loadCourse(hit.id).catch(() => null));
+    return courseCache.get(hit.id) || null;
+  }
+  function findOpeningShard(openingName) {
+    if (!openingName || !pzMan?.openings?.length) return null;
+    const base = openingName.split(':')[0].toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+    return pzMan.openings.find((op) => {
+      const n = op.name.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+      return base === n || base.startsWith(n) || n.startsWith(base.split(' ')[0]);
+    }) || null;
+  }
+
+  const arrowsBtn = h('button', {
+    class: 'screen-header-btn plan-active',
+    'aria-label': 'Toggle master move arrows',
+    title: 'Master arrows',
+    onclick: () => {
+      showMasterArrows = !showMasterArrows;
+      arrowsBtn.classList.toggle('plan-active', showMasterArrows);
+      refresh();
+    },
+  }, icon('compass', 20));
   const flipBtn = headerButton('flip', () => { board.flip(); refresh(); }, 'Flip board');
-  const f = frame(root, { title: 'Explorer', back: '/openings', right: [flipBtn], bodyClass: 'op-explorer' });
+  const f = frame(root, { title: 'Opening Explorer', back: '/openings', right: [arrowsBtn, flipBtn], bodyClass: 'op-explorer' });
+
   const boardEl = h('div', { class: 'op-board' });
   const nameEl = h('div', { class: 'op-ex-name' });
   const strip = h('div', { class: 'op-strip' });
+  const quickBar = h('div', { class: 'op-ex-quick' });
+  const coachCard = h('div', { class: 'card op-ex-coach' });
   const table = h('div', { class: 'op-ex-table' });
-  const playCoach = h('a', { class: 'op-ctl op-ctl-wide', href: '#/play?coach=1' }, icon('coach', 18), h('span', 'Play'));
-  const analyse = h('a', { class: 'op-ctl op-ctl-wide', href: '#/analysis' }, icon('analysis', 18), h('span', 'Analyse'));
+  const evalBtn = h('button', { class: 'op-ctl op-ctl-wide', onclick: () => checkSoundness() }, icon('lightbulb', 17), h('span', 'Soundness'));
+  const playCoach = h('a', { class: 'op-ctl op-ctl-wide op-ctl-main', href: '#/play?coach=1' }, icon('coach', 17), h('span', 'Spar Coach'));
+  const analyse = h('a', { class: 'op-ctl op-ctl-wide', href: '#/analysis' }, icon('analysis', 17), h('span', 'Analyse'));
   const ctl = h('div', { class: 'op-controls op-ex-controls' },
     h('button', { class: 'op-ctl', 'aria-label': 'Reset', onclick: () => go(0) }, icon('refresh')),
     h('button', { class: 'op-ctl', 'aria-label': 'Back', onclick: () => go(pos - 1) }, icon('prev')),
     h('button', { class: 'op-ctl', 'aria-label': 'Forward', onclick: () => go(pos + 1) }, icon('next')),
+    evalBtn,
     playCoach,
     analyse);
-  f.body.append(h('div', { class: 'op-board-wrap' }, boardEl), nameEl, strip, ctl, table);
+
+  f.body.append(h('div', { class: 'op-board-wrap' }, boardEl), nameEl, strip, ctl, quickBar, coachCard, table);
   const board = makeBoard(boardEl, { interactive: 'both', onMove: (m) => onMove(m) });
 
   const fenAt = (p) => states[p] || states[0];
+
+  async function checkSoundness() {
+    const cur = fenAt(pos);
+    evalBtn.disabled = true;
+    evalBtn.querySelector('span').textContent = 'Checking…';
+    try {
+      const res = await q.run(() => q.analyse(cur.fen, { depth: 13, movetime: 450, multipv: 1 }));
+      if (dead || fenAt(pos).fen !== cur.fen) return;
+      const top = res.lines[0];
+      if (top) {
+        evalResult = { fen: cur.fen, score: top.score, bestSan: top.san?.[0] || '' };
+        refresh();
+      }
+    } catch { /* cancelled */ } finally {
+      if (!dead) {
+        evalBtn.disabled = false;
+        evalBtn.querySelector('span').textContent = 'Soundness';
+      }
+    }
+  }
+
+  function renderQuickBar() {
+    if (pos > 0) {
+      quickBar.hidden = true;
+      quickBar.replaceChildren();
+      return;
+    }
+    quickBar.hidden = false;
+    quickBar.replaceChildren(
+      h('div', { class: 'op-ex-quick-lbl' }, 'Popular openings — tap to explore'),
+      h('div', { class: 'wk-sit-filters' }, EXPLORER_PRESETS.map((p) => h('button', {
+        class: 'chip',
+        onclick: () => {
+          loadLine(p.moves);
+          pos = line.length;
+          const cur = fenAt(pos);
+          board.setPosition(cur.fen, { animate: true, lastMove: cur.last ? [cur.last.from, cur.last.to] : null });
+          sound.play('move');
+          refresh();
+        },
+      }, p.label))));
+  }
 
   let seq = 0;
   async function refresh() {
     const s = ++seq;
     const cur = fenAt(pos);
     const activeMoves = line.slice(0, pos).join(' ');
+    const sideToMove = cur.fen.split(' ')[1] === 'w' ? 'white' : 'black';
     renderStrip(strip, line, pos, (to) => go(to));
+    renderQuickBar();
     analyse.setAttribute('href', `#${buildPath('/analysis', { moves: activeMoves, orient: board.orientation })}`);
     playCoach.setAttribute('href', `#${buildPath('/play', { coach: 1, moves: activeMoves || null, color: board.orientation, from: lastOpeningName || null })}`);
     table.replaceChildren(h('div', { class: 'op-ex-loading muted' }, 'Loading master games…'));
     const [rows, id] = await Promise.all([lookup(cur.fen).catch(() => null), pos ? identify(line.slice(0, pos)).catch(() => null) : null]);
-    if (s !== seq) return;
+    if (dead || s !== seq) return;
+
     lastOpeningName = id?.name || null;
     playCoach.setAttribute('href', `#${buildPath('/play', { coach: 1, moves: activeMoves || null, color: board.orientation, from: lastOpeningName || null })}`);
     nameEl.replaceChildren(...(pos === 0
-      ? [h('span', { class: 'muted' }, 'Starting position — make a move or tap one below')]
+      ? [h('span', { class: 'muted' }, 'Starting position — tap an opening below or move a piece')]
       : id ? [h('span', { class: 'op-eco-tag' }, id.eco), h('span', { class: 'op-ex-title' }, id.name), id.ply < pos ? h('span', { class: 'muted op-small' }, `+${pos - id.ply}`) : null].filter(Boolean)
-        : [h('span', { class: 'muted' }, 'Unnamed position')]));
-    if (!rows) {
+        : [h('span', { class: 'muted' }, 'Uncharted sideline — test soundness or spar Coach!')]));
+
+    // Visual master-move arrows on the board!
+    if (showMasterArrows && rows?.length) {
+      const colors = ['g', 'b', 'y'];
+      const ops = [0.82, 0.58, 0.42];
+      board.setArrows(rows.slice(0, 3).map((r, i) => ({ ...splitUci(r.uci), color: colors[i], opacity: ops[i] })));
+    } else {
+      board.setArrows([]);
+    }
+
+    // Match course + opening puzzle shard for Coach Elias Insight Card
+    const [course, opShard] = await Promise.all([
+      id?.name ? findMatchingCourse(id.name) : Promise.resolve(null),
+      id?.name ? Promise.resolve(findOpeningShard(id.name)) : Promise.resolve(null),
+    ]);
+    if (dead || s !== seq) return;
+
+    const total = rows ? rows.reduce((a, r) => a + r.n, 0) : 0;
+    const topMove = rows?.[0];
+    // Find best scoring move for side to move (with >= 5% popularity or >= 20 games)
+    let bestScorer = null;
+    if (rows?.length) {
+      for (const r of rows) {
+        const sum = r.w + r.d + r.b || 1;
+        if (r.n < Math.max(15, total * 0.04) && rows.length > 1) continue;
+        const winRate = (sideToMove === 'white' ? r.w : r.b) / sum;
+        if (!bestScorer || winRate > bestScorer.rate) bestScorer = { san: r.san, rate: winRate, pct: Math.round(winRate * 100) };
+      }
+    }
+
+    const evalTag = evalResult?.fen === cur.fen
+      ? h('span', { class: 'pill' }, `Eval ${formatScore(evalResult.score)}${evalResult.bestSan ? ` · Best ${evalResult.bestSan}` : ''}`)
+      : null;
+
+    let insightText = '';
+    if (pos === 0) {
+      insightText = 'Green arrow marks the #1 master choice, blue #2, yellow #3. Walk through any opening to see why masters play it, check its soundness, or jump straight into sparring with me!';
+    } else if (course) {
+      const plan = course.ideas?.[sideToMove]?.[0] || course.plans?.[sideToMove]?.[0] || course.summary || '';
+      insightText = `${course.name}: ${plan}${topMove ? ` Masters most often reach for ${topMove.san} (${Math.round((topMove.n / total) * 100)}%).` : ''}`;
+    } else if (rows?.length) {
+      const scoreBit = bestScorer ? ` ${bestScorer.san} has the highest win rate for ${sideName(sideToMove)} (${bestScorer.pct}%).` : '';
+      insightText = `In ${fmtCount(total)} master games here, ${topMove.san} is the main choice (${Math.round((topMove.n / total) * 100)}%).${scoreBit} Tap Soundness to see what Stockfish thinks!`;
+    } else {
+      insightText = 'You have left the master database! Tap Soundness to test if this idea holds up, or tap Spar Coach to practice playing this exact position out.';
+    }
+
+    const coachLinks = [];
+    if (course) {
+      coachLinks.push(h('button', { class: 'btn btn-secondary btn-sm', onclick: () => navigate(`/openings/course/${course.id}`) }, icon('book', 14), 'Course'));
+      coachLinks.push(h('button', { class: 'btn btn-secondary btn-sm', onclick: () => navigate(`/openings/spar/${course.id}`) }, icon('sparkles', 14), 'Surprises'));
+    }
+    if (opShard) {
+      coachLinks.push(h('button', { class: 'btn btn-secondary btn-sm', onclick: () => navigate(buildPath('/coach/weaknesses/train', { opening: opShard.slug })) }, icon('target', 14), 'Opening drills'));
+    }
+
+    coachCard.replaceChildren(
+      h('div', { class: 'op-ex-coach-top' },
+        avatar(coachAvSrc, 36),
+        h('div', { class: 'wk-cat-main' },
+          h('div', { class: 'wk-cat-head' },
+            h('span', { class: 'home-card-kicker', style: { margin: 0 } }, 'Coach Elias'),
+            evalTag),
+          h('div', { class: 'op-ex-coach-txt' }, formatCoachText(insightText)))),
+      coachLinks.length ? h('div', { class: 'op-ex-coach-links' }, coachLinks) : null);
+
+    if (!rows || !rows.length) {
       table.replaceChildren(h('div', { class: 'op-ex-empty' },
         h('div', 'No master games reached this position.'),
         pos ? h('button', { class: 'btn btn-ghost', onclick: () => go(pos - 1) }, 'Step back') : null));
       return;
     }
-    const total = rows.reduce((a, r) => a + r.n, 0);
-    // Prefetch shards for top 2 master continuations so tapping them feels instant.
+
     for (const top of rows.slice(0, 2)) {
       try {
         const tmp = new Chess(cur.fen);
@@ -1388,18 +1560,20 @@ async function renderExplorer(root, params, query) {
     }
     table.replaceChildren(
       h('div', { class: 'op-ex-head' }, h('span', 'Move'), h('span', 'Games'), h('span', 'White / Draw / Black')),
-      ...rows.map((r) => {
+      ...rows.map((r, i) => {
         const sum = r.w + r.d + r.b || 1;
         const pw = (r.w / sum) * 100;
         const pd = (r.d / sum) * 100;
         const pb = 100 - pw - pd;
         const seg = (cls, p) => h('span', { class: cls, style: { width: `${p}%` } }, p >= 14 ? `${Math.round(p)}%` : '');
+        const tag = i === 0 ? h('small', { class: 'op-ex-tag main' }, 'Main')
+          : (bestScorer && bestScorer.san === r.san ? h('small', { class: 'op-ex-tag hot' }, 'Best %') : null);
         return h('button', { class: 'op-ex-row', onclick: () => playSan(r.san) },
-          h('span', { class: 'op-ex-san' }, r.san),
+          h('span', { class: 'op-ex-san' }, r.san, tag),
           h('span', { class: 'op-ex-n' }, fmtCount(r.n), h('small', `${Math.round((r.n / total) * 100)}%`)),
           h('span', { class: 'op-wdb' }, seg('w', pw), seg('d', pd), seg('b', pb)));
       }),
-      h('div', { class: 'op-ex-foot muted' }, `${fmtCount(total)} master games`));
+      h('div', { class: 'op-ex-foot muted' }, `${fmtCount(total)} master games · Tap any move to play`));
   }
 
   function pushMoveState(mv, c) {
@@ -1444,7 +1618,7 @@ async function renderExplorer(root, params, query) {
   const start = fenAt(pos);
   board.setPosition(start.fen, { animate: false, lastMove: start.last ? [start.last.from, start.last.to] : null });
   refresh();
-  return () => { ++seq; board.destroy(); };
+  return () => { dead = true; ++seq; q.cancel(); board.destroy(); };
 }
 
 // ================================================================= CATALOG ==

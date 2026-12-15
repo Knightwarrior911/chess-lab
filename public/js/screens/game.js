@@ -890,6 +890,9 @@ function createGame(root, rawOpts, { rematch }) {
       demoBar.hidden = true;
       demoBar.replaceChildren();
       screen.classList.remove('demoing', 'demoing-bad');
+      if (!o.coach && o.assist.has('feedback') && lastFeedback && phase !== 'over') {
+        feedbackEl.hidden = false;
+      }
       if (wasVisible) requestAnimationFrame(() => board.resize());
       return;
     }
@@ -898,6 +901,7 @@ function createGame(root, rawOpts, { rematch }) {
     const showing = coachDemo.running || coachDemo.holding;
     screen.classList.toggle('demoing', showing);
     screen.classList.toggle('demoing-bad', showing && coachDemo.tone === 'bad');
+    if (showing && !o.coach) feedbackEl.hidden = true;
     const chips = coachDemo.steps.map((st, idx) => h('button', {
       type: 'button',
       class: `play-demo-chip${idx === coachDemo.activeIdx ? ' active' : ''}${idx < coachDemo.activeIdx ? ' done' : ''}`,
@@ -1460,9 +1464,9 @@ function createGame(root, rawOpts, { rematch }) {
       actions.push(h('button', { class: 'btn btn-secondary btn-sm', onclick: () => takeback() }, 'Take back'));
     }
     setKids(feedbackEl,
-      h('div', { class: 'play-feedback-head' }, badge(ev.kind), h('span', { class: 'play-feedback-san' }, mv.san), h('span', { class: 'spacer' }),
-        actions),
+      h('div', { class: 'play-feedback-head' }, badge(ev.kind), h('span', { class: 'play-feedback-san' }, mv.san)),
       showText ? h('div', { class: 'play-feedback-text' }, ev.explanation.text) : null,
+      actions.length ? h('div', { class: 'play-feedback-actions' }, actions) : null,
     );
     feedbackEl.style.setProperty('--fb-color', k?.color || 'var(--surface)');
     feedbackEl.hidden = false;

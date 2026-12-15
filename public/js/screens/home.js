@@ -229,9 +229,9 @@ function exploreDirectory() {
     { href: '#/coach/weaknesses', ic: 'target', tone: 'amber', title: 'Weakness Lab', sub: 'Train similar situations & weak areas' },
     { href: '#/coach/drills', ic: 'flag', tone: '', title: 'Practical Drills', sub: 'Opening, middlegame & endgame' },
     { href: '#/puzzles/rush/3', ic: 'flame', tone: 'amber', title: 'Puzzle Rush', sub: '3 min, 5 min & survival' },
-    { href: '#/masters', ic: 'trophy', tone: 'gold', title: 'Master Games', sub: 'Guess the move classics' },
-    { href: '#/openings/explorer', ic: 'compass', tone: 'blue', title: 'Explorer', sub: '81k master games book' },
-    { href: '#/analysis', ic: 'analysis', tone: 'purple', title: 'Analysis Board', sub: 'Stockfish 19 + Coach' },
+    { href: '#/masters', ic: 'trophy', tone: 'gold', title: 'Master Games', sub: 'Train turning points & classics' },
+    { href: '#/openings/explorer', ic: 'compass', tone: 'blue', title: 'Explorer', sub: 'Master arrows & opening plans' },
+    { href: '#/analysis', ic: 'analysis', tone: 'purple', title: 'Analysis Lab', sub: 'Test ideas live with Coach' },
     { href: '#/play?coach=1', ic: 'coach', tone: '', title: 'Play Coach', sub: 'Live move explanations' },
   ];
   return h('div', { class: 'explore-grid' }, tiles.map((t) =>
