@@ -188,7 +188,7 @@ export function createPlanMode({ board, screenEl = null, getState, onEnter, onEx
  * Smoothly animates a suggested or refutation variation with colored arrow previews,
  * clickable move chips, prev/next/replay/back controls, and zero premature snap-back.
  */
-export function createCoachLinePlayer({ board, screenEl = null, barEl = null, getRestoreState, onStart, onStop } = {}) {
+export function createCoachLinePlayer({ board, screenEl = null, barEl = null, backLabel = 'Back', getRestoreState, onStart, onStop } = {}) {
   const el = barEl || h('div', { class: 'play-demo-bar', hidden: true });
   let demo = null;
   let token = 0;
@@ -217,12 +217,14 @@ export function createCoachLinePlayer({ board, screenEl = null, barEl = null, ge
       onclick: () => jump(idx),
     }, st.label));
     const ctrl = demo.running
-      ? h('button', { class: 'play-demo-ctl', type: 'button', onclick: () => pause() }, 'Pause')
+      ? h('div', { class: 'rv-demo-nav' },
+          h('button', { class: 'play-demo-ctl', type: 'button', onclick: () => pause() }, 'Pause'),
+          h('button', { class: 'play-demo-ctl back', type: 'button', onclick: () => stop({ restore: true }) }, backLabel))
       : h('div', { class: 'rv-demo-nav' },
           h('button', { class: 'play-demo-ctl', type: 'button', 'aria-label': 'Previous move', disabled: demo.activeIdx <= 0, onclick: () => jump(demo.activeIdx - 1) }, icon('prev', 13)),
           h('button', { class: 'play-demo-ctl', type: 'button', 'aria-label': 'Next move', disabled: demo.activeIdx >= demo.steps.length - 1, onclick: () => jump(demo.activeIdx + 1) }, icon('next', 13)),
           h('button', { class: 'play-demo-ctl', type: 'button', onclick: () => play(demo.opts) }, icon('play', 12), 'Replay'),
-          h('button', { class: 'play-demo-ctl', type: 'button', onclick: () => stop({ restore: true }) }, 'Back'));
+          h('button', { class: 'play-demo-ctl back', type: 'button', onclick: () => stop({ restore: true }) }, backLabel));
     el.replaceChildren(
       h('div', { class: 'rv-demo-top' },
         h('span', { class: `play-demo-tag ${demo.tone}` },
@@ -300,7 +302,6 @@ export function createCoachLinePlayer({ board, screenEl = null, barEl = null, ge
     if (!steps.length) return;
 
     const tk = ++token;
-    onStart?.();
     board.setInteractive('none');
     demo = {
       running: true,
@@ -311,6 +312,7 @@ export function createCoachLinePlayer({ board, screenEl = null, barEl = null, ge
       activeIdx: -1,
       opts: { startFen, ucis, title, tone, lastMove, maxPlies, autoRestore },
     };
+    onStart?.();
     render();
 
     board.clearAnnotations();

@@ -13,7 +13,7 @@ import { miniBoard } from '/js/mini.js';
 import { getJSON } from '/js/screens/home.js';
 import { getCoach, boardSettings, moveSound, sleep, speakBounded } from '/js/screens/lesson.js';
 import { budget } from '/js/screens/game.js';
-import { createPlanMode } from '/js/plan.js';
+import { createPlanMode, createCoachLinePlayer } from '/js/plan.js';
 
 const masterReviewCache = new Map(); // gameId -> Review (session cache)
 
@@ -289,9 +289,10 @@ async function renderGame(root, { collection, gameId }, query) {
         };
       },
     });
+    const demoBarEl = h('div', { class: 'play-demo-bar', hidden: true });
     planBtn.onclick = () => plan.toggle();
     screenEl.append(header,
-      h('div', { class: 'lesson-stage' }, top, plan.barEl, h('div', { class: 'lesson-board-wrap' }, boardEl),
+      h('div', { class: 'lesson-stage' }, top, demoBarEl, plan.barEl, h('div', { class: 'lesson-board-wrap' }, boardEl),
         h('div', { class: 'lesson-panel' }, h('div', { class: 'lesson-coach', dataset: { coachInline: '1' } }, coachAv, bubble), extra, actions)));
     root.append(screenEl);
     const say = (text, { kind = '', speak = true } = {}) => {
@@ -302,7 +303,7 @@ async function renderGame(root, { collection, gameId }, query) {
     };
     const origDestroy = board.destroy.bind(board);
     board.destroy = () => { plan.destroy(); pill.destroy(); unsub(); origDestroy(); };
-    return { header, top, board, plan, say, extra, actions, replay: () => spoken && voice.speak(spoken, { inline: true }) };
+    return { header, top, board, plan, screenEl, demoBarEl, say, extra, actions, replay: () => spoken && voice.speak(spoken, { inline: true }) };
   }
 
   // ---------------- Guess the move
@@ -350,33 +351,25 @@ async function renderGame(root, { collection, gameId }, query) {
       return prom;
     }
 
-    async function watchLine(startFen, pv, restoreFen, restoreLast, restoreArrows, restoreBadge) {
+    let restoreGuessSnap = null;
+    const demo = createCoachLinePlayer({
+      board,
+      screenEl: ui.screenEl,
+      barEl: ui.demoBarEl,
+      backLabel: 'Back',
+      onStart: () => { if (ui.plan.active) ui.plan.exit({ restoreBoard: false }); },
+      getRestoreState: () => restoreGuessSnap ? { fen: restoreGuessSnap.fen, lastMove: restoreGuessSnap.lastMove, interactive: 'none' } : null,
+      onStop: () => {
+        if (!restoreGuessSnap || dead) return;
+        if (restoreGuessSnap.arrows) board.setArrows(restoreGuessSnap.arrows);
+        if (restoreGuessSnap.badge) board.setBadge(restoreGuessSnap.badge.sq, restoreGuessSnap.badge.kind);
+      },
+    });
+
+    function watchLine(startFen, pv, restoreFen, restoreLast, restoreArrows, restoreBadge) {
       if (!startFen || !pv?.length || dead) return;
-      const tk = ++watchSeq;
-      board.clearAnnotations();
-      board.setPosition(startFen, { animate: true });
-      await sleep(420);
-      const c = new Chess(startFen);
-      for (let i = 0; i < Math.min(4, pv.length); i++) {
-        if (dead || tk !== watchSeq) return;
-        const u = pv[i];
-        const m = { from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] };
-        let mv = null;
-        try { mv = c.move(m); } catch { mv = null; }
-        if (!mv) break;
-        board.setArrows([{ from: mv.from, to: mv.to, color: i === 0 ? 'g' : 'b' }]);
-        board.pulse(mv.from);
-        await sleep(380);
-        if (dead || tk !== watchSeq) return;
-        board.setArrows([]);
-        board.playMove(m, { animate: true });
-        moveSound(mv, c);
-        await sleep(i === Math.min(4, pv.length) - 1 ? 950 : 680);
-      }
-      if (dead || tk !== watchSeq) return;
-      board.setPosition(restoreFen, { animate: true, lastMove: restoreLast });
-      if (restoreArrows) board.setArrows(restoreArrows);
-      if (restoreBadge) board.setBadge(restoreBadge.sq, restoreBadge.kind);
+      restoreGuessSnap = { fen: restoreFen, lastMove: restoreLast, arrows: restoreArrows, badge: restoreBadge };
+      demo.play({ startFen, ucis: pv, title: 'Best line', tone: 'good', maxPlies: 4, autoRestore: false });
     }
     const scoreEl = h('div', { class: 'masters-scorebox' });
     const progEl = h('div', { class: 'lesson-progress-fill' });
@@ -395,6 +388,7 @@ async function renderGame(root, { collection, gameId }, query) {
     async function advance() {
       const my = ++seq;
       watchSeq++;
+      demo.stop({ restore: false });
       board.setInteractive('none');
       board.clearAnnotations();
       actions.replaceChildren();
@@ -541,7 +535,7 @@ async function renderGame(root, { collection, gameId }, query) {
     }
     const sumStat = (v, l, cls) => h('div', { class: `masters-sum-stat ${cls}` }, h('div', { class: 'v' }, String(v)), h('div', { class: 'l' }, l));
 
-    cleanupMode = () => { dead = true; seq++; try { Engine.shared().stop(); } catch { /* idle */ } board.destroy(); voice.stop(); };
+    cleanupMode = () => { dead = true; seq++; demo.destroy(); try { Engine.shared().stop(); } catch { /* idle */ } board.destroy(); voice.stop(); };
     advance();
   }
 
@@ -627,36 +621,22 @@ async function renderGame(root, { collection, gameId }, query) {
       if (speak && playing) return speakBounded(spokenSan(moves[pos - 1].san));
       return Promise.resolve();
     }
-    function stop() { autoSeq++; watchSeq++; playing = false; buttons(); }
+    const replayDemo = createCoachLinePlayer({
+      board,
+      screenEl: ui.screenEl,
+      barEl: ui.demoBarEl,
+      backLabel: 'Back',
+      onStart: () => { if (ui.plan.active) ui.plan.exit({ restoreBoard: false }); },
+      getRestoreState: () => ({ fen: fens[pos], lastMove: pos ? [moves[pos - 1].from, moves[pos - 1].to] : null, interactive: 'none' }),
+      onStop: () => { if (!dead) go(pos, { speak: false, animate: false }); },
+    });
+    function stop() { autoSeq++; watchSeq++; replayDemo.stop({ restore: false }); playing = false; buttons(); }
 
-    async function watchReplayBest(r) {
+    function watchReplayBest(r) {
       if (!r?.best?.pv?.length || dead) return;
       stop();
       voice.stop();
-      const tk = ++watchSeq;
-      const startFen = r.fenBefore;
-      board.clearAnnotations();
-      board.setPosition(startFen, { animate: true });
-      await sleep(420);
-      const c = new Chess(startFen);
-      for (let i = 0; i < Math.min(4, r.best.pv.length); i++) {
-        if (dead || tk !== watchSeq) return;
-        const u = r.best.pv[i];
-        const m = { from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] };
-        let mv = null;
-        try { mv = c.move(m); } catch { mv = null; }
-        if (!mv) break;
-        board.setArrows([{ from: mv.from, to: mv.to, color: i === 0 ? 'g' : 'b' }]);
-        board.pulse(mv.from);
-        await sleep(380);
-        if (dead || tk !== watchSeq) return;
-        board.setArrows([]);
-        board.playMove(m, { animate: true });
-        moveSound(mv, c);
-        await sleep(i === Math.min(4, r.best.pv.length) - 1 ? 950 : 680);
-      }
-      if (dead || tk !== watchSeq) return;
-      go(pos, { speak: false, animate: true });
+      replayDemo.play({ startFen: r.fenBefore, ucis: r.best.pv, title: `Better: ${r.best.san || ''}`.trim(), tone: 'good', maxPlies: 4, autoRestore: false });
     }
     async function autoplay() {
       const my = ++autoSeq;
@@ -709,7 +689,7 @@ async function renderGame(root, { collection, gameId }, query) {
         .catch(() => { if (!dead) status.textContent = ''; });
     }
 
-    cleanupMode = () => { dead = true; autoSeq++; watchSeq++; ctrl.abort(); try { Engine.shared().stop(); } catch { /* idle */ } board.destroy(); voice.stop(); };
+    cleanupMode = () => { dead = true; autoSeq++; watchSeq++; replayDemo.destroy(); ctrl.abort(); try { Engine.shared().stop(); } catch { /* idle */ } board.destroy(); voice.stop(); };
   }
 
   if (query.mode === 'guess') startGuess(query.side === 'b' ? 'b' : query.side === 'w' ? 'w' : winner, query.skip !== '0');

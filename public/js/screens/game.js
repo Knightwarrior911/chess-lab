@@ -593,6 +593,8 @@ function createGame(root, rawOpts, { rematch }) {
   const arrowOn = (key) => o.mode !== 'challenge' && store.get(`settings.${key}`) === true;
   let quickReview = null;
   let overSheet = null;
+  let overUndo = null; // { recordId, prevBotRec, prevCoachState } for checkmate takeback rollback
+  let exitedWithoutLoss = false;
   let reviewAbort = null;
   let plan = null; // { basePly, baseFen, baseLast, chess, plies, fens, cursor }
   let coachDemo = null; // active or last visual piece animation from coach suggestion
@@ -643,7 +645,7 @@ function createGame(root, rawOpts, { rematch }) {
     const av = bubbleAvatar.querySelector('.avatar');
     av?.classList.toggle('speaking', st.speaking && st.text === currentBubbleText);
   });
-  const bubbleRow = h('div', { class: 'play-bubble-row', hidden: true, dataset: { coachInline: '1' } }, bubbleAvatar, h('div', { class: 'play-bubble' }, bubblePill.el, bubbleText, demoBar, bubbleActions));
+  const bubbleRow = h('div', { class: 'play-bubble-row', hidden: true, dataset: { coachInline: '1' } }, bubbleAvatar, h('div', { class: 'play-bubble' }, bubblePill.el, bubbleText, bubbleActions));
   const planTurnEl = h('span', { class: 'play-plan-turn' });
   const planBodyEl = h('div', { class: 'play-plan-body' });
   const planActionsEl = h('div', { class: 'play-plan-actions' });
@@ -679,6 +681,7 @@ function createGame(root, rawOpts, { rematch }) {
     header,
     planBanner,
     coachDock,
+    demoBar,
     h('div', { class: 'play-main' }, topStrip.el, boardRow, bottomStrip.el, moveList),
     chatArea,
     bottomBar);
@@ -855,7 +858,7 @@ function createGame(root, rawOpts, { rematch }) {
     }
     btnTakeback.querySelector('span').textContent = 'Takeback';
     btnHint.disabled = !(phase === 'player' && live);
-    btnTakeback.disabled = !(phase !== 'over' && phase !== 'loading' && canTakeback() > 0);
+    btnTakeback.disabled = !(phase !== 'loading' && canTakeback() > 0 && (phase !== 'over' || canTakebackAfterMate()));
     for (const b of coachTools.querySelectorAll('button')) b.disabled = !(phase === 'player' && live);
     renderPlanBanner();
   }
@@ -883,11 +886,14 @@ function createGame(root, rawOpts, { rematch }) {
   // ---- coach visual line demonstration (calm, step-by-step playback that holds so you can study it)
   function renderDemoBar() {
     if (!coachDemo) {
+      const wasVisible = !demoBar.hidden;
       demoBar.hidden = true;
       demoBar.replaceChildren();
       screen.classList.remove('demoing', 'demoing-bad');
+      if (wasVisible) requestAnimationFrame(() => board.resize());
       return;
     }
+    const wasHidden = demoBar.hidden;
     demoBar.hidden = false;
     const showing = coachDemo.running || coachDemo.holding;
     screen.classList.toggle('demoing', showing);
@@ -898,16 +904,21 @@ function createGame(root, rawOpts, { rematch }) {
       onclick: () => jumpCoachDemo(idx),
     }, st.label));
     const ctrl = coachDemo.running
-      ? h('button', { class: 'play-demo-ctl', type: 'button', onclick: () => pauseCoachDemo() }, 'Pause')
+      ? h('div', { class: 'rv-demo-nav' },
+          h('button', { class: 'play-demo-ctl', type: 'button', onclick: () => pauseCoachDemo() }, 'Pause'),
+          h('button', { class: 'play-demo-ctl back', type: 'button', onclick: () => stopCoachDemo({ restore: true }) }, 'Back to game'))
       : h('div', { class: 'rv-demo-nav' },
+          h('button', { class: 'play-demo-ctl', type: 'button', 'aria-label': 'Previous move', disabled: coachDemo.activeIdx <= 0, onclick: () => jumpCoachDemo(coachDemo.activeIdx - 1) }, icon('prev', 13)),
+          h('button', { class: 'play-demo-ctl', type: 'button', 'aria-label': 'Next move', disabled: coachDemo.activeIdx >= coachDemo.steps.length - 1, onclick: () => jumpCoachDemo(coachDemo.activeIdx + 1) }, icon('next', 13)),
           h('button', { class: 'play-demo-ctl', type: 'button', onclick: () => animateCoachLine(coachDemo.opts) }, icon('play', 12), 'Replay'),
-          coachDemo.holding ? h('button', { class: 'play-demo-ctl', type: 'button', onclick: () => stopCoachDemo({ restore: true }) }, 'Back') : null);
+          h('button', { class: 'play-demo-ctl back', type: 'button', onclick: () => stopCoachDemo({ restore: true }) }, 'Back to game'));
     setKids(demoBar,
       h('div', { class: 'rv-demo-top' },
         h('span', { class: `play-demo-tag ${coachDemo.tone}` }, coachDemo.running ? h('i', { class: 'play-demo-dot' }) : null, coachDemo.title),
         ctrl),
       h('div', { class: 'play-demo-chips' }, chips),
     );
+    if (wasHidden) requestAnimationFrame(() => board.resize());
   }
 
   function pauseCoachDemo() {
@@ -1429,14 +1440,20 @@ function createGame(root, rawOpts, { rematch }) {
       const prevPly = plies[plies.length - 2];
       actions.push(h('button', {
         class: 'btn btn-secondary btn-sm',
-        onclick: () => animateCoachLine({
-          startFen: ev.fenBefore,
-          ucis: ev.best.pv,
-          title: 'Better line',
-          tone: 'good',
-          lastMove: prevPly ? [prevPly.from, prevPly.to] : null,
-          maxPlies: 4,
-        }),
+        onclick: () => {
+          if (coachDemo?.running || coachDemo?.holding) {
+            stopCoachDemo({ restore: true });
+            return;
+          }
+          animateCoachLine({
+            startFen: ev.fenBefore,
+            ucis: ev.best.pv,
+            title: `Better: ${ev.best.san || ''}`.trim(),
+            tone: 'good',
+            lastMove: prevPly ? [prevPly.from, prevPly.to] : null,
+            maxPlies: 4,
+          });
+        },
       }, icon('play', 13), 'Show better'));
     }
     if (bad && (ev.kind === 'blunder' || ev.kind === 'mistake') && o.assist.has('takebacks')) {
@@ -1472,14 +1489,26 @@ function createGame(root, rawOpts, { rematch }) {
       const prevLast = prevPly ? [prevPly.from, prevPly.to] : null;
       const hasBest = !!(ev.best?.pv?.length && ev.fenBefore && ev.best.uci !== (mv.from + mv.to + (mv.promotion || '')));
       const hasReply = !!(ev.replyPv?.length && ev.fenAfter && kind !== 'inaccuracy');
-      const watchBetter = () => animateCoachLine({
-        startFen: ev.fenBefore, ucis: ev.best.pv, title: `Better: ${ev.best.san || ''}`.trim(),
-        tone: 'good', lastMove: prevLast, maxPlies: 4, autoRestore: false,
-      });
-      const watchWhy = () => animateCoachLine({
-        startFen: ev.fenAfter, ucis: ev.replyPv, title: `Why ${san} slips`,
-        tone: 'bad', lastMove: [mv.from, mv.to], maxPlies: 3, autoRestore: false,
-      });
+      const watchBetter = () => {
+        if ((coachDemo?.running || coachDemo?.holding) && coachDemo.tone === 'good') {
+          stopCoachDemo({ restore: true });
+          return;
+        }
+        animateCoachLine({
+          startFen: ev.fenBefore, ucis: ev.best.pv, title: `Better: ${ev.best.san || ''}`.trim(),
+          tone: 'good', lastMove: prevLast, maxPlies: 4, autoRestore: false,
+        });
+      };
+      const watchWhy = () => {
+        if ((coachDemo?.running || coachDemo?.holding) && coachDemo.tone === 'bad') {
+          stopCoachDemo({ restore: true });
+          return;
+        }
+        animateCoachLine({
+          startFen: ev.fenAfter, ucis: ev.replyPv, title: `Why ${san} slips`,
+          tone: 'bad', lastMove: [mv.from, mv.to], maxPlies: 3, autoRestore: false,
+        });
+      };
       const actions = [
         { label: 'Take back & try again', kind: 'primary', onClick: () => { stopCoachDemo({ restore: false }); voice.stop(); takeback({ coach: true }); } },
         hasBest ? { label: 'Show better', kind: 'secondary', onClick: () => watchBetter() } : null,
@@ -1548,6 +1577,7 @@ function createGame(root, rawOpts, { rematch }) {
       res = { from: m.from, to: m.to, promotion: m.promotion };
     }
     if (destroyed || epoch !== q.epoch || chess.fen() !== fen || phase === 'over') return;
+    stopCoachDemo({ restore: false });
     let mv = null;
     try { mv = chess.move({ from: res.from, to: res.to, promotion: res.promotion }); } catch { mv = null; }
     if (!mv) return;
@@ -1689,13 +1719,44 @@ function createGame(root, rawOpts, { rematch }) {
     return undone.some((p) => p.color === playerColor) ? n : 0;
   }
 
+  function canTakebackAfterMate() {
+    return phase === 'over'
+      && result?.reason === 'checkmate'
+      && result?.outcome === 'loss'
+      && (o.coach || o.assist.has('takebacks'))
+      && canTakeback() > 0;
+  }
+
   function takeback({ coach = false } = {}) {
-    if (phase === 'over' || phase === 'loading') return;
-    if (!o.assist.has('takebacks') && !coach) return;
+    if (phase === 'loading') return;
+    const fromMate = canTakebackAfterMate();
+    if (phase === 'over' && !fromMate) return;
+    if (!o.assist.has('takebacks') && !coach && !fromMate) return;
     stopCoachDemo({ restore: false });
     const n = canTakeback();
     if (!n) { toast('Nothing to take back'); return; }
     q.cancel();
+    if (fromMate) {
+      if (overSheet) { overSheet.close(); overSheet = null; }
+      if (reviewAbort) { reviewAbort.abort(); reviewAbort = null; }
+      quickReview = null;
+      quickState = 'none';
+      if (overUndo?.recordId) store.removeGame(overUndo.recordId);
+      if (overUndo?.prevBotRec && bot?.id && !o.coach) {
+        store.set(`bots.${bot.id}`, overUndo.prevBotRec);
+      }
+      if (overUndo?.prevCoachState && o.coach) {
+        store.update('coach', (c) => ({
+          ...(c || {}),
+          playRating: overUndo.prevCoachState.playRating ?? 800,
+          games: overUndo.prevCoachState.games ?? 0,
+        }));
+      }
+      result = null;
+      record = null;
+      overUndo = null;
+      coachTools.hidden = !o.coach;
+    }
     for (let i = 0; i < n; i++) {
       chess.undo();
       plies.pop();
@@ -1716,7 +1777,15 @@ function createGame(root, rawOpts, { rematch }) {
     phase = 'player';
     if (clock && plies.length - presetCount >= 1) startClockFor(playerColor);
     else if (clock) { clock.running = null; renderClocks(); }
-    if (coach) {
+    if (fromMate) {
+      justTookBack = true;
+      if (o.coach) {
+        setBubble({ who: 'coach', text: "Checkmate taken back — let's rewind and see how you can defend that threat!", speak: true });
+      } else {
+        bubbleRow.hidden = true;
+        toast('Checkmate taken back — your move', { kind: 'info' });
+      }
+    } else if (coach) {
       justTookBack = true;
       setBubble({ who: 'coach', text: pickFresh('retry', COACH_CHAT.retryPrompt), speak: true });
     } else bubbleRow.hidden = true;
@@ -1773,6 +1842,14 @@ function createGame(root, rawOpts, { rematch }) {
       h('div', { class: 'grid-2' },
         h('button', { class: 'btn btn-secondary', disabled: !live, onclick: () => { sh.close(); resign(); } }, icon('flag', 20), 'Resign'),
         h('button', { class: 'btn btn-secondary', disabled: !live || phase !== 'player', onclick: () => { sh.close(); offerDraw(); } }, icon('handshake', 20), 'Offer draw')),
+      live ? h('button', {
+        class: 'btn btn-secondary btn-block',
+        onclick: () => {
+          sh.close();
+          exitedWithoutLoss = true;
+          back(o.coach ? '/coach' : '/bots');
+        },
+      }, icon('back', 18), 'Exit game (no loss)') : null,
       h('div', { class: 'grid-2' },
         h('button', { class: 'btn btn-secondary', onclick: () => { sh.close(); flip(); } }, icon('flip', 20), 'Flip board'),
         h('button', { class: 'btn btn-secondary', onclick: () => copyText(pgnOf(buildRecord(result || { result: '*', reason: '' })), 'PGN copied') }, icon('share', 20), 'Copy PGN')),
@@ -1835,11 +1912,41 @@ function createGame(root, rawOpts, { rematch }) {
     }
   }
 
-  async function leave() {
+  function leave() {
     if (phase !== 'over' && phase !== 'loading' && plies.length - presetCount >= 1 && plies.some((p, i) => i >= presetCount && p.color === playerColor)) {
-      const ok = await confirmDialog('Leave this game? It will count as a resignation.', { ok: 'Resign & leave', cancel: 'Stay' });
-      if (!ok || destroyed) return;
-      endGame({ winner: botColor, reason: 'resignation', silent: true });
+      const sh = sheet({
+        title: 'Leave this game?',
+        body: h('p', { class: 'muted', style: { margin: 0, fontSize: '14px', lineHeight: '1.45' } },
+          'You can leave right now without counting a loss, or resign if you want the result saved to your record.'),
+        actions: [
+          {
+            label: 'Exit without loss',
+            kind: 'primary',
+            onClick: () => {
+              sh.close();
+              if (destroyed) return;
+              exitedWithoutLoss = true;
+              back(o.coach ? '/coach' : '/bots');
+            },
+          },
+          {
+            label: 'Resign & save game',
+            kind: 'secondary',
+            onClick: () => {
+              sh.close();
+              if (destroyed) return;
+              endGame({ winner: botColor, reason: 'resignation', silent: true });
+              back(o.coach ? '/coach' : '/bots');
+            },
+          },
+          {
+            label: 'Keep playing',
+            kind: 'secondary',
+            onClick: () => sh.close(),
+          },
+        ],
+      });
+      return;
     }
     back(o.coach ? '/coach' : '/bots');
   }
@@ -1886,8 +1993,13 @@ function createGame(root, rawOpts, { rematch }) {
     clockTimer = null;
     const res = winner === 'w' ? '1-0' : winner === 'b' ? '0-1' : '1/2-1/2';
     const outcome = winner == null ? 'draw' : winner === playerColor ? 'win' : 'loss';
+    const prevBotRec = (bot?.id && !o.coach) ? { w: 0, l: 0, d: 0, ...(store.get(`bots.${bot.id}`) || {}) } : null;
+    const prevCoachState = o.coach ? { playRating: 800, games: 0, ...(store.get('coach') || {}) } : null;
     result = { result: res, reason, winner, outcome };
     record = buildRecord(result);
+    overUndo = (outcome === 'loss' && reason === 'checkmate' && (o.coach || o.assist.has('takebacks')) && canTakeback() > 0)
+      ? { recordId: record.id, prevBotRec, prevCoachState }
+      : null;
     saveRecord(record);
     // bot record
     if (bot?.id && !o.coach) {
@@ -1964,8 +2076,10 @@ function createGame(root, rawOpts, { rematch }) {
 
   function overButtons(sh) {
     const close = () => sh && sh.close();
+    const canUndoMate = canTakebackAfterMate();
     return [
-      h('button', { class: 'btn btn-primary btn-block', onclick: () => { close(); navigate(reviewPath(o.coach)); } }, icon('star', 20), o.coach ? 'Review with Coach' : 'Game Review'),
+      canUndoMate ? h('button', { class: 'btn btn-primary btn-block', onclick: () => { close(); takeback(); } }, icon('undo', 20), 'Take back & try again') : null,
+      h('button', { class: `btn ${canUndoMate ? 'btn-secondary' : 'btn-primary'} btn-block`, onclick: () => { close(); navigate(reviewPath(o.coach)); } }, icon('star', 20), o.coach ? 'Review with Coach' : 'Game Review'),
       h('div', { class: 'grid-2' },
         h('button', { class: 'btn btn-secondary', onclick: () => { close(); doRematch(); } }, icon('refresh', 20), 'Rematch'),
         o.coach
@@ -1974,14 +2088,16 @@ function createGame(root, rawOpts, { rematch }) {
       h('div', { class: 'grid-2' },
         h('button', { class: 'btn btn-secondary', onclick: () => { close(); navigate(analysisPath()); } }, icon('analysis', 20), 'Analysis'),
         h('button', { class: 'btn btn-secondary', onclick: () => copyText(pgnOf(record), 'PGN copied') }, icon('share', 20), 'Copy PGN')),
-    ];
+    ].filter(Boolean);
   }
 
   function showOverPanel() {
+    const canUndoMate = canTakebackAfterMate();
     const panel = h('div', { class: 'play-over-inline' },
       h('div', { class: 'play-over-inline-title' }, resultTitle(), h('span', { class: 'muted' }, ` ${reasonText()}`)),
       h('div', { class: 'play-over-inline-btns' },
-        h('button', { class: 'btn btn-primary', onclick: () => navigate(reviewPath(o.coach)) }, o.coach ? 'Review with Coach' : 'Game Review'),
+        canUndoMate ? h('button', { class: 'btn btn-primary', onclick: () => takeback() }, icon('undo', 16), 'Take back') : null,
+        h('button', { class: `btn ${canUndoMate ? 'btn-secondary' : 'btn-primary'}`, onclick: () => navigate(reviewPath(o.coach)) }, o.coach ? 'Review with Coach' : 'Game Review'),
         h('button', { class: 'btn btn-secondary', onclick: () => doRematch() }, 'Rematch'),
         h('button', { class: 'btn btn-secondary', onclick: () => showOverSheet() }, 'More')));
     feedbackEl.replaceChildren(panel);
@@ -2097,8 +2213,8 @@ function createGame(root, rawOpts, { rematch }) {
   return {
     destroy() {
       if (destroyed) return;
-      // Leaving mid-game without the in-app confirm (e.g. browser back): keep the game as unfinished.
-      if (phase !== 'over' && phase !== 'loading' && plies.slice(presetCount).some((p) => p.color === playerColor) && !record) {
+      // Leaving mid-game without the in-app confirm (e.g. browser back): keep the game as unfinished (never counts as a loss).
+      if (!exitedWithoutLoss && phase !== 'over' && phase !== 'loading' && plies.slice(presetCount).some((p) => p.color === playerColor) && !record) {
         saveRecord(buildRecord({ result: '*', reason: 'abandoned' }));
       }
       destroyed = true;

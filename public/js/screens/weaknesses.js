@@ -1,87 +1,168 @@
-// Weaknesses & Mistakes Lab (/coach/weaknesses):
-// Insight-driven diagnostic hub over the full game archive + puzzle theme history,
-// paired with a Coach-guided trainer featuring Show better, Show why, Hints, and Plan Mode.
+// Weakness Lab (/coach/weaknesses):
+// Pattern-diagnosis & situation-training platform. Analyses your games and puzzle history
+// to pinpoint recurring blindspots, then trains you on FRESH, SIMILAR SITUATIONS across
+// themes, skill areas, and trouble openings — with Coach Elias framing, mental checklists,
+// live Stockfish alternative-move grading, Show better/why, Hints, and Plan Mode.
 import { Chess } from '/js/vendor/chess.js';
 import { Board, START_FEN } from '/js/board.js';
 import {
-  h, icon, avatar, badge, toast, progressRing, segmented,
+  h, icon, avatar, badge, toast, segmented,
   CLASSIFICATIONS, formatCoachText, coachVoicePill,
 } from '/js/ui.js';
 import { store } from '/js/store.js';
 import { voice } from '/js/voice.js';
 import { sound, soundForMove } from '/js/sound.js';
-import { navigate, frame, headerButton, back, buildPath } from '/js/router.js';
-import { miniBoard } from '/js/mini.js';
-import { reviewGame, winPct } from '/js/analysis.js';
+import { navigate, frame, back, buildPath } from '/js/router.js';
+import { reviewGame } from '/js/analysis.js';
 import { hints as explainHints, motifs as detectMotifs, hanging as detectHanging } from '/js/explain.js';
 import * as db from '/js/puzzledb.js';
-import { getJSON } from '/js/screens/home.js';
+import { getJSON, estimateStrength } from '/js/screens/home.js';
 import {
   boardSettings, engineQueue, evaluateWith, plyOfFen, splitUci, colorCode, budget,
 } from '/js/screens/game.js';
 import { createPlanMode, createCoachLinePlayer } from '/js/plan.js';
 
-// ------------------------------------------------------------------ categories
+// ------------------------------------------------------------------ skill areas
 
 export const WEAKNESS_CATEGORIES = [
   {
     id: 'hanging',
-    title: 'Blunders & Hanging Pieces',
-    short: 'Hanging Pieces',
+    title: 'Blunder Check & Piece Safety',
+    short: 'Piece Safety',
     icon: 'flag',
-    goal: 'Check undefended pieces and captures before committing a move.',
-    coachFocus: 'Before you move, scan every piece you leave undefended and every capture your opponent threatens.',
-    puzzleThemes: ['hangingPiece', 'trappedPiece', 'capturingDefender', 'enPrise', 'oneMove'],
+    goal: 'Spot undefended pieces, loose defenders, and trapped pieces before committing.',
+    checklist: 'Loose pieces · Attackers vs defenders · Escape squares',
+    coachFocus: 'Before you commit a move, scan every undefended piece and count who attacks and defends the target square.',
+    takeaway: 'Make a 2-second blunder check automatic before every move: is anything left undefended or trapped?',
+    lesson: { id: 'u08-l02', title: 'The Blunder Check' },
+    drillCat: 'middlegame',
+    puzzleThemes: ['hangingPiece', 'capturingDefender', 'trappedPiece', 'oneMove'],
+  },
+  {
+    id: 'defense',
+    title: 'Defense & King Safety',
+    short: 'Defense',
+    icon: 'lock',
+    goal: 'Read opponent threats, protect an exposed king, and find saving defensive moves.',
+    checklist: 'What do they threaten? · Back rank · King shelter',
+    coachFocus: 'Always ask what your opponent threatens next — stay calm and find the cleanest defensive resource.',
+    takeaway: 'Strong defense starts by spotting your opponent’s threat one move early and neutralising it cleanly.',
+    lesson: { id: 'u16-l03', title: 'Defensive Moves' },
+    drillCat: 'middlegame',
+    puzzleThemes: ['defensiveMove', 'exposedKing', 'equality', 'backRankMate', 'castling'],
   },
   {
     id: 'tactics',
-    title: 'Tactical Vision',
+    title: 'Forks, Pins & Tactics',
     short: 'Tactics',
     icon: 'sparkles',
-    goal: 'Spot forks, pins, skewers, and discovered attacks before your opponent does.',
-    coachFocus: 'Look for forcing moves — checks, captures, and double attacks — for both sides.',
-    puzzleThemes: ['fork', 'pin', 'skewer', 'discoveredAttack', 'deflection', 'doubleCheck', 'attraction', 'xRayAttack', 'interference'],
+    goal: 'Spot forks, pins, skewers, discovered attacks, and overloaded defenders.',
+    checklist: 'Checks · Captures · Alignments & loose targets',
+    coachFocus: 'Look for forcing moves — checks, captures, and double attacks — and check which enemy pieces are aligned or overloaded.',
+    takeaway: 'Checks, captures, and alignments reveal almost every tactical strike before it happens.',
+    lesson: { id: 'u09-l01', title: 'Knight Forks I' },
+    drillCat: 'middlegame',
+    puzzleThemes: ['fork', 'pin', 'skewer', 'discoveredAttack', 'discoveredCheck', 'deflection', 'doubleCheck', 'attraction', 'xRayAttack'],
   },
   {
-    id: 'misses',
-    title: 'Missed Chances & Checkmates',
-    short: 'Missed Chances',
+    id: 'finishing',
+    title: 'Checkmates & Finishing',
+    short: 'Finishing',
     icon: 'target',
-    goal: 'Punish opponent mistakes and spot forcing checkmate nets.',
-    coachFocus: 'When your opponent makes a loose move, pause and look for a forcing punishment or mating net.',
-    puzzleThemes: ['mateIn1', 'mateIn2', 'mateIn3', 'backRankMate', 'smotheredMate', 'kingsideAttack', 'crushing'],
+    goal: 'Spot forcing checkmate nets and punish opponent mistakes decisively.',
+    checklist: 'Enemy king escapes · Forcing checks · Back-rank air',
+    coachFocus: 'When the enemy king is cramped or your opponent slips, calculate forcing checks and mating nets first.',
+    takeaway: 'Take away the king’s escape squares first — forcing checks turn an advantage into checkmate.',
+    lesson: { id: 'u14-l01', title: 'Back-Rank Mate' },
+    drillCat: 'checkmate',
+    puzzleThemes: ['mateIn2', 'backRankMate', 'mateIn1', 'mateIn3', 'kingsideAttack', 'queensideAttack', 'smotheredMate', 'crushing'],
   },
   {
     id: 'opening',
-    title: 'Opening Discipline',
+    title: 'Opening Traps & Principles',
     short: 'Openings',
     icon: 'book',
-    goal: 'Develop smoothly, fight for the center, and castle early in the first 10 moves.',
-    coachFocus: 'In the opening, prioritize piece development, center control, and king safety over early pawn grabs.',
-    puzzleThemes: ['opening', 'castling', 'development', 'kingsideAttack'],
+    goal: 'Punish early tricks, guard f2/f7, and build healthy piece activity from move one.',
+    checklist: 'Center control · Development · King safety · f2/f7',
+    coachFocus: 'In the opening, punish greedy pawn grabs and uncastled kings while keeping your own pieces coordinated.',
+    takeaway: 'Develop swiftly, watch f2/f7, and punish opponents who break opening principles.',
+    lesson: { id: 'u06-l05', title: 'Common Opening Traps' },
+    drillCat: 'opening',
+    puzzleThemes: ['opening', 'attackingF2F7', 'castling', 'trappedPiece'],
   },
   {
     id: 'middlegame',
-    title: 'Middlegame Plans & Defense',
+    title: 'Middlegame Plans & Calculation',
     short: 'Middlegame',
     icon: 'compass',
-    goal: 'Handle complex middlegame battles, defend threats, and coordinate pieces.',
-    coachFocus: 'Ask what your opponent wants next, improve your worst-placed piece, and watch king safety.',
-    puzzleThemes: ['middlegame', 'defensiveMove', 'quietMove', 'intermezzo', 'sacrifice', 'exposedKing'],
+    goal: 'Find in-between moves, quiet killers, sacrifices, and crisp piece coordination.',
+    checklist: 'In-between moves · Worst piece · Quiet threats',
+    coachFocus: 'Don’t recapture on autopilot — check for in-between moves, quiet threats, and ways to activate your pieces.',
+    takeaway: 'Pause before obvious recaptures: an in-between check or quiet move often wins on the spot.',
+    lesson: { id: 'u13-l04', title: 'The In-Between Move' },
+    drillCat: 'middlegame',
+    puzzleThemes: ['intermezzo', 'quietMove', 'middlegame', 'clearance', 'interference', 'sacrifice', 'advantage'],
   },
   {
     id: 'endgame',
     title: 'Endgame Technique',
     short: 'Endgame',
     icon: 'crown',
-    goal: 'Activate your king, push passed pawns, and convert advantages cleanly.',
-    coachFocus: 'In the endgame, your king is a fighting piece — activate it and calculate pawn races carefully.',
-    puzzleThemes: ['endgame', 'pawnEndgame', 'rookEndgame', 'queenEndgame', 'knightEndgame', 'bishopEndgame', 'promotion', 'advancedPawn'],
+    goal: 'Activate your king, race passed pawns, and convert rook and pawn endings cleanly.',
+    checklist: 'King activity · Passed pawns · Opposition & races',
+    coachFocus: 'In the endgame your king is a fighting piece — bring it forward and calculate pawn races accurately.',
+    takeaway: 'Activate your king early and escort passed pawns — precision decides endgames.',
+    lesson: { id: 'u17-l01', title: 'The Rule of the Square' },
+    drillCat: 'endgame',
+    puzzleThemes: ['endgame', 'rookEndgame', 'pawnEndgame', 'advancedPawn', 'promotion', 'bishopEndgame', 'knightEndgame', 'zugzwang'],
   },
 ];
 
+// Curated concrete chess situations for targeted pattern training
+export const SITUATION_LIBRARY = [
+  // Piece Safety
+  { key: 'hangingPiece', title: 'Spot Hanging Pieces', catId: 'hanging', cue: 'Scan every undefended piece on the board', intro: 'Pieces get left loose all the time in real games. Spot the unprotected target and win material cleanly.', takeaway: 'Scanning loose pieces for both sides immediately eliminates most free-piece blunders.' },
+  { key: 'capturingDefender', title: 'Removing the Defender', catId: 'hanging', cue: 'Spot the piece doing all the defending', intro: 'When a target looks protected, check if you can simply eliminate its guardian first.', takeaway: 'A piece defended once is only as safe as its defender.' },
+  { key: 'trappedPiece', title: 'Trapped Pieces', catId: 'hanging', cue: 'Count escape squares before it is too late', intro: 'Notice when a piece has run out of safe retreats — seal the exit and win it.', takeaway: 'Always count a piece’s retreat squares before pushing it deep into enemy territory.' },
+  // Defense & King Safety
+  { key: 'defensiveMove', title: 'Finding the Only Defense', catId: 'defense', cue: 'Name their threat, then stop it cleanly', intro: 'You are under pressure here! Pause, spot your opponent’s exact threat, and find the move that holds everything together.', takeaway: 'Great defenders stay calm, identify the real threat, and counter it directly.' },
+  { key: 'exposedKing', title: 'Exposed King & Shelter', catId: 'defense', cue: 'Notice open lines pointing at the king', intro: 'A king without healthy pawn cover is always vulnerable. Look closely at the open lines around the king.', takeaway: 'Keep pawns intact around your castled king — and punish opponents who tear open theirs.' },
+  { key: 'equality', title: 'Saving Tough Positions', catId: 'defense', cue: 'Look for counterplay, trades, or perpetuals', intro: 'Even when things look dicey, there is a resourceful move that saves the game. Find the lifesaver!', takeaway: 'Never panic in a worse spot — active counterplay and tactical resources save half-points.' },
+  // Tactics
+  { key: 'fork', title: 'Forks & Double Attacks', catId: 'tactics', cue: 'One move hitting two loose targets', intro: 'Look for a square where one piece attacks two enemy targets at once — especially checks paired with loose pieces.', takeaway: 'Loose pieces and exposed kings are magnets for knight, queen, and pawn forks.' },
+  { key: 'pin', title: 'Pins & Pressure', catId: 'tactics', cue: 'Check lines with two pieces in a row', intro: 'Spot the piece frozen in front of its king or queen — pile pressure onto it or exploit what it can no longer guard.', takeaway: 'A pinned piece is only an illusion of a defender.' },
+  { key: 'skewer', title: 'Skewers & X-Rays', catId: 'tactics', cue: 'Hit the big piece in front to win the one behind', intro: 'Look along ranks, files, and diagonals for a valuable piece lined up in front of another target.', takeaway: 'Checks along open files and diagonals frequently skewer a rook or queen behind the king.' },
+  { key: 'discoveredAttack', title: 'Discovered Attacks', catId: 'tactics', cue: 'Move the front piece to unleash the one behind', intro: 'You have a hidden battery ready to fire — move the front piece with maximum tempo to unmask the attack.', takeaway: 'When a front piece moves with check or threat, the hidden piece behind it strikes for free.' },
+  { key: 'deflection', title: 'Deflection & Overloading', catId: 'tactics', cue: 'Pull an overworked defender off its post', intro: 'One enemy piece is trying to do two jobs at once. Lure it away so the other square collapses!', takeaway: 'Overloaded defenders snap as soon as you force them to choose between two duties.' },
+  // Finishing & Checkmates
+  { key: 'backRankMate', title: 'Back-Rank Danger', catId: 'finishing', cue: 'Is the king boxed behind its own pawns?', intro: 'Watch that back rank! A king trapped behind its pawn wall is one heavy-piece check away from mate.', takeaway: 'Make loft (h3/h6) in quiet moments, and always check back-rank tactics before moving your rooks.' },
+  { key: 'mateIn2', title: '2-Move Mating Nets', catId: 'finishing', cue: 'Check forcing moves that seal escape squares', intro: 'There is a forced checkmate in two moves here. Look at every forcing check and see where the king can run.', takeaway: 'Calculate every check to the end — the quietest first check is often the lethal one.' },
+  { key: 'kingsideAttack', title: 'Kingside Attacks', catId: 'finishing', cue: 'Bring pieces toward the castled king', intro: 'Aim your pieces at the castled king and look for a forcing breakthrough before defenders arrive.', takeaway: 'Count attackers vs defenders around the castled king — when you outnumber them, strike!' },
+  // Openings
+  { key: 'opening', title: 'Opening Traps & Tactics', catId: 'opening', cue: 'Punish uncastled kings & early grabs', intro: 'A sharp opening position where one side got careless. Use development and forcing moves to punish it.', takeaway: 'Every extra tempo in the opening creates tactical chances against an uncastled king.' },
+  { key: 'attackingF2F7', title: 'The Weak f2 / f7 Square', catId: 'opening', cue: 'Only the king guards f2 and f7 at the start', intro: 'The f2 and f7 squares start defended only by the king. Spot the tactical strike built around that weakness!', takeaway: 'Guard f2/f7 carefully in the opening, and punish opponents who leave it exposed.' },
+  // Middlegame
+  { key: 'intermezzo', title: 'In-Between Moves', catId: 'middlegame', cue: 'Check before recapturing automatically', intro: 'Resist the automatic recapture! Look for a sharp in-between check or threat that changes everything.', takeaway: 'Before recapturing, always pause one second to ask: do I have a stronger in-between move?' },
+  { key: 'quietMove', title: 'Quiet Killer Moves', catId: 'middlegame', cue: 'Calm moves that create an unstoppable threat', intro: 'The winning move here is not a flashy check — find the quiet move your opponent simply cannot answer.', takeaway: 'Not every decisive tactic starts with a check; quiet moves that trap or threaten mate are deadly.' },
+  // Endgames
+  { key: 'rookEndgame', title: 'Rook Endgames', catId: 'endgame', cue: 'Keep rooks active & behind passed pawns', intro: 'Rook endgames are the most common endings in chess. Find the active move that seizes control.', takeaway: 'In rook endgames, rook activity and cutting off the enemy king outweigh an extra pawn.' },
+  { key: 'pawnEndgame', title: 'King & Pawn Endings', catId: 'endgame', cue: 'Opposition, key squares & pawn races', intro: 'Every single tempo counts in a king-and-pawn ending. Calculate precisely and fight for key squares.', takeaway: 'In pawn endgames, calculate cleanly — one tempo decides who queens first.' },
+  { key: 'advancedPawn', title: 'Passed Pawns & Promotion', catId: 'endgame', cue: 'Push and escort your passer to glory', intro: 'A far-advanced pawn ties down the entire enemy army. Find the crisp way to force it through!', takeaway: 'Passed pawns must be pushed — use tactics to clear their promotion square.' },
+];
+
 const CAT_BY_ID = Object.fromEntries(WEAKNESS_CATEGORIES.map((c) => [c.id, c]));
+const SIT_BY_KEY = Object.fromEntries(SITUATION_LIBRARY.map((s) => [s.key, s]));
+const LEGACY_CAT_MAP = { misses: 'finishing' };
 const META_THEMES = new Set(['short', 'long', 'veryLong', 'oneMove', 'opening', 'middlegame', 'endgame', 'advantage', 'crushing', 'equality', 'master', 'masterVsMaster', 'superGM', 'mix', 'playerOfTheWeek']);
+
+const DIFF_OFFSETS = { easier: -150, normal: 0, harder: 200 };
+const DIFF_LABELS = { easier: 'Easier', normal: 'My Level', harder: 'Challenge' };
+
+function normalizeCatId(id) {
+  if (!id) return 'hanging';
+  const mapped = LEGACY_CAT_MAP[id] || id;
+  return CAT_BY_ID[mapped] ? mapped : 'hanging';
+}
 
 function nonPawnMaterial(fen) {
   let n = 0;
@@ -100,7 +181,39 @@ function moveNumOf(startFen, ply) {
   return full + Math.floor((ply - 1 + (startBlack ? 1 : 0)) / 2);
 }
 
-/** Classify a reviewed player mistake into one of the 6 improvement categories. */
+function clampR(r) { return Math.max(400, Math.min(3000, Math.round(r))); }
+
+function targetTrainingRating(diff = 'normal') {
+  const pz = store.get('puzzles.rating')?.r || null;
+  const est = estimateStrength();
+  const coachR = store.get('coach.playRating') || null;
+  const base = pz || est || coachR || 900;
+  return clampR(base + (DIFF_OFFSETS[diff] || 0));
+}
+
+function matchOpeningFromManifest(name, man) {
+  if (!name || !man?.openings?.length) return null;
+  const norm = String(name).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  if (!norm) return null;
+  // Exact or prefix match against the 40 opening puzzle shards
+  let best = null;
+  for (const op of man.openings) {
+    const opNorm = op.name.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+    if (norm === opNorm || norm.startsWith(opNorm) || opNorm.startsWith(norm.split(' ')[0] + ' ' + (norm.split(' ')[1] || ''))) {
+      if (!best || opNorm.length > best.len) best = { ...op, len: opNorm.length };
+    }
+  }
+  if (best) return { slug: best.slug, name: best.name };
+  // Fuzzy keyword match for main families (e.g. "Sicilian", "Italian", "French", "Caro-Kann", "Ruy Lopez")
+  const head = norm.split(' ')[0];
+  if (head.length >= 4) {
+    const hit = man.openings.find((op) => op.slug.startsWith(head));
+    if (hit) return { slug: hit.slug, name: hit.name };
+  }
+  return null;
+}
+
+/** Classify a reviewed player mistake into one of the 7 improvement areas + concrete motif tags. */
 export function categorizeMistake(m, startFen = START_FEN) {
   const ply = plyOfFen(m.fenBefore);
   const npm = nonPawnMaterial(m.fenBefore);
@@ -113,39 +226,68 @@ export function categorizeMistake(m, startFen = START_FEN) {
   })();
   const allMotifs = [...new Set([...bestMotifs, ...replyMotifs])];
 
-  // Check for hanging pieces / dropped material first
+  // Enrich motif tags from text cues so pattern radar catches concrete themes
+  const tags = new Set(allMotifs);
+  if (/back[- ]?rank/i.test(text) || allMotifs.includes('backRankMate')) tags.add('backRankMate');
+  if (/\bfork\b/i.test(text)) tags.add('fork');
+  if (/\bpin(s|ned|ning)?\b/i.test(text)) tags.add('pin');
+  if (/\bskewer\b/i.test(text)) tags.add('skewer');
+  if (/\bdiscovered\b/i.test(text)) tags.add('discoveredAttack');
+  if (/\bdeflect|overload/i.test(text)) tags.add('deflection');
+  if (/\btrapped\b/i.test(text)) tags.add('trappedPiece');
+  if (/\b(f2|f7)\b/i.test(text) && ply < 18) tags.add('attackingF2F7');
+  if (/\b(defend|threat|mate threat|exposed king|king safety|checkmate on)\b/i.test(text)) tags.add('defensiveMove');
+  if (/\bpromot/i.test(text) || allMotifs.includes('promotion')) tags.add('advancedPawn');
+
   let hung = false;
   try {
     const hList = detectHanging(m.fenAfter, m.color);
     if (hList?.length) hung = true;
   } catch { /* ignore */ }
+  if (hung || /\b(hangs|hanging|undefended|unprotected|free piece|loses the)\b/i.test(text)) {
+    tags.add('hangingPiece');
+  }
 
-  if (m.kind === 'miss' || allMotifs.some((t) => /mate/i.test(t)) || /checkmate|missed.*mate|missed.*chance|punish/i.test(text)) {
-    return { category: 'misses', tags: allMotifs };
+  // Determine primary skill area
+  if (m.kind === 'miss' || bestMotifs.some((t) => /mate/i.test(t)) || /missed.*mate|missed.*chance|could have.*mate|punish/i.test(text)) {
+    if (!tags.has('backRankMate')) tags.add('mateIn2');
+    return { category: 'finishing', tags: [...tags] };
+  }
+  if (replyMotifs.some((t) => /mate/i.test(t)) || /walks.*into.*mate|allows.*checkmate|back[- ]?rank|exposed king|ignores.*threat/i.test(text)) {
+    tags.add('defensiveMove');
+    return { category: 'defense', tags: [...tags] };
   }
   if (allMotifs.some((t) => ['fork', 'pin', 'skewer', 'discoveredAttack', 'deflection'].includes(t)) || /\b(fork|pin|skewer|discovered|double attack)\b/i.test(text)) {
-    return { category: 'tactics', tags: allMotifs };
+    return { category: 'tactics', tags: [...tags] };
   }
-  if (hung || allMotifs.includes('hangingPiece') || /\b(hangs|hanging|undefended|blunders|loses the|free piece)\b/i.test(text)) {
-    return { category: 'hanging', tags: [...new Set(['hangingPiece', ...allMotifs])] };
+  if (hung || allMotifs.includes('hangingPiece') || /\b(hangs|hanging|undefended|unprotected|blunders|loses the|free piece)\b/i.test(text)) {
+    return { category: 'hanging', tags: [...tags] };
   }
   if (npm <= 22 || allMotifs.includes('promotion')) {
-    return { category: 'endgame', tags: allMotifs };
+    tags.add('endgame');
+    return { category: 'endgame', tags: [...tags] };
   }
   if (ply < 18 && startFen === START_FEN) {
-    return { category: 'opening', tags: allMotifs };
+    tags.add('opening');
+    return { category: 'opening', tags: [...tags] };
   }
-  return { category: m.kind === 'blunder' ? 'hanging' : 'middlegame', tags: allMotifs };
+  if (m.kind === 'blunder') {
+    tags.add('defensiveMove');
+    return { category: 'defense', tags: [...tags] };
+  }
+  tags.add('middlegame');
+  return { category: 'middlegame', tags: [...tags] };
 }
 
 /**
- * Extract the player's key mistakes (blunder / mistake / miss) from a full reviewGame() result
- * and merge them into store `coach.mistakes` without losing existing fix counts.
+ * Extract mistake patterns from a full reviewGame() result and record them into
+ * `coach.mistakes` for Weakness Lab's pattern diagnosis engine.
  */
 export function recordMistakesFromReview(game, rv) {
   if (!game?.id || !rv?.moves?.length) return 0;
   const me = colorCode(game.color);
   const startFen = game.startFen || START_FEN;
+  const openingName = rv.opening?.name || game.review?.opening?.name || game.from || null;
   const bad = rv.moves
     .filter((m) => m.color === me && ['blunder', 'mistake', 'miss'].includes(m.kind) && m.best?.uci && m.best.uci !== m.uci)
     .sort((a, b) => (b.wpLoss || 0) - (a.wpLoss || 0))
@@ -156,7 +298,6 @@ export function recordMistakesFromReview(game, rv) {
     return 0;
   }
 
-  // Reconstruct previous move [from, to] for clean board highlight
   const prevMoves = new Map();
   const c = new Chess(startFen);
   let last = null;
@@ -183,6 +324,7 @@ export function recordMistakesFromReview(game, rv) {
         ply: m.ply,
         moveNum: moveNumOf(startFen, m.ply),
         oppName: game.opp?.name || 'Opponent',
+        openingName,
         gameMode: game.mode || 'bot',
         gameDate: game.ms || Date.now(),
         color: me,
@@ -205,11 +347,10 @@ export function recordMistakesFromReview(game, rv) {
       };
       if (!existing) added++;
     }
-    // Cap at 160 most relevant entries (prefer unfixed + recent)
     const entries = Object.values(map);
-    if (entries.length > 160) {
-      entries.sort((a, b) => (a.fixed >= 2 ? 1 : 0) - (b.fixed >= 2 ? 1 : 0) || (b.gameDate || 0) - (a.gameDate || 0));
-      return Object.fromEntries(entries.slice(0, 160).map((e) => [e.id, e]));
+    if (entries.length > 180) {
+      entries.sort((a, b) => (b.gameDate || 0) - (a.gameDate || 0));
+      return Object.fromEntries(entries.slice(0, 180).map((e) => [e.id, e]));
     }
     return map;
   });
@@ -217,14 +358,22 @@ export function recordMistakesFromReview(game, rv) {
   return added;
 }
 
-// ------------------------------------------------------------------ diagnostics
+// ------------------------------------------------------------------ pattern diagnosis
 
 function allMistakes() {
-  const games = new Set((store.get('games') || []).map((g) => g.id));
+  const gamesById = new Map((store.get('games') || []).map((g) => [g.id, g]));
   const map = store.get('coach.mistakes') || {};
   return Object.values(map)
-    .filter((m) => m && m.fenBefore && m.bestUci && (!m.gameId || games.has(m.gameId)))
-    .sort((a, b) => (a.fixed >= 2 ? 1 : 0) - (b.fixed >= 2 ? 1 : 0) || (b.gameDate || 0) - (a.gameDate || 0));
+    .filter((m) => m && m.fenBefore && m.bestUci && (!m.gameId || gamesById.has(m.gameId)))
+    .map((m) => {
+      const g = m.gameId ? gamesById.get(m.gameId) : null;
+      return {
+        ...m,
+        category: normalizeCatId(m.category),
+        openingName: m.openingName || g?.review?.opening?.name || g?.from || null,
+      };
+    })
+    .sort((a, b) => (b.gameDate || 0) - (a.gameDate || 0));
 }
 
 function unreviewedGames() {
@@ -233,52 +382,138 @@ function unreviewedGames() {
   return games.filter((g) => (g.moves?.length || 0) >= 6 && !scanned[g.id]);
 }
 
+function labStatsFor(key) {
+  const s = (store.get('coach.weaknessStats') || {})[key];
+  if (!s || !s.tried) return { tried: 0, solved: 0, pct: null };
+  return { tried: s.tried, solved: s.solved || 0, pct: Math.round(((s.solved || 0) / s.tried) * 100) };
+}
+
 function buildDiagnostics(man) {
   const mistakes = allMistakes();
   const themeStats = store.get('puzzles.themes') || {};
   const games = store.get('games') || [];
+  const validThemes = new Set((man?.themes || []).map((t) => t.key));
   const themeMap = Object.fromEntries((man?.themes || []).map((t) => [t.key, t]));
 
-  // Weak individual puzzle themes
-  const weakThemes = Object.entries(themeStats)
-    .filter(([k, v]) => !META_THEMES.has(k) && Array.isArray(v) && v[0] >= 2)
-    .map(([key, [attempts, solved]]) => ({
-      key,
-      name: themeMap[key]?.name || key.replace(/([A-Z])/g, ' $1').replace(/^./, (c) => c.toUpperCase()),
-      desc: themeMap[key]?.description || '',
-      attempts,
-      solved,
-      acc: Math.round((solved / attempts) * 100),
-    }))
-    .sort((a, b) => a.acc - b.acc || b.attempts - a.attempts);
-
-  // Category scores
-  const categories = WEAKNESS_CATEGORIES.map((cat) => {
-    const catMistakes = mistakes.filter((m) => m.category === cat.id);
-    const unfixed = catMistakes.filter((m) => (m.fixed || 0) < 2);
-    let pAttempts = 0;
-    let pSolved = 0;
-    const matchedThemes = [];
-    for (const tk of cat.puzzleThemes) {
-      const v = themeStats[tk];
-      if (Array.isArray(v) && v[0] > 0) {
-        pAttempts += v[0];
-        pSolved += v[1];
-        matchedThemes.push({ key: tk, name: themeMap[tk]?.name || tk, acc: Math.round((v[1] / v[0]) * 100), attempts: v[0] });
+  // Count how many times each concrete motif/theme showed up in your actual games
+  const gameMotifCounts = new Map();
+  const gameOpeningCounts = new Map();
+  for (const m of mistakes) {
+    const tags = Array.isArray(m.tags) && m.tags.length ? m.tags : [CAT_BY_ID[m.category]?.puzzleThemes?.[0]].filter(Boolean);
+    const seenForMistake = new Set();
+    for (const rawTag of tags) {
+      // Map internal motif tags to real Lichess puzzle theme keys
+      const key = rawTag === 'mateThreat' ? 'mateIn2'
+        : rawTag === 'promotion' ? 'advancedPawn'
+        : rawTag;
+      if (validThemes.has(key) && !seenForMistake.has(key)) {
+        seenForMistake.add(key);
+        gameMotifCounts.set(key, (gameMotifCounts.get(key) || 0) + 1);
       }
     }
-    const pAcc = pAttempts > 0 ? Math.round((pSolved / pAttempts) * 100) : null;
-    // Priority score: unfixed game mistakes weigh heavily, plus low puzzle accuracy
-    const priority = unfixed.length * 14 + (pAcc != null && pAttempts >= 3 ? Math.max(0, 78 - pAcc) * 0.7 : 0);
+    if (m.openingName && (m.ply || 0) <= 22) {
+      const matched = matchOpeningFromManifest(m.openingName, man);
+      if (matched) {
+        const cur = gameOpeningCounts.get(matched.slug) || { ...matched, count: 0 };
+        cur.count++;
+        gameOpeningCounts.set(matched.slug, cur);
+      }
+    }
+  }
+
+  // Build recurring blindspots radar: combines game motif counts + weak puzzle themes + trouble openings
+  const blindspots = [];
+  const candidateThemeKeys = new Set([
+    ...gameMotifCounts.keys(),
+    ...Object.keys(themeStats).filter((k) => !META_THEMES.has(k) && validThemes.has(k)),
+  ]);
+
+  for (const key of candidateThemeKeys) {
+    if (!validThemes.has(key) || META_THEMES.has(key)) continue;
+    const gCount = gameMotifCounts.get(key) || 0;
+    const pStat = themeStats[key];
+    const pAttempts = Array.isArray(pStat) ? pStat[0] : 0;
+    const pSolved = Array.isArray(pStat) ? pStat[1] : 0;
+    const pAcc = pAttempts >= 2 ? Math.round((pSolved / pAttempts) * 100) : null;
+    if (gCount === 0 && (pAcc == null || pAcc >= 78)) continue;
+
+    const sit = SIT_BY_KEY[key];
+    const cat = sit ? CAT_BY_ID[sit.catId] : (WEAKNESS_CATEGORIES.find((c) => c.puzzleThemes.includes(key)) || WEAKNESS_CATEGORIES[2]);
+    const lab = labStatsFor(`theme:${key}`);
+    const score = gCount * 22 + (pAcc != null ? Math.max(0, 82 - pAcc) * 0.9 : 0) - (lab.pct != null && lab.tried >= 4 && lab.pct >= 80 ? 18 : 0);
+    if (score <= 0) continue;
+
+    const evidence = [];
+    if (gCount > 0) evidence.push(`${gCount}× in your games`);
+    if (pAcc != null) evidence.push(`${pAcc}% puzzle accuracy`);
+    blindspots.push({
+      kind: 'theme',
+      id: `theme:${key}`,
+      key,
+      title: sit?.title || themeMap[key]?.name || key,
+      cue: sit?.cue || themeMap[key]?.description || cat.goal,
+      catId: cat.id,
+      icon: cat.icon,
+      gCount,
+      pAcc,
+      lab,
+      evidence: evidence.join(' · '),
+      score,
+    });
+  }
+
+  // Add trouble openings matched to real opening puzzle shards
+  for (const op of gameOpeningCounts.values()) {
+    const lab = labStatsFor(`opening:${op.slug}`);
+    blindspots.push({
+      kind: 'opening',
+      id: `opening:${op.slug}`,
+      slug: op.slug,
+      title: `${op.name} Situations`,
+      cue: `Fresh tactical & positional spots in the ${op.name}`,
+      catId: 'opening',
+      icon: 'book',
+      gCount: op.count,
+      pAcc: null,
+      lab,
+      evidence: `${op.count} early slip${op.count === 1 ? '' : 's'} in your games`,
+      score: op.count * 20 - (lab.pct != null && lab.tried >= 4 && lab.pct >= 80 ? 15 : 0),
+    });
+  }
+  blindspots.sort((a, b) => b.score - a.score);
+
+  // Rank the 7 core skill areas
+  const categories = WEAKNESS_CATEGORIES.map((cat) => {
+    const catMistakes = mistakes.filter((m) => m.category === cat.id);
+    let pAttempts = 0;
+    let pSolved = 0;
+    const subThemes = [];
+    for (const tk of cat.puzzleThemes) {
+      if (!validThemes.has(tk)) continue;
+      const v = themeStats[tk];
+      const gCnt = gameMotifCounts.get(tk) || 0;
+      const att = Array.isArray(v) ? v[0] : 0;
+      const sol = Array.isArray(v) ? v[1] : 0;
+      if (att > 0) { pAttempts += att; pSolved += sol; }
+      subThemes.push({
+        key: tk,
+        gCnt,
+        acc: att >= 2 ? Math.round((sol / att) * 100) : null,
+        priority: gCnt * 18 + (att >= 2 ? Math.max(0, 80 - Math.round((sol / att) * 100)) : 0),
+      });
+    }
+    subThemes.sort((a, b) => b.priority - a.priority);
+    const pAcc = pAttempts >= 2 ? Math.round((pSolved / pAttempts) * 100) : null;
+    const lab = labStatsFor(`cat:${cat.id}`);
+    const priority = catMistakes.length * 14 + (pAcc != null ? Math.max(0, 80 - pAcc) * 0.75 : 0);
     return {
       ...cat,
-      mistakes: catMistakes,
-      unfixed,
-      fixedCount: catMistakes.length - unfixed.length,
+      gameSlips: catMistakes.length,
       pAttempts,
       pSolved,
       pAcc,
-      matchedThemes: matchedThemes.sort((a, b) => a.acc - b.acc),
+      lab,
+      subThemes,
       priority,
     };
   });
@@ -288,27 +523,27 @@ function buildDiagnostics(man) {
   const totalPuzzles = Object.keys(store.get('puzzles.log') || {}).length;
   const unreviewed = unreviewedGames();
 
-  // Coach plain-language diagnosis
+  // Coach plain-language diagnosis — strictly focused on patterns & fresh similar situations!
   let briefing;
-  if (topFocus.length) {
-    const names = topFocus.map((c) => c.short);
-    const listStr = names.length === 1 ? names[0] : names.length === 2 ? `${names[0]} and ${names[1]}` : `${names[0]}, ${names[1]}, and ${names[2]}`;
+  if (blindspots.length) {
+    const topNames = blindspots.slice(0, 2).map((b) => b.title);
+    const pair = topNames.length === 2 ? `${topNames[0]} and ${topNames[1]}` : topNames[0];
     const srcParts = [];
-    if (mistakes.length) srcParts.push(`${mistakes.length} mistake${mistakes.length === 1 ? '' : 's'} from your games`);
+    if (mistakes.length) srcParts.push(`patterns across ${new Set(mistakes.map((m) => m.gameId)).size} game${new Set(mistakes.map((m) => m.gameId)).size === 1 ? '' : 's'}`);
     if (totalPuzzles) srcParts.push(`${totalPuzzles} puzzles`);
-    const src = srcParts.length ? `Looking at ${srcParts.join(' and ')}, your` : 'Your';
-    briefing = `${src} biggest gains right now are in ${listStr}. Pick a focus area below, or start a guided Coach Focus session — I'll tell you what we're working on before every position.`;
+    const src = srcParts.length ? `From ${srcParts.join(' and ')}, your` : 'Your';
+    briefing = `${src} biggest recurring blindspots are ${pair}. Instead of replaying old games, I'll throw fresh, similar situations at you so these patterns become second nature.`;
+  } else if (topFocus.length) {
+    const names = topFocus.slice(0, 2).map((c) => c.short).join(' and ');
+    briefing = `Your quickest gains right now are in ${names}. Pick any skill area or situation below and I'll drill you on fresh, game-like positions at your level.`;
   } else if (games.length >= 1) {
-    briefing = `You have ${games.length} game${games.length === 1 ? '' : 's'} in your archive ready to scan! Tap Scan archive games so I can pinpoint your exact recurring mistakes and build your personal focus plan.`;
+    briefing = `You have ${games.length} game${games.length === 1 ? '' : 's'} ready to scan for recurring patterns! Tap Scan patterns so I can tailor fresh training situations to the exact spots that trip you up — or jump into any area below right away.`;
   } else {
-    briefing = 'Welcome to your Weakness Lab! As you play games and solve puzzles, I will automatically pinpoint your recurring mistakes here. Until then, pick any category below to train with me step by step.';
+    briefing = "Welcome to your Weakness Lab! As you play games and puzzles, I'll detect the exact patterns that trip you up and build fresh, similar situations to fix them. Pick any skill area or situation below to start training!";
   }
 
-  return { categories, ranked, topFocus, mistakes, weakThemes, games, unreviewed, briefing };
+  return { categories, ranked, topFocus, blindspots, mistakes, games, unreviewed, briefing };
 }
-
-function clampR(r) { return Math.max(400, Math.min(3000, Math.round(r))); }
-function curPuzzleRating() { return store.get('puzzles.rating')?.r || 800; }
 
 // ------------------------------------------------------------------ Hub screen
 
@@ -317,7 +552,7 @@ async function renderWeaknessesHub(root, params, query) {
     return renderTrainer(root, params, query);
   }
 
-  const f = frame(root, { title: 'Improve Weaknesses', back: '/coach', bodyClass: 'wk-hub' });
+  const f = frame(root, { title: 'Weakness Lab', back: '/coach', bodyClass: 'wk-hub' });
   const [man, botsData] = await Promise.all([db.manifest().catch(() => null), getJSON('/data/bots.json')]);
   const coach = botsData?.coach || { name: 'Coach Elias', avatar: '/img/coach.svg' };
 
@@ -326,17 +561,19 @@ async function renderWeaknessesHub(root, params, query) {
   let scanAbort = null;
   let hubPill = null;
   let unsubVoice = null;
+  let sitFilter = 'all';
+  let diff = store.get('coach.weaknessDiff') || 'normal';
 
   const content = h('div', { class: 'wk-content stack' });
   f.body.append(content);
 
-  async function scanArchive(gamesToScan) {
+  async function scanArchiveForPatterns(gamesToScan) {
     if (scanning || !gamesToScan.length) return;
     scanning = true;
     scanAbort = new AbortController();
     const batch = gamesToScan.slice(0, 12);
     const barFill = h('div', { class: 'wk-scan-fill' });
-    const statusText = h('div', { class: 'wk-scan-status' }, `Scanning 1 of ${batch.length} games…`);
+    const statusText = h('div', { class: 'wk-scan-status' }, `Scanning 1 of ${batch.length} games for recurring patterns…`);
     const stopBtn = h('button', {
       class: 'btn btn-ghost',
       onclick: () => { scanAbort?.abort(); },
@@ -345,7 +582,7 @@ async function renderWeaknessesHub(root, params, query) {
       h('div', { class: 'row' },
         h('span', { class: 'spinner' }),
         h('div', { style: { flex: 1, minWidth: 0 } },
-          h('div', { class: 'list-item-title' }, 'Analysing your game archive'),
+          h('div', { class: 'list-item-title' }, 'Detecting your recurring patterns'),
           statusText),
         stopBtn),
       h('div', { class: 'wk-scan-bar' }, barFill));
@@ -357,7 +594,7 @@ async function renderWeaknessesHub(root, params, query) {
       for (let i = 0; i < batch.length; i++) {
         if (dead || scanAbort.signal.aborted) break;
         const g = batch[i];
-        statusText.textContent = `Scanning ${i + 1} of ${batch.length}: vs ${g.opp?.name || 'Opponent'}…`;
+        statusText.textContent = `Checking game ${i + 1} of ${batch.length} (vs ${g.opp?.name || 'Opponent'})…`;
         barFill.style.width = `${Math.round(((i + 0.2) / batch.length) * 100)}%`;
         const rv = await q.run(() => reviewGame({
           moves: g.moves,
@@ -371,7 +608,6 @@ async function renderWeaknessesHub(root, params, query) {
         }));
         if (dead || scanAbort.signal.aborted) break;
         totalFound += recordMistakesFromReview(g, rv);
-        // Also persist lightweight summary if game had no review yet
         if (!g.review) {
           store.update('games', (list) => (list || []).map((x) => (x.id === g.id ? {
             ...x,
@@ -386,7 +622,7 @@ async function renderWeaknessesHub(root, params, query) {
         }
       }
       if (!dead) {
-        toast(totalFound ? `Found ${totalFound} new mistake${totalFound === 1 ? '' : 's'} to train` : 'Archive scan complete — you played cleanly!', { kind: 'good' });
+        toast(totalFound ? `Updated your weakness profile from ${batch.length} game${batch.length === 1 ? '' : 's'}` : 'Pattern scan complete — clean play!', { kind: 'good' });
       }
     } catch (e) {
       if (e?.name !== 'AbortError' && !dead) toast('Scan interrupted', { kind: 'bad' });
@@ -398,23 +634,49 @@ async function renderWeaknessesHub(root, params, query) {
     }
   }
 
+  function masteryBar(lab) {
+    if (!lab || lab.pct == null) return null;
+    return h('div', { class: 'wk-mastery-wrap' },
+      h('div', { class: 'wk-mastery-bar' },
+        h('div', { class: `wk-mastery-fill ${lab.pct >= 75 ? 'good' : lab.pct >= 50 ? 'mid' : 'low'}`, style: { width: `${Math.max(8, lab.pct)}%` } })),
+      h('span', { class: 'wk-mastery-lbl' }, `${lab.pct}% (${lab.solved}/${lab.tried})`));
+  }
+
   function draw() {
     hubPill?.destroy();
     unsubVoice?.();
     const diag = buildDiagnostics(man);
+    const targetR = targetTrainingRating(diff);
 
-    // 1. Coach Diagnostic Hero
-    const coachAv = avatar(coach.avatar, 58);
+    // 1. Coach Diagnostic Hero + Difficulty + Primary Fresh-Situations CTA
+    const coachAv = avatar(coach.avatar, 56);
     hubPill = coachVoicePill({ voice, store, getText: () => diag.briefing, label: 'Coach Elias' });
     unsubVoice = voice.subscribe((st) => coachAv.classList.toggle('speaking', st.speaking && st.text === diag.briefing));
-    const focusPills = diag.topFocus.length
-      ? h('div', { class: 'wk-focus-pills' },
-          h('span', { class: 'wk-focus-lbl' }, 'Top focus:'),
-          ...diag.topFocus.map((c) => h('button', {
-            class: 'chip active',
-            onclick: () => navigate(buildPath('/coach/weaknesses/train', { cat: c.id })),
-          }, c.short)))
-      : null;
+
+    const diffRow = h('div', { class: 'wk-diff-row' },
+      h('span', { class: 'wk-focus-lbl' }, `Level ~${targetR}`),
+      segmented([
+        { value: 'easier', label: 'Easier' },
+        { value: 'normal', label: 'My Level' },
+        { value: 'harder', label: 'Challenge' },
+      ], diff, (v) => {
+        diff = v;
+        store.set('coach.weaknessDiff', v);
+        draw();
+      }));
+
+    const focusLabel = diag.blindspots.length
+      ? `Train Similar Situations (${diag.blindspots.slice(0, 2).map((b) => b.title.split(' ')[0]).join(' & ')})`
+      : diag.topFocus.length
+        ? `Train Similar Situations (${diag.topFocus.slice(0, 2).map((c) => c.short).join(' & ')})`
+        : 'Start Guided Situation Drill';
+
+    const scanStrip = diag.unreviewed.length ? h('div', { class: 'wk-sync-strip' },
+      h('span', { class: 'wk-sync-text' }, `${diag.unreviewed.length} new game${diag.unreviewed.length === 1 ? '' : 's'} not scanned for patterns yet`),
+      h('button', {
+        class: 'btn btn-secondary btn-sm',
+        onclick: () => scanArchiveForPatterns(diag.unreviewed),
+      }, icon('search', 14), 'Scan patterns')) : null;
 
     const hero = h('div', { class: 'card wk-hero', dataset: { coachInline: '1' } },
       h('div', { class: 'wk-hero-top' },
@@ -422,50 +684,43 @@ async function renderWeaknessesHub(root, params, query) {
         h('div', { class: 'wk-hero-body' },
           hubPill.el,
           h('div', { class: 'wk-hero-text' }, formatCoachText(diag.briefing)))),
-      focusPills,
+      diffRow,
       h('button', {
         class: 'btn btn-primary btn-block',
-        onclick: () => navigate(buildPath('/coach/weaknesses/train', { cat: 'focus' })),
-      }, icon('target', 19), h('span', diag.topFocus.length ? `Start Coach Focus (${diag.topFocus.map((c) => c.short).slice(0, 2).join(' & ')})` : 'Start Guided Weakness Session')));
+        onclick: () => navigate(buildPath('/coach/weaknesses/train', { cat: 'focus', diff })),
+      }, icon('target', 19), h('span', focusLabel)),
+      scanStrip);
 
-    // 2. Game Archive Mistakes Card
-    const fixedTotal = diag.mistakes.filter((m) => (m.fixed || 0) >= 2).length;
-    const unfixedTotal = diag.mistakes.length - fixedTotal;
-    const archiveCard = h('div', { class: 'card wk-archive-card' },
-      h('div', { class: 'wk-archive-row' },
-        h('div', { style: { flex: 1, minWidth: 0 } },
-          h('div', { class: 'home-card-kicker' }, 'From your game archive'),
-          h('div', { class: 'list-item-title' },
-            diag.mistakes.length
-              ? `${unfixedTotal} mistake${unfixedTotal === 1 ? '' : 's'} to fix · ${fixedTotal} mastered`
-              : diag.games.length ? `${diag.games.length} saved game${diag.games.length === 1 ? '' : 's'} in archive` : 'No archived games yet'),
-          h('div', { class: 'list-item-sub' },
-            diag.unreviewed.length
-              ? `${diag.unreviewed.length} game${diag.unreviewed.length === 1 ? '' : 's'} not yet scanned for mistakes.`
-              : diag.games.length ? 'All saved games scanned into your mistake bank.' : 'Play Coach, Bots, or a Friend and your mistakes will appear here.')),
-        diag.mistakes.length ? progressRing(Math.round((fixedTotal / diag.mistakes.length) * 100), 48) : null),
-      h('div', { class: 'wk-archive-btns' },
-        diag.unreviewed.length
-          ? h('button', { class: 'btn btn-secondary', style: { flex: 1 }, onclick: () => scanArchive(diag.unreviewed) },
-              icon('search', 16), `Scan ${Math.min(12, diag.unreviewed.length)} game${diag.unreviewed.length === 1 ? '' : 's'}`)
-          : null,
-        unfixedTotal > 0
-          ? h('button', { class: 'btn btn-primary', style: { flex: 1 }, onclick: () => navigate(buildPath('/coach/weaknesses/train', { cat: 'archive' })) },
-              icon('play', 16), `Fix ${Math.min(8, unfixedTotal)} game mistake${Math.min(8, unfixedTotal) === 1 ? '' : 's'}`)
-          : null,
-        h('a', { class: 'btn btn-ghost', href: '#/me/games' }, 'Archive')));
+    // 2. Your Recurring Blindspots (Pattern Radar -> Fresh similar situations!)
+    const radarSection = diag.blindspots.length ? [
+      h('div', { class: 'section-title' }, 'Your recurring blindspots'),
+      h('div', { class: 'wk-radar-grid' }, diag.blindspots.slice(0, 6).map((b) => h('button', {
+        class: 'card wk-radar-card',
+        onclick: () => navigate(buildPath('/coach/weaknesses/train', b.kind === 'opening'
+          ? { opening: b.slug, diff }
+          : { theme: b.key, diff })),
+      },
+      h('div', { class: 'wk-radar-top' },
+        h('span', { class: 'wk-cat-icon priority' }, icon(b.icon, 18)),
+        h('div', { class: 'wk-cat-main' },
+          h('div', { class: 'wk-cat-title' }, b.title),
+          h('div', { class: 'wk-radar-ev' }, b.evidence)),
+        h('span', { class: 'list-item-chevron' }, icon('chevron', 16))),
+      h('div', { class: 'wk-cat-goal' }, b.cue),
+      masteryBar(b.lab)))),
+    ] : [];
 
-    // 3. 6 Clear Improvement Categories
+    // 3. 7 Core Skill Areas (Train similar situations by area)
     const catCards = diag.ranked.map((c) => {
-      const statsParts = [];
-      if (c.unfixed.length) statsParts.push(`${c.unfixed.length} game mistake${c.unfixed.length === 1 ? '' : 's'}`);
-      else if (c.mistakes.length) statsParts.push(`${c.mistakes.length} fixed`);
-      if (c.pAcc != null) statsParts.push(`${c.pAcc}% puzzle accuracy`);
-      if (!statsParts.length) statsParts.push('Guided Coach drills + puzzles');
+      const meta = [];
+      if (c.gameSlips) meta.push(`${c.gameSlips} pattern hit${c.gameSlips === 1 ? '' : 's'} in games`);
+      if (c.pAcc != null) meta.push(`${c.pAcc}% puzzle acc`);
+      if (c.lab?.tried) meta.push(`Lab: ${c.lab.solved}/${c.lab.tried}`);
+      if (!meta.length) meta.push('Fresh guided situations');
       const isTop = diag.topFocus.some((t) => t.id === c.id);
       return h('button', {
         class: `card wk-cat-card${isTop ? ' priority' : ''}`,
-        onclick: () => navigate(buildPath('/coach/weaknesses/train', { cat: c.id })),
+        onclick: () => navigate(buildPath('/coach/weaknesses/train', { cat: c.id, diff })),
       },
       h('span', { class: `wk-cat-icon${isTop ? ' priority' : ''}` }, icon(c.icon, 20)),
       h('div', { class: 'wk-cat-main' },
@@ -473,50 +728,69 @@ async function renderWeaknessesHub(root, params, query) {
           h('span', { class: 'wk-cat-title' }, c.title),
           isTop ? h('span', { class: 'wk-priority-pill' }, 'Focus') : null),
         h('div', { class: 'wk-cat-goal' }, c.goal),
-        h('div', { class: 'wk-cat-meta' }, statsParts.join(' · '))),
+        h('div', { class: 'wk-cat-meta' }, meta.join(' · ')),
+        masteryBar(c.lab)),
       h('span', { class: 'list-item-chevron' }, icon('chevron', 18)));
     });
 
-    // 4. Recent unfixed mistakes from your actual games
-    const recentUnfixed = diag.mistakes.filter((m) => (m.fixed || 0) < 2).slice(0, 6);
-    const recentSection = recentUnfixed.length ? [
-      h('div', { class: 'section-title' }, 'Specific mistakes from your games'),
-      h('div', { class: 'list' }, recentUnfixed.map((m) => {
-        const cat = CAT_BY_ID[m.category] || WEAKNESS_CATEGORIES[0];
-        const k = CLASSIFICATIONS[m.kind];
-        return h('button', {
-          class: 'list-item wk-mistake-row',
-          onclick: () => navigate(buildPath('/coach/weaknesses/train', { mistake: m.id })),
-        },
-        miniBoard(m.fenBefore, { orientation: m.color === 'w' ? 'white' : 'black', size: 56, lastMove: m.lastMove }),
-        h('div', { class: 'wk-cat-main' },
-          h('div', { class: 'list-item-title' }, `Move ${m.moveNum} vs ${m.oppName}`, ' ', h('span', { class: 'wk-kind-tag', style: { color: k?.color } }, `${m.playedSan} (${k?.label || m.kind})`)),
-          h('div', { class: 'list-item-sub' }, `${cat.short} · Better was ${m.bestSan}`)),
-        h('span', { class: 'list-item-chevron' }, icon('chevron', 18)));
-      })),
-    ] : [];
+    // 4. Situation Library (pick any specific chess situation on demand!)
+    const filterTabs = [
+      { id: 'all', label: 'All' },
+      { id: 'hanging', label: 'Safety' },
+      { id: 'defense', label: 'Defense' },
+      { id: 'tactics', label: 'Tactics' },
+      { id: 'finishing', label: 'Mates' },
+      { id: 'opening', label: 'Openings' },
+      { id: 'middlegame', label: 'Middlegame' },
+      { id: 'endgame', label: 'Endgame' },
+    ];
+    const filteredSits = sitFilter === 'all'
+      ? SITUATION_LIBRARY
+      : SITUATION_LIBRARY.filter((s) => s.catId === sitFilter);
 
-    // 5. Weakest puzzle themes with concrete accuracy bars
-    const weakThemeSection = diag.weakThemes.length ? [
-      h('div', { class: 'section-title' }, 'Your weakest puzzle themes'),
-      h('div', { class: 'list' }, diag.weakThemes.slice(0, 8).map((t) => h('button', {
+    const sitFilterBar = h('div', { class: 'wk-sit-filters' }, filterTabs.map((t) => h('button', {
+      class: `chip${sitFilter === t.id ? ' active' : ''}`,
+      onclick: () => { sitFilter = t.id; draw(); },
+    }, t.label)));
+
+    const sitRows = h('div', { class: 'list' }, filteredSits.map((s) => {
+      const cat = CAT_BY_ID[s.catId] || WEAKNESS_CATEGORIES[0];
+      const lab = labStatsFor(`theme:${s.key}`);
+      const pStat = (store.get('puzzles.themes') || {})[s.key];
+      const pAcc = Array.isArray(pStat) && pStat[0] >= 2 ? Math.round((pStat[1] / pStat[0]) * 100) : null;
+      return h('button', {
         class: 'list-item wk-theme-row',
-        onclick: () => navigate(buildPath('/coach/weaknesses/train', { theme: t.key })),
+        onclick: () => navigate(buildPath('/coach/weaknesses/train', { theme: s.key, diff })),
       },
+      h('span', { class: 'wk-cat-icon' }, icon(cat.icon, 17)),
       h('div', { class: 'wk-cat-main' },
-        h('div', { class: 'list-item-title' }, t.name),
-        h('div', { class: 'list-item-sub' }, t.desc || `${t.solved}/${t.attempts} solved`)),
-      h('span', { class: `wk-acc-badge ${t.acc < 50 ? 'low' : t.acc < 75 ? 'mid' : 'good'}` }, `${t.acc}%`),
-      h('span', { class: 'list-item-chevron' }, icon('chevron', 18))))),
-    ] : [];
+        h('div', { class: 'list-item-title' }, s.title),
+        h('div', { class: 'list-item-sub' }, s.cue)),
+      lab.pct != null
+        ? h('span', { class: `wk-acc-badge ${lab.pct < 55 ? 'low' : lab.pct < 80 ? 'mid' : 'good'}` }, `${lab.pct}%`)
+        : pAcc != null
+          ? h('span', { class: `wk-acc-badge ${pAcc < 55 ? 'low' : pAcc < 80 ? 'mid' : 'good'}` }, `${pAcc}%`)
+          : null,
+      h('span', { class: 'list-item-chevron' }, icon('chevron', 16)));
+    }));
+
+    // 5. Clear separation from Game Review
+    const reviewFooter = h('a', { class: 'card wk-review-note tap', href: '#/me/games' },
+      h('span', { class: 'wk-cat-icon' }, icon('analysis', 18)),
+      h('div', { class: 'wk-cat-main' },
+        h('div', { class: 'list-item-title' }, 'Want to revisit exact moves from a game?'),
+        h('div', { class: 'list-item-sub' }, 'Open your Game Archive & Game Review — Weakness Lab keeps focused on fresh similar situations.')),
+      h('span', { class: 'list-item-chevron' }, icon('chevron', 16)));
 
     content.replaceChildren(
       hero,
-      archiveCard,
-      h('div', { class: 'section-title' }, 'Improvement categories'),
+      ...radarSection,
+      h('div', { class: 'section-title' }, 'Skill areas'),
       h('div', { class: 'wk-cat-list' }, catCards),
-      ...recentSection,
-      ...weakThemeSection,
+      h('div', { class: 'section-title' }, 'Train specific situations'),
+      sitFilterBar,
+      sitRows,
+      reviewFooter,
     );
   }
 
@@ -530,106 +804,228 @@ async function renderWeaknessesHub(root, params, query) {
   };
 }
 
-// ------------------------------------------------------------------ Guided Trainer
+// ------------------------------------------------------------------ Fresh Situation Builder
+
+function recentSeenSet() {
+  const arr = store.get('coach.weaknessSeen') || [];
+  return new Set(Array.isArray(arr) ? arr : []);
+}
+
+function markSeen(id) {
+  if (!id) return;
+  store.update('coach.weaknessSeen', (prev) => {
+    const list = Array.isArray(prev) ? prev.filter((x) => x !== id) : [];
+    list.push(id);
+    return list.slice(-320);
+  });
+}
+
+function recordLabStat(keys, ok) {
+  store.update('coach.weaknessStats', (prev) => {
+    const map = { ...(prev || {}) };
+    const now = Date.now();
+    for (const k of keys.filter(Boolean)) {
+      const cur = map[k] || { tried: 0, solved: 0, streak: 0, lastMs: 0 };
+      map[k] = {
+        tried: cur.tried + 1,
+        solved: cur.solved + (ok ? 1 : 0),
+        streak: ok ? (cur.streak || 0) + 1 : 0,
+        lastMs: now,
+      };
+    }
+    return map;
+  });
+}
+
+async function fetchFreshPuzzles({ rating, theme = null, opening = null, count = 6, exclude }) {
+  // Progressive difficulty: gently ramp from warm-up to stretch across the set!
+  let list = await db.getPuzzles({ rating, spread: 180, theme, opening, count: count + 4, exclude });
+  if (list.length < count && exclude?.size) {
+    // Allow older puzzles only if the unseen pool was exhausted
+    const more = await db.getPuzzles({ rating, spread: 240, theme, opening, count: count + 4 });
+    const seen = new Set(list.map((p) => p.id));
+    for (const p of more) if (!seen.has(p.id)) { seen.add(p.id); list.push(p); }
+  }
+  // Sort gently ascending by rating so the session ramps cleanly from warm-up to test
+  return list.slice(0, count).sort((a, b) => (a.rating || 0) - (b.rating || 0));
+}
 
 async function buildSessionItems(query, man) {
   const diag = buildDiagnostics(man);
-  const mistakes = diag.mistakes;
+  const diff = query.diff || store.get('coach.weaknessDiff') || 'normal';
+  const targetR = targetTrainingRating(diff);
+  const exclude = recentSeenSet();
+  const validThemes = new Set((man?.themes || []).map((t) => t.key));
+  const themeMap = Object.fromEntries((man?.themes || []).map((t) => [t.key, t]));
+  const themeStats = store.get('puzzles.themes') || {};
+  const SESSION_LEN = 6;
   const items = [];
 
-  // Single specific archive mistake
+  // Backwards-compatible explicit archive mistake / archive route (never the default flow)
   if (query.mistake) {
-    const target = mistakes.find((m) => m.id === query.mistake);
+    const target = diag.mistakes.find((m) => m.id === query.mistake);
     if (target) {
       const cat = CAT_BY_ID[target.category] || WEAKNESS_CATEGORIES[0];
-      items.push({ type: 'mistake', cat, data: target });
-      // Follow with up to 3 related mistakes in the same category
-      for (const m of mistakes.filter((x) => x.id !== target.id && x.category === target.category && (x.fixed || 0) < 2).slice(0, 3)) {
-        items.push({ type: 'mistake', cat, data: m });
+      items.push({ type: 'mistake', cat, data: target, statKeys: [`cat:${cat.id}`] });
+      const fresh = await fetchFreshPuzzles({ rating: targetR, theme: cat.puzzleThemes.find((k) => validThemes.has(k)), count: 5, exclude });
+      for (const pz of fresh) {
+        const tk = cat.puzzleThemes[0];
+        items.push({ type: 'situation', cat, sit: SIT_BY_KEY[tk] || null, themeInfo: themeMap[tk] || { key: tk, name: cat.short }, reason: `Similar to your ${cat.short.toLowerCase()} slip`, statKeys: [`cat:${cat.id}`, `theme:${tk}`], data: pz });
       }
-      return { title: cat.short, subtitle: cat.goal, items };
+      return { title: cat.short, subtitle: cat.goal, cat, items, diff, targetR };
     }
   }
 
-  // Specific puzzle theme
-  if (query.theme) {
-    const info = (man?.themes || []).find((t) => t.key === query.theme) || { key: query.theme, name: query.theme, description: '' };
-    const stat = (store.get('puzzles.themes') || {})[query.theme];
-    const acc = stat && stat[0] ? Math.round((stat[1] / stat[0]) * 100) : null;
-    const pzList = await db.getPuzzles({ rating: clampR(curPuzzleRating()), spread: 160, theme: query.theme, count: 8 });
-    const cat = WEAKNESS_CATEGORIES.find((c) => c.puzzleThemes.includes(query.theme)) || WEAKNESS_CATEGORIES[1];
-    for (const pz of pzList.slice(0, 8)) {
-      items.push({ type: 'puzzle', cat, themeInfo: info, themeAcc: acc, data: pz });
-    }
-    return { title: info.name, subtitle: info.description || cat.goal, items };
-  }
-
-  // Archive-only mistakes session
   if (query.cat === 'archive') {
-    const pool = mistakes.filter((m) => (m.fixed || 0) < 2);
-    const pick = (pool.length ? pool : mistakes).slice(0, 8);
+    const pick = diag.mistakes.slice(0, 6);
     for (const m of pick) {
-      items.push({ type: 'mistake', cat: CAT_BY_ID[m.category] || WEAKNESS_CATEGORIES[0], data: m });
+      const cat = CAT_BY_ID[m.category] || WEAKNESS_CATEGORIES[0];
+      items.push({ type: 'mistake', cat, data: m, statKeys: [`cat:${cat.id}`] });
     }
-    return { title: 'Game Archive Mistakes', subtitle: 'Fix real mistakes from your own games with Coach Elias.', items };
+    return { title: 'Game Mistakes', subtitle: 'Retry mistakes from your archive.', cat: WEAKNESS_CATEGORIES[0], items, diff, targetR };
   }
 
-  // Specific category OR Coach Focus mix
-  const isFocus = !query.cat || query.cat === 'focus';
-  const cats = isFocus
-    ? (diag.topFocus.length ? diag.topFocus : diag.ranked.slice(0, 3))
-    : [CAT_BY_ID[query.cat] || WEAKNESS_CATEGORIES[0]];
-
-  // 1. Pull real unfixed mistakes from the game archive for these categories first!
-  const catIds = new Set(cats.map((c) => c.id));
-  const archivePool = mistakes.filter((m) => catIds.has(m.category) && (m.fixed || 0) < 2);
-  for (const m of archivePool.slice(0, 5)) {
-    items.push({ type: 'mistake', cat: CAT_BY_ID[m.category] || cats[0], data: m });
-  }
-
-  // 2. Top up to 8 positions with targeted weak-theme puzzles in those exact categories
-  const needed = Math.max(0, 8 - items.length);
-  if (needed > 0) {
-    const validThemes = new Set((man?.themes || []).map((t) => t.key));
-    const themeMap = Object.fromEntries((man?.themes || []).map((t) => [t.key, t]));
-    const themeStats = store.get('puzzles.themes') || {};
-    const themeQueue = [];
-    for (const c of cats) {
-      // Prefer themes in this category where the user has lowest accuracy
-      const available = c.puzzleThemes.filter((k) => validThemes.has(k));
-      available.sort((a, b) => {
-        const sa = themeStats[a];
-        const sb = themeStats[b];
-        const aa = sa && sa[0] ? sa[1] / sa[0] : 0.65;
-        const ab = sb && sb[0] ? sb[1] / sb[0] : 0.65;
-        return aa - ab;
+  // 1. Trouble Opening situations (from the 40 opening puzzle shards!)
+  if (query.opening) {
+    const opInfo = (man?.openings || []).find((o) => o.slug === query.opening) || { slug: query.opening, name: query.opening.replace(/-/g, ' ') };
+    const cat = CAT_BY_ID.opening;
+    const pzList = await fetchFreshPuzzles({ rating: targetR, opening: opInfo.slug, count: SESSION_LEN, exclude });
+    const radarHit = diag.blindspots.find((b) => b.kind === 'opening' && b.slug === opInfo.slug);
+    for (const pz of pzList) {
+      items.push({
+        type: 'situation',
+        cat,
+        openingInfo: opInfo,
+        sit: {
+          title: `${opInfo.name}`,
+          cue: `Apply ${opInfo.name} ideas · Watch development & tactics`,
+          intro: `Fresh ${opInfo.name} position! Watch their last move carefully and find the principled, punishing continuation.`,
+          takeaway: `Recognizing typical tactics in the ${opInfo.name} turns early chaos into easy points.`,
+        },
+        reason: radarHit ? radarHit.evidence : `${opInfo.name} pattern drill`,
+        statKeys: ['cat:opening', `opening:${opInfo.slug}`],
+        data: pz,
       });
-      for (const tk of available.slice(0, 2)) themeQueue.push({ cat: c, tk });
     }
-    const per = Math.max(2, Math.ceil(needed / Math.max(1, themeQueue.length)) + 1);
-    const fetched = await Promise.all(themeQueue.map(async ({ cat, tk }) => {
-      const list = await db.getPuzzles({ rating: clampR(curPuzzleRating()), spread: 160, theme: tk, count: per });
-      const stat = themeStats[tk];
-      const acc = stat && stat[0] ? Math.round((stat[1] / stat[0]) * 100) : null;
-      return list.map((pz) => ({ type: 'puzzle', cat, themeInfo: themeMap[tk] || { key: tk, name: tk }, themeAcc: acc, data: pz }));
-    }));
-    const seenIds = new Set();
-    for (let i = 0; items.length < 8 && fetched.some((arr) => i < arr.length); i++) {
-      for (const arr of fetched) {
-        if (arr[i] && !seenIds.has(arr[i].data.id) && items.length < 8) {
-          seenIds.add(arr[i].data.id);
-          items.push(arr[i]);
-        }
+    return { title: `${opInfo.name}`, subtitle: `Fresh situations in the ${opInfo.name}`, cat, items, diff, targetR };
+  }
+
+  // 2. Specific situation theme (e.g. fork, defensiveMove, backRankMate, hangingPiece, etc.)
+  if (query.theme) {
+    const tk = query.theme;
+    const sit = SIT_BY_KEY[tk] || null;
+    const info = themeMap[tk] || { key: tk, name: sit?.title || tk, description: sit?.cue || '' };
+    const cat = sit ? CAT_BY_ID[sit.catId] : (WEAKNESS_CATEGORIES.find((c) => c.puzzleThemes.includes(tk)) || WEAKNESS_CATEGORIES[2]);
+    const radarHit = diag.blindspots.find((b) => b.kind === 'theme' && b.key === tk);
+    const stat = themeStats[tk];
+    const acc = Array.isArray(stat) && stat[0] >= 2 ? Math.round((stat[1] / stat[0]) * 100) : null;
+    const pzList = await fetchFreshPuzzles({ rating: targetR, theme: tk, count: SESSION_LEN, exclude });
+    for (const pz of pzList) {
+      items.push({
+        type: 'situation',
+        cat,
+        sit,
+        themeInfo: info,
+        themeAcc: acc,
+        reason: radarHit ? radarHit.evidence : (acc != null ? `${acc}% puzzle accuracy` : `${cat.short} pattern`),
+        statKeys: [`cat:${cat.id}`, `theme:${tk}`],
+        data: pz,
+      });
+    }
+    return { title: sit?.title || info.name, subtitle: sit?.cue || info.description || cat.goal, cat, items, diff, targetR };
+  }
+
+  // 3. Personalized Coach Focus OR Specific Skill Area — 100% FRESH SIMILAR SITUATIONS!
+  const isFocus = !query.cat || query.cat === 'focus';
+  const queue = []; // { cat, theme?, opening?, reason }
+
+  if (isFocus && diag.blindspots.length) {
+    // Pull directly from the user's top recurring blindspots (game motifs + trouble openings + weak themes)
+    for (const b of diag.blindspots.slice(0, 3)) {
+      const cat = CAT_BY_ID[b.catId] || WEAKNESS_CATEGORIES[0];
+      if (b.kind === 'opening') {
+        queue.push({ cat, opening: { slug: b.slug, name: b.title.replace(/ Situations$/, '') }, reason: b.evidence });
+      } else {
+        queue.push({ cat, theme: b.key, reason: b.evidence });
+      }
+    }
+  } else {
+    const cats = isFocus
+      ? (diag.topFocus.length ? diag.topFocus : diag.ranked.slice(0, 3))
+      : [CAT_BY_ID[normalizeCatId(query.cat)] || WEAKNESS_CATEGORIES[0]];
+
+    for (const c of cats) {
+      const catDiag = diag.categories.find((x) => x.id === c.id);
+      const rankedSubs = (catDiag?.subThemes || [])
+        .map((s) => s.key)
+        .filter((k) => validThemes.has(k));
+      const pool = rankedSubs.length ? rankedSubs : c.puzzleThemes.filter((k) => validThemes.has(k));
+      const pickN = cats.length === 1 ? 3 : 2;
+      for (const tk of pool.slice(0, pickN)) {
+        const hit = diag.blindspots.find((b) => b.kind === 'theme' && b.key === tk);
+        queue.push({ cat: c, theme: tk, reason: hit ? hit.evidence : `Fresh ${c.short.toLowerCase()} situation` });
+      }
+      // If training Openings and the user has trouble openings, weave one in!
+      if (c.id === 'opening') {
+        const opHit = diag.blindspots.find((b) => b.kind === 'opening');
+        if (opHit) queue.unshift({ cat: c, opening: { slug: opHit.slug, name: opHit.title.replace(/ Situations$/, '') }, reason: opHit.evidence });
       }
     }
   }
 
+  const perBucket = Math.max(2, Math.ceil(SESSION_LEN / Math.max(1, queue.length)) + 1);
+  const fetched = await Promise.all(queue.slice(0, 4).map(async (qItem) => {
+    const list = await fetchFreshPuzzles({
+      rating: targetR,
+      theme: qItem.theme || null,
+      opening: qItem.opening?.slug || null,
+      count: perBucket,
+      exclude,
+    });
+    const tk = qItem.theme;
+    const stat = tk ? themeStats[tk] : null;
+    const acc = Array.isArray(stat) && stat[0] >= 2 ? Math.round((stat[1] / stat[0]) * 100) : null;
+    return list.map((pz) => ({
+      type: 'situation',
+      cat: qItem.cat,
+      sit: tk ? (SIT_BY_KEY[tk] || null) : (qItem.opening ? {
+        title: qItem.opening.name,
+        cue: `Apply ${qItem.opening.name} ideas · Watch tactics & king safety`,
+        intro: `Fresh ${qItem.opening.name} situation — watch their move and punish any slip!`,
+        takeaway: `Drilling typical ${qItem.opening.name} positions sharpens your instincts right out of the opening.`,
+      } : null),
+      themeInfo: tk ? (themeMap[tk] || { key: tk, name: tk }) : null,
+      openingInfo: qItem.opening || null,
+      themeAcc: acc,
+      reason: qItem.reason,
+      statKeys: [`cat:${qItem.cat.id}`, tk ? `theme:${tk}` : (qItem.opening ? `opening:${qItem.opening.slug}` : null)].filter(Boolean),
+      data: pz,
+    }));
+  }));
+
+  // Interleave across selected patterns so every session stays varied and fresh
+  const seenIds = new Set();
+  for (let i = 0; items.length < SESSION_LEN && fetched.some((arr) => i < arr.length); i++) {
+    for (const arr of fetched) {
+      if (arr[i] && !seenIds.has(arr[i].data.id) && items.length < SESSION_LEN) {
+        seenIds.add(arr[i].data.id);
+        items.push(arr[i]);
+      }
+    }
+  }
+
+  const mainCat = isFocus ? (diag.topFocus[0] || WEAKNESS_CATEGORIES[0]) : (CAT_BY_ID[normalizeCatId(query.cat)] || WEAKNESS_CATEGORIES[0]);
   return {
-    title: isFocus ? 'Coach Focus Session' : cats[0].title,
-    subtitle: isFocus ? `Focusing on ${cats.map((c) => c.short).join(', ')}` : cats[0].goal,
+    title: isFocus ? 'Personalized Weakness Drill' : mainCat.title,
+    subtitle: isFocus ? 'Fresh similar situations matched to your patterns' : mainCat.goal,
+    cat: mainCat,
     items,
+    diff,
+    targetR,
   };
 }
+
+// ------------------------------------------------------------------ Coach-Guided Situation Trainer
 
 async function renderTrainer(root, params, query = {}) {
   const [man, botsData] = await Promise.all([db.manifest().catch(() => null), getJSON('/data/bots.json')]);
@@ -637,10 +1033,10 @@ async function renderTrainer(root, params, query = {}) {
   const session = await buildSessionItems(query, man);
 
   if (!session.items.length) {
-    const f = frame(root, { title: 'Improve Weaknesses', back: '/coach/weaknesses' });
+    const f = frame(root, { title: 'Weakness Lab', back: '/coach/weaknesses' });
     f.body.append(h('div', { class: 'empty-state' },
-      h('h2', 'Nothing to train here yet'),
-      h('p', { class: 'muted' }, 'Play a few games or pick another category to start training.'),
+      h('h2', 'No situations available for this filter'),
+      h('p', { class: 'muted' }, 'Try switching difficulty or picking another skill area.'),
       h('button', { class: 'btn btn-primary', onclick: () => navigate('/coach/weaknesses') }, 'Back to Weakness Lab')));
     return;
   }
@@ -655,6 +1051,7 @@ async function renderTrainer(root, params, query = {}) {
   let puzzleMoveIdx = 0;
   let currentLastMove = null;
   let wrongAttempt = null; // { fenBefore, fenAfter, mv, replyPv, explanation }
+  let hadMistakeOnItem = false;
   let hintLevel = 0;
   let hintData = null;
   let coachText = '';
@@ -665,7 +1062,6 @@ async function renderTrainer(root, params, query = {}) {
     timers.add(id);
   };
 
-  // DOM structure (compact, zero scrolling needed for Coach dock + board + controls)
   const titleEl = h('div', { class: 'screen-header-title' }, session.title);
   const progPill = h('span', { class: 'pill' }, `1/${session.items.length}`);
   const planBtn = h('button', { class: 'screen-header-btn', 'aria-label': 'Plan moves', title: 'Plan mode' }, icon('compass', 20));
@@ -676,6 +1072,7 @@ async function renderTrainer(root, params, query = {}) {
     h('div', { class: 'screen-header-right' }, progPill, planBtn, flipBtn));
 
   const focusBanner = h('div', { class: 'wk-focus-banner' });
+  const checklistEl = h('div', { class: 'wk-checklist-bar' });
   const coachAv = avatar(coach.avatar, 42);
   const voicePill = coachVoicePill({ voice, store, getText: () => coachText, label: 'Coach Elias' });
   const bubbleText = h('div', { class: 'play-bubble-text' });
@@ -703,7 +1100,11 @@ async function renderTrainer(root, params, query = {}) {
     board,
     screenEl,
     barEl: demoBarEl,
-    onStart: () => { if (plan.active) plan.exit({ restoreBoard: false }); },
+    backLabel: 'Back to board',
+    onStart: () => {
+      if (plan.active) plan.exit({ restoreBoard: false });
+      renderControls();
+    },
     getRestoreState: () => {
       if (!chess) return null;
       return {
@@ -726,10 +1127,9 @@ async function renderTrainer(root, params, query = {}) {
     getState: () => {
       if (!chess || phase === 'loading' || phase === 'checking') return null;
       const baseFen = wrongAttempt ? wrongAttempt.fenBefore : chess.fen();
-      const baseLast = wrongAttempt ? currentLastMove : currentLastMove;
       return {
         fen: baseFen,
-        lastMove: baseLast,
+        lastMove: currentLastMove,
         interactive: phase === 'play' ? (userColor === 'w' ? 'white' : 'black') : 'none',
         onMove: (m) => { handleUserMove(m); return false; },
         canCommit: phase === 'play' || phase === 'wrong',
@@ -751,6 +1151,7 @@ async function renderTrainer(root, params, query = {}) {
   screenEl.append(
     header,
     focusBanner,
+    checklistEl,
     coachDock,
     demoBarEl,
     plan.barEl,
@@ -772,14 +1173,19 @@ async function renderTrainer(root, params, query = {}) {
   function renderBanner(item) {
     const cat = item.cat;
     const isMistake = item.type === 'mistake';
+    const sitTitle = item.sit?.title || item.themeInfo?.name || item.openingInfo?.name || cat.short;
     const sub = isMistake
-      ? `From your game vs ${item.data.oppName} · Move ${item.data.moveNum}`
-      : `${item.themeInfo?.name || cat.short}${item.themeAcc != null ? ` · Your accuracy: ${item.themeAcc}%` : ''}`;
+      ? `Move ${item.data.moveNum} vs ${item.data.oppName}`
+      : (item.reason || `${DIFF_LABELS[session.diff] || 'My Level'} · ~${item.data?.rating || session.targetR}`);
     focusBanner.replaceChildren(
       h('span', { class: 'wk-fb-icon' }, icon(cat.icon, 16)),
       h('div', { class: 'wk-fb-text' },
-        h('b', `Improving: ${cat.short}`),
+        h('b', isMistake ? `Improving: ${cat.short}` : `Pattern: ${sitTitle}`),
         h('span', sub)));
+    const cue = item.sit?.cue || cat.checklist;
+    checklistEl.replaceChildren(
+      h('span', { class: 'wk-cl-k' }, 'Checklist:'),
+      h('span', { class: 'wk-cl-v' }, cue));
   }
 
   function loadItem(i) {
@@ -797,6 +1203,7 @@ async function renderTrainer(root, params, query = {}) {
     currentItem = session.items[i];
     progPill.textContent = `${i + 1}/${session.items.length}`;
     wrongAttempt = null;
+    hadMistakeOnItem = false;
     hintLevel = 0;
     hintData = null;
     renderBanner(currentItem);
@@ -813,7 +1220,7 @@ async function renderTrainer(root, params, query = {}) {
       board.setInteractive(userColor === 'w' ? 'white' : 'black');
       const kLabel = CLASSIFICATIONS[m.kind]?.label?.toLowerCase() || m.kind;
       setCoach(
-        `Let's revisit move ${m.moveNum} from your game vs ${m.oppName} — you played ${m.playedSan} (${kLabel}) here. Remember our focus on ${currentItem.cat.short.toLowerCase()}: ${currentItem.cat.coachFocus} Can you spot the stronger move now?`,
+        `Let's revisit move ${m.moveNum} vs ${m.oppName} — you played ${m.playedSan} (${kLabel}). ${currentItem.cat.coachFocus} Can you spot the stronger move now?`,
         { speak: true, kind: m.kind },
       );
       renderControls();
@@ -827,11 +1234,14 @@ async function renderTrainer(root, params, query = {}) {
       board.setPosition(pz.fen, { animate: false });
       board.setInteractive('none');
       phase = 'intro';
-      const thName = currentItem.themeInfo?.name || currentItem.cat.short;
-      const accBit = currentItem.themeAcc != null ? ` (currently ${currentItem.themeAcc}% accuracy)` : '';
+      const sitName = currentItem.sit?.title || currentItem.themeInfo?.name || currentItem.cat.short;
+      const introBody = currentItem.sit?.intro || currentItem.cat.coachFocus;
+      const reasonLead = currentItem.reason && /in your games|slip/i.test(currentItem.reason)
+        ? `Similar to a pattern from your games (${currentItem.reason}) — `
+        : '';
       setCoach(
-        `Let's sharpen your ${thName}${accBit}. ${currentItem.cat.coachFocus} Watch their move, then show me how you punish it!`,
-        { speak: true, tag: `Rating ${pz.rating}` },
+        `${reasonLead}${sitName}: ${introBody} Watch their move, then find the best response!`,
+        { speak: true, tag: `~${pz.rating}` },
       );
       renderControls();
       later(() => playPuzzleOpponent(), 520);
@@ -839,7 +1249,7 @@ async function renderTrainer(root, params, query = {}) {
   }
 
   function playPuzzleOpponent() {
-    if (dead || !currentItem || currentItem.type !== 'puzzle') return;
+    if (dead || !currentItem || currentItem.type === 'mistake') return;
     const u = currentItem.data.moves[puzzleMoveIdx];
     const m = splitUci(u);
     let mv = null;
@@ -851,6 +1261,23 @@ async function renderTrainer(root, params, query = {}) {
     puzzleMoveIdx++;
     phase = 'play';
     board.setInteractive(userColor === 'w' ? 'white' : 'black');
+    renderControls();
+  }
+
+  function finishSituationSuccess(mv, customMsg = null) {
+    phase = 'done';
+    board.setInteractive('none');
+    board.setBadge(mv.to, 'best');
+    sound.play('correct');
+    const clean = !hadMistakeOnItem && hintLevel === 0;
+    if (clean) solvedCount++;
+    const pz = currentItem.data;
+    markSeen(pz.id);
+    recordLabStat(currentItem.statKeys || [`cat:${currentItem.cat.id}`], clean);
+    recordPuzzleThemeResult(pz, clean);
+    const takeaway = currentItem.sit?.takeaway || currentItem.cat.takeaway;
+    const msg = customMsg || `Nailed it with ${mv.san}! ${takeaway}`;
+    setCoach(msg, { speak: true, kind: 'best', tag: clean ? 'Clean solve ✓' : 'Solved' });
     renderControls();
   }
 
@@ -870,25 +1297,23 @@ async function renderTrainer(root, params, query = {}) {
 
     if (currentItem.type === 'mistake') {
       const m = currentItem.data;
-      // Fast check: exact best move or checkmate
       if (uci === m.bestUci || test.isCheckmate()) {
         chess = test;
         currentLastMove = [from, to];
-        finishMistakeSuccess(mv, m.explanation ? `Boom — ${mv.san}! You nailed it. Last time ${m.playedSan} slipped because ${m.explanation[0].toLowerCase() + m.explanation.slice(1)}` : `Spot on! ${mv.san} fixes that mistake cleanly — great growth.`);
+        finishMistakeSuccess(mv, m.explanation ? `Boom — ${mv.san}! You nailed it. Last time ${m.playedSan} slipped because ${m.explanation[0].toLowerCase() + m.explanation.slice(1)}` : `Spot on! ${mv.san} fixes that cleanly.`);
         return;
       }
-      // Fast check: repeated exact old mistake
       if (uci === m.playedUci) {
+        hadMistakeOnItem = true;
         phase = 'wrong';
         board.setInteractive('none');
         board.setBadge(to, m.kind);
         sound.play('wrong');
         wrongAttempt = { fenBefore, fenAfter: test.fen(), mv, replyPv: m.replyPv || [], explanation: m.explanation };
-        setCoach(`Aha — ${m.playedSan} is the exact move from your game! ${m.explanation || `Let's find a safer plan — ${m.bestSan} was much cleaner.`}`, { speak: true, kind: m.kind });
+        setCoach(`Aha — ${m.playedSan} is the exact slip from your game! ${m.explanation || `Look for a cleaner plan — ${m.bestSan} was much stronger.`}`, { speak: true, kind: m.kind });
         renderControls();
         return;
       }
-      // Evaluate alternative move live with Stockfish so ANY genuinely strong move is accepted!
       phase = 'checking';
       board.setInteractive('none');
       setCoach(`Checking ${mv.san}…`, { speak: false });
@@ -900,13 +1325,14 @@ async function renderTrainer(root, params, query = {}) {
         if (good) {
           chess = test;
           currentLastMove = [from, to];
-          finishMistakeSuccess(mv, `Really nice fix! ${mv.san} (${CLASSIFICATIONS[ev.kind]?.label}) completely sidesteps the trouble from your game.${ev.best?.san && ev.best.san !== mv.san ? ` My very top pick was ${ev.best.san}, too.` : ''}`);
+          finishMistakeSuccess(mv, `Nice fix! ${mv.san} (${CLASSIFICATIONS[ev.kind]?.label}) sidesteps the trouble completely.${ev.best?.san && ev.best.san !== mv.san ? ` Top pick was ${ev.best.san}.` : ''}`);
         } else {
+          hadMistakeOnItem = true;
           phase = 'wrong';
           board.setBadge(to, ev.kind);
           sound.play('wrong');
           wrongAttempt = { fenBefore, fenAfter: test.fen(), mv, replyPv: ev.replyPv || [], explanation: ev.explanation?.text || '' };
-          setCoach(`Ooh, ${mv.san} still gets you into hot water: ${ev.explanation?.text || `Give it another try, or tap Show why / Show better.`}`, { speak: true, kind: ev.kind });
+          setCoach(`Not quite — ${mv.san} still leaves trouble: ${ev.explanation?.text || 'Give it another look, or tap Show why / Show better.'}`, { speak: true, kind: ev.kind });
           renderControls();
         }
       } catch {
@@ -916,49 +1342,72 @@ async function renderTrainer(root, params, query = {}) {
         board.setInteractive(userColor === 'w' ? 'white' : 'black');
         renderControls();
       }
-    } else {
-      // Puzzle item
-      const pz = currentItem.data;
-      const expected = pz.moves[puzzleMoveIdx];
-      if (uci === expected || test.isCheckmate()) {
+      return;
+    }
+
+    // Fresh similar situation item: exact line OR live Stockfish grading for valid alternatives + concrete explanations!
+    const pz = currentItem.data;
+    const expected = pz.moves[puzzleMoveIdx];
+    if (uci === expected || test.isCheckmate()) {
+      chess = test;
+      currentLastMove = [from, to];
+      board.setBadge(to, 'excellent');
+      puzzleMoveIdx++;
+      hintLevel = 0;
+      hintData = null;
+      if (test.isCheckmate() || puzzleMoveIdx >= pz.moves.length) {
+        finishSituationSuccess(mv);
+        return;
+      }
+      phase = 'intro';
+      board.setInteractive('none');
+      setCoach(`Sharp — ${mv.san} keeps the pressure on! Watch how they respond…`, { speak: false });
+      renderControls();
+      later(() => playPuzzleOpponent(), 440);
+      return;
+    }
+
+    // Alternative move: ask Stockfish so we never unfairly punish an equally winning move,
+    // and so wrong moves get Coach Elias's concrete explanation + immediate Show why!
+    phase = 'checking';
+    board.setInteractive('none');
+    setCoach(`Checking ${mv.san}…`, { speak: false });
+    renderControls();
+    try {
+      const ev = await q.run(() => evaluateWith(q, fenBefore, uci, { depth: 11, movetime: 320, ply: plyOfFen(fenBefore) }));
+      if (dead) return;
+      const alsoStrong = ['brilliant', 'great', 'best', 'excellent'].includes(ev.kind) && (ev.wpLoss || 0) <= 0.04;
+      if (alsoStrong) {
         chess = test;
         currentLastMove = [from, to];
-        board.setBadge(to, 'excellent');
-        puzzleMoveIdx++;
-        hintLevel = 0;
-        hintData = null;
-        if (test.isCheckmate() || puzzleMoveIdx >= pz.moves.length) {
-          phase = 'done';
-          board.setInteractive('none');
-          const clean = !wrongAttempt && hintLevel === 0;
-          if (clean) solvedCount++;
-          recordPuzzleThemeResult(pz, clean);
-          sound.play('correct');
-          setCoach(`Yes! ${mv.san} nails the ${currentItem.themeInfo?.name?.toLowerCase() || 'tactic'} — crisp calculation! Tap Show better if you want to replay the line, or head to the next one.`, { speak: true, kind: 'best' });
-          renderControls();
-          return;
-        }
-        phase = 'intro';
-        board.setInteractive('none');
-        setCoach(`Nice — ${mv.san} keeps it going! What's next?`, { speak: false });
-        renderControls();
-        later(() => playPuzzleOpponent(), 440);
-      } else {
-        phase = 'wrong';
-        board.setInteractive('none');
-        board.setBadge(to, 'miss');
-        sound.play('wrong');
-        recordPuzzleThemeResult(pz, false);
-        wrongAttempt = { fenBefore, fenAfter: test.fen(), mv, replyPv: [], explanation: '' };
-        setCoach(`Not quite with ${mv.san} — there's a sharper tactic hiding here. Try again, hop into Plan mode to calculate, or tap Show why / Show better.`, { speak: true, kind: 'mistake' });
-        renderControls();
-        // Silently compute opponent refutation so "Show why" works on wrong puzzle moves too!
-        q.run(() => q.analyse(test.fen(), { depth: 10, movetime: 320, multipv: 1 })).then((res) => {
-          if (dead || !wrongAttempt || wrongAttempt.fenAfter !== test.fen()) return;
-          wrongAttempt.replyPv = res.lines[0]?.pv?.slice(0, 4) || [];
-          renderControls();
-        }).catch(() => {});
+        const expSan = (() => {
+          try { return new Chess(fenBefore).move(splitUci(expected))?.san || null; } catch { return null; }
+        })();
+        const takeaway = currentItem.sit?.takeaway || currentItem.cat.takeaway;
+        finishSituationSuccess(mv, `Great eye — ${mv.san} works cleanly too!${expSan ? ` The main tactical line was ${expSan} (tap Show better to compare).` : ''} ${takeaway}`);
+        return;
       }
+      hadMistakeOnItem = true;
+      phase = 'wrong';
+      board.setBadge(to, ev.kind || 'mistake');
+      sound.play('wrong');
+      recordLabStat(currentItem.statKeys || [`cat:${currentItem.cat.id}`], false);
+      recordPuzzleThemeResult(pz, false);
+      wrongAttempt = { fenBefore, fenAfter: test.fen(), mv, replyPv: ev.replyPv || [], explanation: ev.explanation?.text || '' };
+      const whyBit = ev.explanation?.text
+        ? ev.explanation.text
+        : `There's a sharper idea hiding here — check your checklist (${currentItem.sit?.cue || currentItem.cat.checklist}).`;
+      setCoach(`${mv.san} misses the punch here. ${whyBit}`, { speak: true, kind: ev.kind || 'mistake' });
+      renderControls();
+    } catch {
+      if (dead) return;
+      hadMistakeOnItem = true;
+      phase = 'wrong';
+      board.setBadge(to, 'miss');
+      sound.play('wrong');
+      wrongAttempt = { fenBefore, fenAfter: test.fen(), mv, replyPv: [], explanation: '' };
+      setCoach(`Not quite with ${mv.san} — check your checklist, try again, or tap Show better.`, { speak: true, kind: 'mistake' });
+      renderControls();
     }
   }
 
@@ -967,14 +1416,15 @@ async function renderTrainer(root, params, query = {}) {
     board.setInteractive('none');
     board.setBadge(mv.to, 'best');
     sound.play('correct');
-    solvedCount++;
+    if (!hadMistakeOnItem) solvedCount++;
     const m = currentItem.data;
-    const nextFixed = (m.fixed || 0) + (wrongAttempt ? 0 : 1);
+    const nextFixed = (m.fixed || 0) + (hadMistakeOnItem ? 0 : 1);
     store.update('coach.mistakes', (map) => {
       const next = { ...(map || {}) };
       if (next[m.id]) next[m.id] = { ...next[m.id], fixed: nextFixed, lastTried: Date.now() };
       return next;
     });
+    recordLabStat(currentItem.statKeys || [`cat:${currentItem.cat.id}`], !hadMistakeOnItem);
     setCoach(text, { speak: true, kind: 'best', tag: nextFixed >= 2 ? 'Mastered ✓' : 'Fixed' });
     renderControls();
   }
@@ -993,13 +1443,14 @@ async function renderTrainer(root, params, query = {}) {
 
   function revertWrong({ speak = true } = {}) {
     if (!wrongAttempt) return;
+    demo.stop({ restore: false });
     const fen = wrongAttempt.fenBefore;
     wrongAttempt = null;
     board.clearAnnotations();
     board.setPosition(fen, { animate: true, lastMove: currentLastMove });
     phase = 'play';
     board.setInteractive(userColor === 'w' ? 'white' : 'black');
-    if (speak) setCoach('Take your time — use Plan mode if you want to test ideas for both sides.', { speak: false });
+    if (speak) setCoach(`Fresh look — remember: ${currentItem.sit?.cue || currentItem.cat.checklist}.`, { speak: false });
     renderControls();
   }
 
@@ -1028,6 +1479,7 @@ async function renderTrainer(root, params, query = {}) {
 
   function showBetter() {
     if (!currentItem) return;
+    if (demo.active) { demo.stop({ restore: true }); return; }
     if (plan.active) plan.exit({ restoreBoard: false });
     if (currentItem.type === 'mistake') {
       const m = currentItem.data;
@@ -1056,6 +1508,7 @@ async function renderTrainer(root, params, query = {}) {
 
   function showWhy() {
     if (!currentItem) return;
+    if (demo.active) { demo.stop({ restore: true }); return; }
     if (plan.active) plan.exit({ restoreBoard: false });
     if (wrongAttempt?.replyPv?.length) {
       demo.play({
@@ -1088,6 +1541,19 @@ async function renderTrainer(root, params, query = {}) {
     const btn = (label, ic, kind, onclick, disabled = false) =>
       h('button', { class: `btn btn-${kind}`, onclick, disabled }, ic ? icon(ic, 17) : null, h('span', label));
 
+    if (demo.active) {
+      const demoNodes = [
+        btn('Back to board', 'back', 'primary', () => demo.stop({ restore: true })),
+      ];
+      if (phase === 'wrong') demoNodes.push(btn('Try again', 'undo', 'secondary', () => revertWrong()));
+      else if (phase === 'done') {
+        const isLast = idx >= session.items.length - 1;
+        demoNodes.push(btn(isLast ? 'Finish session' : 'Next situation', 'next', 'secondary', () => loadItem(idx + 1)));
+      }
+      actionsEl.replaceChildren(...demoNodes);
+      return;
+    }
+
     const hasWhy = !!(wrongAttempt?.replyPv?.length || (currentItem?.type === 'mistake' && currentItem.data.replyPv?.length));
     const isLast = idx >= session.items.length - 1;
     const nodes = [];
@@ -1106,7 +1572,7 @@ async function renderTrainer(root, params, query = {}) {
       nodes.push(btn('Show better', 'play', 'secondary', showBetter));
       if (hasWhy) nodes.push(btn(currentItem?.type === 'mistake' ? `Why ${currentItem.data.playedSan}?` : 'Show why', 'play', 'secondary', showWhy));
       nodes.push(btn('Plan', 'compass', 'secondary', () => plan.enter()));
-      nodes.push(btn(isLast ? 'Finish session' : 'Next', 'next', 'primary', () => loadItem(idx + 1)));
+      nodes.push(btn(isLast ? 'Finish session' : 'Next situation', 'next', 'primary', () => loadItem(idx + 1)));
     } else if (phase === 'checking') {
       nodes.push(btn('Checking move…', null, 'secondary', null, true));
     } else {
@@ -1122,17 +1588,33 @@ async function renderTrainer(root, params, query = {}) {
     root.replaceChildren();
     const f = frame(root, { title: 'Session Complete', back: '/coach/weaknesses' });
     const catsWorked = [...new Set(session.items.map((x) => x.cat.short))];
-    const msg = `Great training session! You worked on ${catsWorked.join(', ')} and solved ${solvedCount} of ${session.items.length} positions cleanly.`;
+    const mainCat = session.cat || session.items[0]?.cat || WEAKNESS_CATEGORIES[0];
+    const mainLab = labStatsFor(`cat:${mainCat.id}`);
+    const pct = Math.round((solvedCount / Math.max(1, session.items.length)) * 100);
+    const msg = pct >= 80
+      ? `Sharp work! You nailed ${solvedCount} of ${session.items.length} fresh ${catsWorked.join(' & ')} situations cleanly. That pattern is starting to stick!`
+      : `Solid training session — ${solvedCount} of ${session.items.length} clean solves across ${catsWorked.join(' & ')}. Keep drilling this checklist and watch those slips vanish in real games.`;
     voice.speak(msg);
     sound.play('end');
     f.body.append(h('div', { class: 'stack' },
       h('div', { class: 'card wk-sum-card' },
         h('div', { class: 'home-card-kicker' }, session.title),
         h('div', { class: 'wk-sum-score' }, `${solvedCount}/${session.items.length}`),
-        h('div', { class: 'wk-sum-sub' }, `Focus areas: ${catsWorked.join(' · ')}`),
-        h('p', { class: 'muted', style: { margin: '8px 0 0', fontSize: '14px' } }, msg)),
-      h('button', { class: 'btn btn-primary btn-block', onclick: () => navigate('/coach/weaknesses', { replace: true }) }, 'Back to Weakness Lab'),
-      h('button', { class: 'btn btn-secondary btn-block', onclick: () => navigate(buildPath('/coach/weaknesses/train', { ...query, _: Date.now() }), { replace: true }) }, icon('refresh', 18), 'Train another set')));
+        h('div', { class: 'wk-sum-sub' }, `Areas trained: ${catsWorked.join(' · ')}${mainLab.pct != null ? ` · Lab mastery: ${mainLab.pct}%` : ''}`),
+        h('p', { class: 'muted', style: { margin: '8px 0 0', fontSize: '14px', lineHeight: '1.45' } }, msg)),
+      h('div', { class: 'card wk-takeaway-card' },
+        h('div', { class: 'home-card-kicker' }, 'Habit to carry into your next game'),
+        h('div', { class: 'wk-takeaway-text' }, mainCat.takeaway)),
+      h('button', { class: 'btn btn-primary btn-block', onclick: () => navigate(buildPath('/coach/weaknesses/train', { ...query, _: Date.now() }), { replace: true }) }, icon('refresh', 18), 'Train 6 fresh situations'),
+      mainCat.lesson ? h('button', {
+        class: 'btn btn-secondary btn-block',
+        onclick: () => navigate(`/lesson/${mainCat.lesson.id}`),
+      }, icon('book', 18), `Study lesson: ${mainCat.lesson.title}`) : null,
+      mainCat.drillCat ? h('button', {
+        class: 'btn btn-secondary btn-block',
+        onclick: () => navigate(buildPath('/coach/drills', { cat: mainCat.drillCat })),
+      }, icon('flag', 18), `Play live ${mainCat.drillCat} drills`) : null,
+      h('button', { class: 'btn btn-ghost btn-block', onclick: () => navigate('/coach/weaknesses', { replace: true }) }, 'Back to Weakness Lab')));
   }
 
   loadItem(0);
@@ -1152,6 +1634,6 @@ async function renderTrainer(root, params, query = {}) {
 }
 
 export const routes = [
-  { path: '/coach/weaknesses', tab: 'coach', title: 'Improve Weaknesses', render: renderWeaknessesHub },
+  { path: '/coach/weaknesses', tab: 'coach', title: 'Weakness Lab', render: renderWeaknessesHub },
   { path: '/coach/weaknesses/train', tab: 'coach', title: 'Weakness Training', render: renderTrainer, hideTabbar: true },
 ];

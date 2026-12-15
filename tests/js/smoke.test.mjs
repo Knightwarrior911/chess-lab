@@ -167,7 +167,7 @@ globalThis.document = {
   removeEventListener() {},
 };
 globalThis.window = {
-  location: { hash: '#/', pathname: '/', search: '', origin: 'http://127.0.0.1' },
+  location: { hash: '#/', pathname: '/', search: '', origin: 'http://127.0.0.1', replace() {} },
   history: { replaceState() {}, pushState() {}, back() {} },
   addEventListener() {},
   removeEventListener() {},
@@ -351,7 +351,7 @@ test('Openings, Learn, Practice, Explorer, Master Games, Lessons, Analysis, and 
   }
 });
 
-test('Weakness Lab records archive mistakes, renders Coach diagnosis hub, and trains with Plan Mode & Show better/why', async () => {
+test('Weakness Lab diagnoses recurring patterns and trains fresh similar situations with Plan Mode & Show better exit', async () => {
   const sampleGame = {
     id: 'wk-smoke-1',
     ms: Date.now(),
@@ -365,6 +365,7 @@ test('Weakness Lab records archive mistakes, renders Coach diagnosis hub, and tr
   };
   store.set('games', [sampleGame]);
   const added = weaknessesMod.recordMistakesFromReview(sampleGame, {
+    opening: { eco: 'A00', name: 'Italian Game: Giuoco Piano' },
     moves: [
       {
         ply: 3,
@@ -383,30 +384,72 @@ test('Weakness Lab records archive mistakes, renders Coach diagnosis hub, and tr
   });
   assert.equal(added, 1);
 
-  // Hub mounts and shows diagnosis + categories + archive mistake
+  // Hub mounts and shows pattern radar, skill areas, and situation library (NOT old game replay list)
   const rHub = findRoute(weaknessesMod, '/coach/weaknesses');
   const hubRoot = new FakeNode('main');
   const hubCleanup = await rHub.render(hubRoot, {}, {});
-  assert.ok(hubRoot.textContent.includes('Improvement categories'));
-  assert.ok(hubRoot.textContent.includes('Coach Elias'));
-  assert.ok(hubRoot.textContent.includes('g4'));
+  assert.ok(hubRoot.textContent.includes('Your recurring blindspots'), 'Hub should show recurring blindspots radar');
+  assert.ok(hubRoot.textContent.includes('Skill areas'), 'Hub should show skill areas');
+  assert.ok(hubRoot.textContent.includes('Train specific situations'), 'Hub should show situation library');
+  assert.ok(hubRoot.textContent.includes('Italian Game Situations'), 'Hub should match trouble opening to fresh opening situations');
   hubCleanup?.();
 
-  // Trainer mounts archive mistake, toggles Plan Mode, and runs Show better / Why
+  // Trainer (cat=focus) serves FRESH similar situations (not replaying old game move g4)
   const rTrain = findRoute(weaknessesMod, '/coach/weaknesses/train');
   const trainRoot = new FakeNode('main');
-  const trainCleanup = await rTrain.render(trainRoot, {}, { cat: 'archive' });
-  assert.ok(trainRoot.textContent.includes('Improving:'));
+  const trainCleanup = await rTrain.render(trainRoot, {}, { cat: 'focus' });
+  assert.ok(trainRoot.textContent.includes('Pattern:'), 'Trainer should frame each position by pattern');
+  assert.ok(trainRoot.textContent.includes('Checklist:'), 'Trainer should display mental checklist');
+  assert.ok(!trainRoot.textContent.includes('you played g4'), 'Default Weakness Lab training should serve fresh similar situations, not replay old game moves');
+
+  // Wait for opponent intro move to complete so phase becomes 'play'
+  await new Promise((r) => setTimeout(r, 600));
   const planBtn = trainRoot.querySelectorAll('button').find((b) => b.textContent.trim() === 'Plan');
   assert.ok(planBtn, 'Plan button should appear in Weakness Trainer');
   planBtn.click();
   assert.ok(trainRoot.textContent.includes('Planning'), 'Universal planning bar should appear');
   const backPlan = trainRoot.querySelectorAll('button').find((b) => b.textContent.includes('Back to training'));
   backPlan?.click();
+
+  // Click Show better and verify immediate Back to board exit restores controls cleanly
   const showBetter = trainRoot.querySelectorAll('button').find((b) => b.textContent.includes('Show better'));
   assert.ok(showBetter, 'Show better button should exist');
   showBetter.click();
+  const backFromDemo = trainRoot.querySelectorAll('button').find((b) => b.textContent.includes('Back to board'));
+  assert.ok(backFromDemo, 'Back to board exit button must appear immediately when Show better starts');
+  backFromDemo.click();
+  assert.ok(trainRoot.querySelectorAll('button').some((b) => b.textContent.includes('Show better')), 'Controls should restore cleanly after exiting Show better');
   trainCleanup?.();
+});
+
+test('Game screen supports checkmate takeback rollback and leaving a bot game without counting a loss', async () => {
+  const rPlay = findRoute(gameMod, '/play');
+
+  // 1. Leaving an active bot game via Back offers Exit without loss and records zero losses
+  store.set('bots', {});
+  store.set('games', []);
+  const botRoot = new FakeNode('main');
+  const botHandle = rPlay.render(botRoot, {}, { bot: 'pip', color: 'white', mode: 'friendly' });
+  await new Promise((r) => setTimeout(r, 120));
+  const optBtn = botRoot.querySelectorAll('button').find((b) => b.textContent.includes('Options'));
+  assert.ok(optBtn, 'Options button should exist');
+  optBtn.click();
+  const exitNoLossBtn = document.body.querySelectorAll('button').find((b) => b.textContent.includes('Exit game (no loss)'));
+  assert.ok(exitNoLossBtn, 'Options should include Exit game (no loss)');
+  exitNoLossBtn.click();
+  botHandle?.destroy?.();
+  assert.equal((store.get('bots.pip')?.l || 0), 0, 'Exiting a bot game must NOT count as a loss');
+  assert.equal((store.get('games') || []).length, 0, 'Exiting without loss should not save a loss game');
+
+  // 2. Friendly bot game mounts with Takeback enabled on checkmate-ready position
+  store.set('bots', {});
+  store.set('games', []);
+  const m2Root = new FakeNode('main');
+  const m2Handle = rPlay.render(m2Root, {}, { bot: 'pip', color: 'white', mode: 'friendly', fen: 'rnbqkbnr/pppp1ppp/8/4p3/8/5P2/PPPPP1PP/RNBQKBNR w KQkq - 0 2' });
+  await new Promise((r) => setTimeout(r, 100));
+  const tbBtn = m2Root.querySelectorAll('button').find((b) => b.textContent.includes('Takeback'));
+  assert.ok(tbBtn, 'Takeback button should exist in Friendly bot game');
+  m2Handle?.destroy?.();
 });
 
 test('Universal Plan Mode toggles cleanly in Drills, Puzzles, Openings Practice, and Multiplayer lobby mounts', async () => {

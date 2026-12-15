@@ -1575,7 +1575,11 @@ async function renderSpar(root, params) {
     board,
     screenEl,
     barEl: demoBarEl,
-    onStart: () => { if (plan.active) plan.exit({ restoreBoard: false }); },
+    backLabel: 'Back to board',
+    onStart: () => {
+      if (plan.active) plan.exit({ restoreBoard: false });
+      renderControls();
+    },
     getRestoreState: () => ({
       fen: wrongState ? wrongState.fenAfter : chess.fen(),
       lastMove: wrongState ? [wrongState.mv.from, wrongState.mv.to] : lastMove,
@@ -1795,6 +1799,7 @@ async function renderSpar(root, params) {
 
   function revertWrong() {
     if (!wrongState) return;
+    demo.stop({ restore: false });
     const fen = wrongState.fenBefore;
     wrongState = null;
     board.clearAnnotations();
@@ -1856,6 +1861,13 @@ async function renderSpar(root, params) {
       h('button', { class: `op-ctl op-ctl-wide ${cls}`, onclick, disabled }, ic ? icon(ic, 18) : null, h('span', label));
     if (plan.active) {
       scr.controls.replaceChildren(mk('Back to game', 'compass', () => plan.exit()));
+      return;
+    }
+    if (demo.active) {
+      scr.controls.replaceChildren(
+        mk('Back to board', 'back', () => demo.stop({ restore: true }), 'op-ctl-main'),
+        phase === 'wrong' ? mk('Try again', 'undo', revertWrong) : null,
+      );
       return;
     }
     if (phase === 'wrong') {

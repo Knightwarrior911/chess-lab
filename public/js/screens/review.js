@@ -412,6 +412,7 @@ async function render(root, params, query) {
     let walking = false;
     let walkToken = 0;
     let stepToken = 0;
+    let demoReturnToRetry = false;
     let demoState = null; // { kind: 'best'|'why', running, title, tone, startFen, startLast, steps, activeIdx, replay }
     const retryList = moves.filter((m) => m.color === me && RETRYABLE.has(m.kind)).map((m) => m.ply);
     const keySet = new Set(rv.keyMoments || []);
@@ -515,7 +516,7 @@ async function render(root, params, query) {
           h('span', { class: 'rv-mode-text' },
             demoState.running ? h('i', { class: 'play-demo-dot' }) : null,
             `${demoState.title} · ${posTxt}`),
-          h('button', { class: 'rv-mode-back', type: 'button', onclick: () => exitDemo() }, `Back to move ${moveLabel(startFen, cur).num}`));
+          h('button', { class: 'rv-mode-back', type: 'button', onclick: () => exitDemo() }, demoReturnToRetry ? 'Back to try again' : `Back to move ${moveLabel(startFen, cur).num}`));
         return;
       }
       if (mode === 'retry') {
@@ -564,6 +565,7 @@ async function render(root, params, query) {
         demoState.running
           ? h('button', { class: 'play-demo-ctl', type: 'button', onclick: () => pauseDemo() }, 'Pause')
           : h('button', { class: 'play-demo-ctl', type: 'button', onclick: () => demoState.replay?.() }, icon('play', 12), 'Replay'),
+        h('button', { class: 'play-demo-ctl back', type: 'button', onclick: () => exitDemo() }, demoReturnToRetry ? 'Try again' : 'Back'),
       );
       setKids(demoBar,
         h('div', { class: 'rv-demo-top' },
@@ -597,7 +599,13 @@ async function render(root, params, query) {
 
     function exitDemo({ animate = true } = {}) {
       stepToken++;
+      const goBackToRetry = demoReturnToRetry;
+      demoReturnToRetry = false;
       demoState = null;
+      if (goBackToRetry) {
+        startRetry();
+        return;
+      }
       mode = 'browse';
       renderDemoBar();
       restoreCurrentBoard(animate);
@@ -755,6 +763,7 @@ async function render(root, params, query) {
     function go(i, { animate = true, speakMove = true } = {}) {
       if (i < 0 || i > n) return;
       stepToken++;
+      demoReturnToRetry = false;
       demoState = null;
       mode = 'browse';
       renderDemoBar();
@@ -805,6 +814,7 @@ async function render(root, params, query) {
       const token = ++walkToken;
       walking = true;
       stepToken++;
+      demoReturnToRetry = false;
       demoState = null;
       mode = 'browse';
       renderDemoBar();
@@ -853,6 +863,7 @@ async function render(root, params, query) {
       if (!steps.length) return;
 
       const token = ++stepToken;
+      if (mode === 'retry') demoReturnToRetry = true;
       mode = 'demo';
       const replayFn = () => animateLine({ kind, fen, pv, title, lastMove, tone, maxPlies });
       demoState = { kind, running: true, title, tone, startFen: fen, startLast: lastMove, steps, activeIdx: -1, replay: replayFn };
