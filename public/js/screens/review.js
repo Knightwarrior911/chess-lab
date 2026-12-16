@@ -911,7 +911,16 @@ async function render(root, params, query) {
       });
     }
 
-    function playRefutation() {
+    function playRefutation(override = null) {
+      if (override?.pv?.length && override.fen) {
+        animateLine({
+          kind: 'why', fen: override.fen, pv: override.pv,
+          title: `Why ${override.san || 'that'} slips`,
+          lastMove: override.lastMove || null,
+          tone: 'bad', maxPlies: 3,
+        });
+        return;
+      }
       const m = moves[cur - 1];
       if (!m?.replyPv?.length) return;
       animateLine({
@@ -942,7 +951,8 @@ async function render(root, params, query) {
       speak(retryPrompt);
       setKids(actions,
         h('div', { class: 'rv-act-row' },
-          h('button', { class: 'btn btn-secondary btn-sm', onclick: () => playBest() }, icon('play', 14), 'Show better'),
+          m.best?.pv?.length ? h('button', { class: 'btn btn-secondary btn-sm', onclick: () => playBest() }, icon('play', 14), 'Show better') : null,
+          m.replyPv?.length ? h('button', { class: 'btn btn-secondary btn-sm', onclick: () => playRefutation() }, icon('flag', 14), 'Show why') : null,
           h('button', { class: 'btn btn-secondary btn-sm', onclick: () => go(cur, { animate: true, speakMove: false }) }, 'Cancel')));
     }
 
@@ -998,10 +1008,14 @@ async function render(root, params, query) {
           : `Ooh, ${mv.san} still runs into trouble${ev?.explanation?.text ? ` — ${ev.explanation.text.replace(/^[A-Z][a-z]+ — /, '')}` : '.'} Give it another shot!`;
         setText('Not quite', t, { kind, speech: t });
         speak(t);
+        const retryWhy = uci === m.uci
+          ? (m.replyPv?.length ? { fen: m.fenAfter, pv: m.replyPv, san: m.san, lastMove: [m.uci.slice(0, 2), m.uci.slice(2, 4)] } : null)
+          : (ev?.replyPv?.length && ev?.fenAfter ? { fen: ev.fenAfter, pv: ev.replyPv, san: mv.san, lastMove: [mv.from, mv.to] } : null);
         setKids(actions,
           h('div', { class: 'rv-act-row' },
             h('button', { class: 'btn btn-primary btn-sm', onclick: () => startRetry() }, 'Try again'),
-            h('button', { class: 'btn btn-secondary btn-sm', onclick: () => playBest() }, icon('play', 14), 'Show better')));
+            h('button', { class: 'btn btn-secondary btn-sm', onclick: () => playBest() }, icon('play', 14), 'Show better'),
+            retryWhy ? h('button', { class: 'btn btn-secondary btn-sm', onclick: () => playRefutation(retryWhy) }, icon('flag', 14), 'Show why') : null));
       }
     }
 

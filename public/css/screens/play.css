@@ -167,8 +167,8 @@
 .play-feedback-head .badge-glyph { width: 18px; height: 18px; font-size: 11px; }
 .play-feedback-san { font-weight: 800; }
 .play-feedback-text { font-size: 13.5px; color: var(--text-2); margin-top: 6px; line-height: 1.4; }
-.play-feedback-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
-.play-feedback-actions .btn { flex: 1 1 auto; min-width: 112px; padding: 7px 10px; font-size: 13px; white-space: nowrap; margin-bottom: 0; }
+.play-feedback-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.play-feedback-actions .btn { flex: 1 1 auto; min-width: 92px; padding: 7px 8px; font-size: 12.5px; white-space: nowrap; margin-bottom: 0; }
 .play-over-inline-title { font-weight: 800; font-size: 16px; }
 .play-over-inline-btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .play-over-inline-btns .btn { flex: 1 1 calc(50% - 8px); min-width: 112px; padding-left: 8px; padding-right: 8px; font-size: 14px; }
@@ -593,8 +593,9 @@
 .an-screen > .play-demo-bar { margin: 4px 10px 0; max-width: calc(100% - 20px); flex-shrink: 0; }
 .an-verdict {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 6px 8px;
   margin: 4px 12px 0;
   padding: 6px 9px;
   border-radius: 10px;
@@ -605,10 +606,11 @@
 }
 .an-verdict[hidden] { display: none; }
 .an-verdict.bad { border-left-color: var(--c-blunder); }
-.an-verdict-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; font-size: 12.5px; }
+.an-verdict-main { flex: 1 1 200px; min-width: 0; display: flex; align-items: center; gap: 6px; font-size: 12.5px; }
 .an-verdict-main .badge { padding: 2px 7px 2px 4px; font-size: 11px; flex-shrink: 0; }
 .an-verdict-san { font-weight: 900; flex-shrink: 0; }
 .an-verdict-txt { color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.an-verdict-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; margin-left: auto; }
 .an-eval-banner {
   display: flex;
   align-items: center;

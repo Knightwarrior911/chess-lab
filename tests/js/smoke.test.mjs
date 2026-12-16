@@ -318,6 +318,19 @@ test('Game Review mounts Summary and enters Step View + controls without errors'
   fwdBtn.click();
   fwdBtn.click();
   const showBetterBtn = root.querySelectorAll('button').find((b) => b.textContent.includes('Show better'));
+  const showWhyBtn = root.querySelectorAll('button').find((b) => b.textContent.includes('Show why'));
+  assert.ok(showBetterBtn, 'Show better button should appear on blunder move');
+  assert.ok(showWhyBtn, 'Show why button should appear alongside Show better on blunder move');
+  showWhyBtn.click();
+  assert.ok(root.textContent.includes('Why g4 slips'), 'Show why should launch refutation demo');
+  const backFromWhy = root.querySelectorAll('button').find((b) => b.textContent.includes('Back to move') || b.textContent === 'Back');
+  backFromWhy?.click();
+  // Retry mode should also offer Show why alongside Show better
+  const tryBtn = root.querySelectorAll('button').find((b) => b.textContent.includes('Try again'));
+  assert.ok(tryBtn, 'Try again button should exist on blunder move');
+  tryBtn.click();
+  assert.ok(root.querySelectorAll('button').some((b) => b.textContent.includes('Show better')), 'Retry mode should offer Show better');
+  assert.ok(root.querySelectorAll('button').some((b) => b.textContent.includes('Show why')), 'Retry mode should offer Show why');
   if (showBetterBtn) showBetterBtn.click();
   cleanup?.();
 });

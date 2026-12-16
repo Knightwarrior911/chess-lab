@@ -240,12 +240,9 @@ async function render(root, params, query) {
     const isBad = ['inaccuracy', 'mistake', 'miss', 'blunder'].includes(v.kind);
     verdictEl.hidden = false;
     verdictEl.className = `an-verdict${isBad ? ' bad' : ' good'}`;
-    setKids(verdictEl,
-      h('div', { class: 'an-verdict-main' },
-        badge(v.kind),
-        h('span', { class: 'an-verdict-san' }, m.san),
-        h('span', { class: 'an-verdict-txt' }, v.short || v.text)),
-      isBad && v.bestPv?.length ? h('button', {
+    const actBtns = [];
+    if (isBad && v.bestPv?.length) {
+      actBtns.push(h('button', {
         class: 'play-demo-ctl',
         type: 'button',
         onclick: () => demo.play({
@@ -255,7 +252,28 @@ async function render(root, params, query) {
           tone: 'good',
           maxPlies: 4,
         }),
-      }, icon('play', 12), 'Show better') : null);
+      }, icon('play', 12), 'Show better'));
+    }
+    if (isBad && v.replyPv?.length && v.fenAfter) {
+      actBtns.push(h('button', {
+        class: 'play-demo-ctl',
+        type: 'button',
+        onclick: () => demo.play({
+          startFen: v.fenAfter,
+          ucis: v.replyPv,
+          title: `Why ${m.san} slips`,
+          tone: 'bad',
+          lastMove: v.from && v.to ? [v.from, v.to] : null,
+          maxPlies: 4,
+        }),
+      }, icon('flag', 12), 'Show why'));
+    }
+    setKids(verdictEl,
+      h('div', { class: 'an-verdict-main' },
+        badge(v.kind),
+        h('span', { class: 'an-verdict-san' }, m.san),
+        h('span', { class: 'an-verdict-txt' }, v.short || v.text)),
+      actBtns.length ? h('div', { class: 'an-verdict-actions' }, actBtns) : null);
   }
 
   function computeVerdictForCurrentMove() {
@@ -273,16 +291,21 @@ async function render(root, params, query) {
     const kind = classify({
       played: m.uci, best: best.uci, evalBefore: bl.score, evalAfter, secondBestEval: secondBest, fenBefore, isBook: false,
     });
+    const replyPv = (lines[0]?.pv || []).slice(0, 5);
     const expl = explainMove({
       fenBefore, uci: m.uci, kind, best, evalBefore: bl.score, evalAfter, color: m.color,
-      replyPv: lines[0]?.pv || [], secondBest,
+      replyPv, secondBest,
     });
     m.kind = kind;
     m.verdict = {
       kind,
       fenBefore,
+      fenAfter: m.fen,
+      from: m.from,
+      to: m.to,
       bestSan: best.san,
       bestPv: best.pv.slice(0, 5),
+      replyPv,
       text: expl.text,
       short: expl.text,
     };

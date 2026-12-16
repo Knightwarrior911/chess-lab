@@ -1445,7 +1445,7 @@ function createGame(root, rawOpts, { rematch }) {
       actions.push(h('button', {
         class: 'btn btn-secondary btn-sm',
         onclick: () => {
-          if (coachDemo?.running || coachDemo?.holding) {
+          if ((coachDemo?.running || coachDemo?.holding) && coachDemo.tone === 'good') {
             stopCoachDemo({ restore: true });
             return;
           }
@@ -1459,6 +1459,25 @@ function createGame(root, rawOpts, { rematch }) {
           });
         },
       }, icon('play', 13), 'Show better'));
+    }
+    if (bad && ev.replyPv?.length && ev.fenAfter) {
+      actions.push(h('button', {
+        class: 'btn btn-secondary btn-sm',
+        onclick: () => {
+          if ((coachDemo?.running || coachDemo?.holding) && coachDemo.tone === 'bad') {
+            stopCoachDemo({ restore: true });
+            return;
+          }
+          animateCoachLine({
+            startFen: ev.fenAfter,
+            ucis: ev.replyPv,
+            title: `Why ${mv.san} slips`,
+            tone: 'bad',
+            lastMove: [mv.from, mv.to],
+            maxPlies: 3,
+          });
+        },
+      }, icon('flag', 13), 'Show why'));
     }
     if (bad && (ev.kind === 'blunder' || ev.kind === 'mistake') && o.assist.has('takebacks')) {
       actions.push(h('button', { class: 'btn btn-secondary btn-sm', onclick: () => takeback() }, 'Take back'));
@@ -1492,7 +1511,7 @@ function createGame(root, rawOpts, { rematch }) {
       const prevPly = plies[plies.length - 2];
       const prevLast = prevPly ? [prevPly.from, prevPly.to] : null;
       const hasBest = !!(ev.best?.pv?.length && ev.fenBefore && ev.best.uci !== (mv.from + mv.to + (mv.promotion || '')));
-      const hasReply = !!(ev.replyPv?.length && ev.fenAfter && kind !== 'inaccuracy');
+      const hasReply = !!(ev.replyPv?.length && ev.fenAfter);
       const watchBetter = () => {
         if ((coachDemo?.running || coachDemo?.holding) && coachDemo.tone === 'good') {
           stopCoachDemo({ restore: true });
