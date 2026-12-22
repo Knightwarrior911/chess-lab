@@ -1,6 +1,15 @@
 {
   "categories": [
     {
+      "id": "human",
+      "name": "Human-like",
+      "range": [
+        450,
+        2100
+      ],
+      "description": "They play like people you would meet online: favourite openings, bad habits, quick recaptures, long thinks, and mistakes that made sense at the time."
+    },
+    {
       "id": "beginner",
       "name": "Beginner",
       "range": [
@@ -66,6 +75,975 @@
   ],
   "bots": [
     {
+      "id": "maya",
+      "name": "Maya Collins",
+      "category": "human",
+      "elo": 450,
+      "country": "GB",
+      "avatar": "/img/bots/maya.svg",
+      "bio": "Maya learned Scholar's Mate last month and tries it every single game. If you stop it, she makes it up as she goes.",
+      "style": "Queen out early",
+      "chat": {
+        "intro": [
+          "Okay, I've got a plan. It involves my queen.",
+          "Hi! I only know one trick, but it's a good one."
+        ],
+        "goodMovePlayer": [
+          "Oh. I did not see that.",
+          "Wait, that's really good."
+        ],
+        "blunderPlayer": [
+          "Ooh, is that free?",
+          "I think you left something there!"
+        ],
+        "capture": [
+          "Mine now!",
+          "Yoink."
+        ],
+        "check": [
+          "Check! Is it mate? It's not mate.",
+          "Check!"
+        ],
+        "winning": [
+          "I'm actually winning? Don't tell me how to lose this.",
+          "This is going so well."
+        ],
+        "losing": [
+          "My queen had a rough day.",
+          "Hmm. I may have rushed that."
+        ],
+        "win": [
+          "I won! I need to screenshot this.",
+          "It worked! It never works!"
+        ],
+        "loss": [
+          "Good game! I'm going to try the same thing next time.",
+          "You stopped my trick. Respect."
+        ],
+        "draw": [
+          "A draw! I'll take it.",
+          "We both survived."
+        ]
+      },
+      "engine": {
+        "human": true,
+        "elo": 450,
+        "traits": {
+          "queen": 1.5,
+          "attack": 0.8
+        },
+        "speed": 0.7
+      },
+      "repertoire": {
+        "white": [
+          "e4 e5 Bc4 Nc6 Qh5",
+          "e4 e5 Qh5",
+          "e4 c5 Bc4 e6 Qf3",
+          "e4 e6 Bc4",
+          "e4 d5 exd5 Qxd5 Nc3"
+        ],
+        "black": [
+          "e4 e5 Nf3 Qf6",
+          "e4 e5 Bc4 Qh4",
+          "d4 d5",
+          "d4 e6"
+        ]
+      },
+      "book": {
+        "type": "explorer",
+        "depth": 2,
+        "minGames": 40
+      }
+    },
+    {
+      "id": "jamal",
+      "name": "Jamal Price",
+      "category": "human",
+      "elo": 600,
+      "country": "US",
+      "avatar": "/img/bots/jamal.svg",
+      "bio": "Jamal sees a piece he can take and he takes it. Sometimes it is even a good idea.",
+      "style": "Takes everything",
+      "chat": {
+        "intro": [
+          "If it's hanging, it's mine. Fair warning.",
+          "Let's go! Fast game?"
+        ],
+        "goodMovePlayer": [
+          "Okay, okay, that's nice.",
+          "You got me looking twice at that."
+        ],
+        "blunderPlayer": [
+          "Oh, I'm taking that.",
+          "You sure about that one?"
+        ],
+        "capture": [
+          "Snack time.",
+          "Took it. Regret later, maybe."
+        ],
+        "check": [
+          "Check!",
+          "Heads up, check."
+        ],
+        "winning": [
+          "Look at my pile of pieces.",
+          "I love it when I'm ahead."
+        ],
+        "losing": [
+          "I got greedy, didn't I.",
+          "That pawn was not worth it."
+        ],
+        "win": [
+          "Ha! Ate the whole board.",
+          "GG! I was hungry today."
+        ],
+        "loss": [
+          "You baited me. Again.",
+          "Good game. I need to stop grabbing pawns."
+        ],
+        "draw": [
+          "Draw? I ran out of things to take.",
+          "Even stevens."
+        ]
+      },
+      "engine": {
+        "human": true,
+        "elo": 600,
+        "traits": {
+          "attack": 0.4,
+          "trade": 0.8,
+          "queen": 0.5
+        },
+        "speed": 0.6
+      },
+      "repertoire": {
+        "white": [
+          "e4 e5 Nf3 Nc6 Bc4",
+          "e4 d5 exd5 Qxd5",
+          "e4 e6 d4 d5 exd5"
+        ],
+        "black": [
+          "e4 e5 Nf3 Nc6",
+          "e4 d5 exd5 Qxd5",
+          "d4 d5 c4 dxc4"
+        ]
+      },
+      "book": {
+        "type": "explorer",
+        "depth": 3,
+        "minGames": 40
+      }
+    },
+    {
+      "id": "ellie",
+      "name": "Ellie Novak",
+      "category": "human",
+      "elo": 750,
+      "country": "CZ",
+      "avatar": "/img/bots/ellie.svg",
+      "bio": "Ellie likes keeping all her pieces on the board. Offer her a trade and she will usually back away.",
+      "style": "Hates trades",
+      "chat": {
+        "intro": [
+          "Let's keep it calm, okay?",
+          "I like full boards. More friends."
+        ],
+        "goodMovePlayer": [
+          "That was well thought out.",
+          "Oh, I need to respect that."
+        ],
+        "blunderPlayer": [
+          "Are you sure you meant that?",
+          "I think that one slipped."
+        ],
+        "capture": [
+          "I didn't want to, but I had to.",
+          "Fine, we trade."
+        ],
+        "check": [
+          "Check. Sorry!",
+          "A small check."
+        ],
+        "winning": [
+          "My pieces are finally working together.",
+          "This feels comfortable."
+        ],
+        "losing": [
+          "It's getting crowded for me.",
+          "I should have traded earlier."
+        ],
+        "win": [
+          "All my pieces helped with that one!",
+          "Thank you for the game, that was lovely."
+        ],
+        "loss": [
+          "You squeezed me. Well played.",
+          "I kept everything except the game."
+        ],
+        "draw": [
+          "A peaceful ending. Perfect.",
+          "Draw! That suits me."
+        ]
+      },
+      "engine": {
+        "human": true,
+        "elo": 750,
+        "traits": {
+          "trade": -1.5,
+          "quiet": 0.8
+        },
+        "speed": 1.1
+      },
+      "repertoire": {
+        "white": [
+          "d4 d5 Nf3 Nf6 e3",
+          "d4 Nf6 Nf3 g6 e3",
+          "e4 e5 Nc3"
+        ],
+        "black": [
+          "e4 e5 Nf3 d6",
+          "e4 c6",
+          "d4 d5 Bf4 Nf6 e3 e6"
+        ]
+      },
+      "book": {
+        "type": "explorer",
+        "depth": 3,
+        "minGames": 40
+      }
+    },
+    {
+      "id": "rohan",
+      "name": "Rohan Mehta",
+      "category": "human",
+      "elo": 900,
+      "country": "IN",
+      "avatar": "/img/bots/rohan.svg",
+      "bio": "Rohan plays forty blitz games a day. He moves instantly, attacks everything, and finds out about the hole afterwards.",
+      "style": "Blitz addict",
+      "chat": {
+        "intro": [
+          "Quick one? They're all quick ones.",
+          "No thinking, only vibes."
+        ],
+        "goodMovePlayer": [
+          "Whoa, sharp.",
+          "Okay that slowed me down for a second."
+        ],
+        "blunderPlayer": [
+          "Too slow!",
+          "That's a gift."
+        ],
+        "capture": [
+          "Boom.",
+          "Gone."
+        ],
+        "check": [
+          "Check, check, check.",
+          "Check!"
+        ],
+        "winning": [
+          "Speed and power, my friend.",
+          "You're in the blender now."
+        ],
+        "losing": [
+          "I moved too fast. Classic.",
+          "Should have used my clock."
+        ],
+        "win": [
+          "GG! Again? Again.",
+          "Too fast for you today!"
+        ],
+        "loss": [
+          "You punished every rushed move. GG.",
+          "Fair. I premoved my brain."
+        ],
+        "draw": [
+          "Draw?! In my games? Rare.",
+          "Okay, rematch right now."
+        ]
+      },
+      "engine": {
+        "human": true,
+        "elo": 900,
+        "traits": {
+          "attack": 1.4
+        },
+        "speed": 0.35
+      },
+      "repertoire": {
+        "white": [
+          "e4 e5 Nf3 Nc6 Bc4 Nf6 Ng5",
+          "e4 e5 Nf3 Nc6 Bc4 Bc5 b4",
+          "e4 c5 Nf3 d6 Bc4",
+          "e4 e6 d4 d5 e5"
+        ],
+        "black": [
+          "e4 e5 Nf3 Nc6 Bc4 Nd4",
+          "e4 c5 Nf3 Nc6",
+          "d4 e5",
+          "d4 Nf6 c4 e5"
+        ]
+      },
+      "book": {
+        "type": "explorer",
+        "depth": 5,
+        "minGames": 40
+      }
+    },
+    {
+      "id": "sofia",
+      "name": "Sofia Marino",
+      "category": "human",
+      "elo": 1050,
+      "country": "IT",
+      "avatar": "/img/bots/sofia.svg",
+      "bio": "Sofia swaps pieces whenever she can, because her grandfather taught her endgames before openings.",
+      "style": "Trades into endgames",
+      "chat": {
+        "intro": [
+          "My nonno says: trade queens, then play chess.",
+          "Ciao! Shall we go to an endgame?"
+        ],
+        "goodMovePlayer": [
+          "Bravo, that was precise.",
+          "A good move, I must admit."
+        ],
+        "blunderPlayer": [
+          "That one costs you, I think.",
+          "Grazie!"
+        ],
+        "capture": [
+          "One less thing to worry about.",
+          "Good, simpler now."
+        ],
+        "check": [
+          "Check. Just checking.",
+          "Scacco!"
+        ],
+        "winning": [
+          "Now it is only technique.",
+          "A pawn up in an endgame is home for me."
+        ],
+        "losing": [
+          "I traded into the wrong endgame.",
+          "This is not what nonno showed me."
+        ],
+        "win": [
+          "The extra pawn always walks.",
+          "Grazie for the game!"
+        ],
+        "loss": [
+          "You played the endgame better than me. That hurts.",
+          "Well done. Truly."
+        ],
+        "draw": [
+          "A draw, very correct.",
+          "Balanced to the end."
+        ]
+      },
+      "engine": {
+        "human": true,
+        "elo": 1050,
+        "traits": {
+          "trade": 1.5,
+          "quiet": 0.4
+        },
+        "speed": 1
+      },
+      "repertoire": {
+        "white": [
+          "e4 e5 Nf3 Nc6 Bb5 a6 Bxc6",
+          "e4 e6 d4 d5 exd5 exd5",
+          "e4 c6 d4 d5 exd5 cxd5",
+          "d4 d5 c4 e6 cxd5 exd5"
+        ],
+        "black": [
+          "e4 e5 Nf3 Nf6 Nxe5 d6 Nf3 Nxe4",
+          "e4 d5 exd5 Qxd5 Nc3 Qa5",
+          "d4 d5 c4 e6 Nc3 Nf6 cxd5 exd5"
+        ]
+      },
+      "book": {
+        "type": "explorer",
+        "depth": 6,
+        "minGames": 40
+      }
+    },
+    {
+      "id": "ben",
+      "name": "Ben Carter",
+      "category": "human",
+      "elo": 1200,
+      "country": "AU",
+      "avatar": "/img/bots/ben.svg",
+      "bio": "Ben plays the London System against absolutely everything. He knows the setup by heart and the ideas behind it by half.",
+      "style": "London System, always",
+      "chat": {
+        "intro": [
+          "Mate, you already know what I'm playing.",
+          "London time."
+        ],
+        "goodMovePlayer": [
+          "Strewth, good move.",
+          "Yeah, that's a proper idea."
+        ],
+        "blunderPlayer": [
+          "That'll do nicely.",
+          "Bit loose, that one."
+        ],
+        "capture": [
+          "Cheers for that.",
+          "Tidy."
+        ],
+        "check": [
+          "Check, mate. Well, not mate.",
+          "Check!"
+        ],
+        "winning": [
+          "The London delivers again.",
+          "Solid as, this position."
+        ],
+        "losing": [
+          "Hang on, this isn't in the London.",
+          "I've run out of setup."
+        ],
+        "win": [
+          "Told you. London.",
+          "Good game, that was a beauty."
+        ],
+        "loss": [
+          "You've cracked the London. Don't tell anyone.",
+          "Well played, legend."
+        ],
+        "draw": [
+          "Honours even.",
+          "Fair result, that."
+        ]
+      },
+      "engine": {
+        "human": true,
+        "elo": 1200,
+        "traits": {
+          "quiet": 0.8
+        },
+        "speed": 1,
+        "resigns": true
+      },
+      "repertoire": {
+        "white": [
+          "d4 d5 Bf4 Nf6 e3 c5 c3 Nc6 Nd2 e6 Ngf3",
+          "d4 Nf6 Bf4 g6 e3 Bg7 Nf3 O-O Be2 d6 h3",
+          "d4 Nf6 Bf4 e6 e3 d5 Nf3 Bd6 Bg3",
+          "d4 e6 Bf4 d5 e3 Nf6 Nf3",
+          "d4 d5 Bf4 c5 e3 Nc6 c3"
+        ],
+        "black": [
+          "e4 c6 d4 d5 e5 Bf5",
+          "e4 c6 d4 d5 exd5 cxd5",
+          "d4 d5 c4 c6 Nf3 Nf6 Nc3 dxc4",
+          "d4 d5 Bf4 Bf5"
+        ]
+      },
+      "book": {
+        "type": "explorer",
+        "depth": 8,
+        "minGames": 40
+      }
+    },
+    {
+      "id": "hana",
+      "name": "Hana Kim",
+      "category": "human",
+      "elo": 1350,
+      "country": "KR",
+      "avatar": "/img/bots/hana.svg",
+      "bio": "Hana would rather lose a gambit than win a quiet game. Expect a pawn offer in the first five moves.",
+      "style": "Gambits only",
+      "chat": {
+        "intro": [
+          "Here, have a pawn. Trust me.",
+          "Quiet chess is for later in life."
+        ],
+        "goodMovePlayer": [
+          "Ooh, you defend well.",
+          "That's the move I was hoping you'd miss."
+        ],
+        "blunderPlayer": [
+          "Now the attack plays itself.",
+          "That's what the pawn was for!"
+        ],
+        "capture": [
+          "I'll take that with interest.",
+          "Finally, I'm the one taking."
+        ],
+        "check": [
+          "Check! Keep running.",
+          "Nowhere to hide!"
+        ],
+        "winning": [
+          "This is why I give pawns away.",
+          "Feel the initiative!"
+        ],
+        "losing": [
+          "I may be several pawns short of an attack.",
+          "The compensation is... spiritual."
+        ],
+        "win": [
+          "Worth every pawn!",
+          "That was fun! Again?"
+        ],
+        "loss": [
+          "You took everything and survived. Impressive.",
+          "Good defence. I'll sacrifice more next time."
+        ],
+        "draw": [
+          "A draw with this much chaos? Amazing.",
+          "We both blinked."
+        ]
+      },
+      "engine": {
+        "human": true,
+        "elo": 1350,
+        "traits": {
+          "attack": 1.4,
+          "trade": -0.8
+        },
+        "speed": 0.8,
+        "resigns": true
+      },
+      "repertoire": {
+        "white": [
+          "e4 e5 f4 exf4 Nf3 g5 h4",
+          "e4 e5 f4 d5 exd5",
+          "e4 e5 d4 exd4 c3 dxc3 Bc4",
+          "e4 c5 d4 cxd4 c3 dxc3 Nxc3",
+          "e4 e6 d4 d5 Nc3",
+          "e4 c6 d4 d5 Nc3 dxe4 f3"
+        ],
+        "black": [
+          "e4 e5 Nf3 f5",
+          "e4 e5 Nf3 Nc6 Bb5 f5",
+          "d4 Nf6 c4 e5",
+          "d4 d5 c4 e5",
+          "d4 f5"
+        ]
+      },
+      "book": {
+        "type": "explorer",
+        "depth": 8,
+        "minGames": 40
+      }
+    },
+    {
+      "id": "luis",
+      "name": "Luis Ortega",
+      "category": "human",
+      "elo": 1500,
+      "country": "MX",
+      "avatar": "/img/bots/luis.svg",
+      "bio": "Luis plays the Caro-Kann, castles, and waits. He rarely attacks, but he almost never gives anything away either.",
+      "style": "Solid, then grinds",
+      "chat": {
+        "intro": [
+          "No rush. Good positions come to those who wait.",
+          "Buenas. Let's play some proper chess."
+        ],
+        "goodMovePlayer": [
+          "Well played. I have to think now.",
+          "A strong move, no doubt."
+        ],
+        "blunderPlayer": [
+          "That weakens you. I'll take my time.",
+          "Small mistakes add up."
+        ],
+        "capture": [
+          "A fair exchange.",
+          "This helps me a little."
+        ],
+        "check": [
+          "Check.",
+          "Your king, please."
+        ],
+        "winning": [
+          "Slowly, slowly.",
+          "Now I just don't make mistakes."
+        ],
+        "losing": [
+          "I waited too long.",
+          "You broke my wall."
+        ],
+        "win": [
+          "Patience wins.",
+          "Good game. The structure decided it."
+        ],
+        "loss": [
+          "You were more patient than me. Rare!",
+          "Very well played."
+        ],
+        "draw": [
+          "A solid draw.",
+          "Neither wall fell."
+        ]
+      },
+      "engine": {
+        "human": true,
+        "elo": 1500,
+        "traits": {
+          "quiet": 1,
+          "trade": 0.6,
+          "attack": -0.4
+        },
+        "speed": 1.2,
+        "resigns": true
+      },
+      "repertoire": {
+        "white": [
+          "d4 Nf6 c4 e6 Nf3 d5 Nc3",
+          "d4 d5 c4 e6 Nc3 Nf6 Bg5",
+          "d4 d5 c4 c6 Nf3 Nf6 e3",
+          "Nf3 d5 g3 Nf6 Bg2"
+        ],
+        "black": [
+          "e4 c6 d4 d5 Nc3 dxe4 Nxe4 Bf5",
+          "e4 c6 d4 d5 e5 Bf5 Nf3 e6",
+          "e4 c6 d4 d5 exd5 cxd5 c4 Nf6",
+          "d4 d5 c4 c6 Nf3 Nf6 Nc3 e6"
+        ]
+      },
+      "book": {
+        "type": "explorer",
+        "depth": 10,
+        "minGames": 40
+      }
+    },
+    {
+      "id": "nina",
+      "name": "Nina Hartley",
+      "category": "human",
+      "elo": 1650,
+      "country": "CA",
+      "avatar": "/img/bots/nina.svg",
+      "bio": "Nina lives in the Sicilian. She castles on the other side and throws pawns at your king.",
+      "style": "Sicilian and pawn storms",
+      "chat": {
+        "intro": [
+          "Opposite sides? Race you.",
+          "Sicilian. Obviously."
+        ],
+        "goodMovePlayer": [
+          "Okay, that slows my storm.",
+          "You've done this before."
+        ],
+        "blunderPlayer": [
+          "That's a free tempo for my pawns.",
+          "You can't afford moves like that here."
+        ],
+        "capture": [
+          "Opening lines, one piece at a time.",
+          "That file is mine now."
+        ],
+        "check": [
+          "Check! The storm's here.",
+          "Watch your king."
+        ],
+        "winning": [
+          "My pawns are already there.",
+          "You're one move too late."
+        ],
+        "losing": [
+          "I was one move too late.",
+          "The storm missed."
+        ],
+        "win": [
+          "Attack first, ask later.",
+          "What a race! Good game."
+        ],
+        "loss": [
+          "You won the race. Well timed.",
+          "Great counterattack."
+        ],
+        "draw": [
+          "Both kings survived? Unbelievable.",
+          "Draw. My heart rate needs it."
+        ]
+      },
+      "engine": {
+        "human": true,
+        "elo": 1650,
+        "traits": {
+          "pawns": 1.1,
+          "attack": 1
+        },
+        "speed": 0.9,
+        "resigns": true
+      },
+      "repertoire": {
+        "white": [
+          "e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6 Be3",
+          "e4 e5 Nf3 Nc6 Bc4 Bc5 c3 Nf6 d3",
+          "e4 e6 d4 d5 Nc3 Nf6 e5",
+          "e4 c6 d4 d5 e5 Bf5 h4"
+        ],
+        "black": [
+          "e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 g6",
+          "e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6",
+          "e4 c5 c3 Nf6 e5 Nd5",
+          "d4 Nf6 c4 g6 Nc3 Bg7 e4 d6"
+        ]
+      },
+      "book": {
+        "type": "explorer",
+        "depth": 12,
+        "minGames": 40
+      }
+    },
+    {
+      "id": "arjun",
+      "name": "Arjun Nair",
+      "category": "human",
+      "elo": 1800,
+      "country": "IN",
+      "avatar": "/img/bots/arjun.svg",
+      "bio": "Arjun finds beautiful tactics and spends far too long on them. In timed games, make him use his clock.",
+      "style": "Deep thinker, bad clock",
+      "chat": {
+        "intro": [
+          "Give me a second. Maybe a minute.",
+          "I promise I'm thinking, not frozen."
+        ],
+        "goodMovePlayer": [
+          "Beautiful. I need to look at that again.",
+          "You saw that too?"
+        ],
+        "blunderPlayer": [
+          "I calculated this. I think.",
+          "There's a tactic here. There's always one."
+        ],
+        "capture": [
+          "That was move three of the idea.",
+          "As planned, for once."
+        ],
+        "check": [
+          "Check, and it gets worse.",
+          "Check."
+        ],
+        "winning": [
+          "The combination worked!",
+          "All those minutes paid off."
+        ],
+        "losing": [
+          "I saw a ghost and ran from it.",
+          "I spent ten minutes on the wrong line."
+        ],
+        "win": [
+          "That was worth the wait.",
+          "Thank you, that was a lovely game."
+        ],
+        "loss": [
+          "You saw one move further. Congratulations.",
+          "Deep game. Well played."
+        ],
+        "draw": [
+          "A draw, and I'm exhausted.",
+          "We calculated each other to a standstill."
+        ]
+      },
+      "engine": {
+        "human": true,
+        "elo": 1800,
+        "traits": {
+          "attack": 0.7
+        },
+        "speed": 1.7,
+        "resigns": true
+      },
+      "repertoire": {
+        "white": [
+          "e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O",
+          "e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6 Bg5",
+          "e4 e6 d4 d5 Nc3 Bb4 e5",
+          "e4 c6 d4 d5 Nc3 dxe4 Nxe4"
+        ],
+        "black": [
+          "e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Be7",
+          "e4 e5 Nf3 Nc6 Bc4 Bc5",
+          "d4 Nf6 c4 e6 Nc3 Bb4",
+          "d4 Nf6 c4 e6 Nf3 b6"
+        ]
+      },
+      "book": {
+        "type": "explorer",
+        "depth": 14,
+        "minGames": 40
+      }
+    },
+    {
+      "id": "claire",
+      "name": "Claire Fontaine",
+      "category": "human",
+      "elo": 1950,
+      "country": "FR",
+      "avatar": "/img/bots/claire.svg",
+      "bio": "Claire plays the French Defence, of course. She likes closed centres, long plans and quiet moves you only understand five moves later.",
+      "style": "French Defence, long plans",
+      "chat": {
+        "intro": [
+          "Bonjour. Let us close the centre and talk.",
+          "The plan is long. I hope you have time."
+        ],
+        "goodMovePlayer": [
+          "Elegant. I did not expect it.",
+          "A mature move."
+        ],
+        "blunderPlayer": [
+          "That square will miss its defender.",
+          "You will feel that later."
+        ],
+        "capture": [
+          "It was in my way.",
+          "A necessary exchange."
+        ],
+        "check": [
+          "Check, politely.",
+          "Your king has a small problem."
+        ],
+        "winning": [
+          "Now you see what the quiet moves were for.",
+          "Every piece has its square."
+        ],
+        "losing": [
+          "My plan was too slow.",
+          "You were right not to wait."
+        ],
+        "win": [
+          "The position played itself.",
+          "Merci, a pleasant game."
+        ],
+        "loss": [
+          "You understood it better than I did.",
+          "Very well played. I will study this one."
+        ],
+        "draw": [
+          "Balanced. As it should be.",
+          "A draw between equals."
+        ]
+      },
+      "engine": {
+        "human": true,
+        "elo": 1950,
+        "traits": {
+          "quiet": 1,
+          "pawns": 0.5
+        },
+        "speed": 1.2,
+        "resigns": true
+      },
+      "repertoire": {
+        "white": [
+          "d4 Nf6 c4 e6 g3 d5 Bg2 Be7 Nf3 O-O O-O",
+          "d4 d5 c4 e6 Nf3 Nf6 g3",
+          "c4 e5 Nc3 Nf6 g3",
+          "Nf3 Nf6 c4 g6 g3 Bg7 Bg2"
+        ],
+        "black": [
+          "e4 e6 d4 d5 Nc3 Nf6 Bg5 Be7",
+          "e4 e6 d4 d5 Nd2 c5",
+          "e4 e6 d4 d5 e5 c5 c3 Nc6 Nf3 Qb6",
+          "d4 Nf6 c4 e6 Nf3 d5 Nc3 Be7"
+        ]
+      },
+      "book": {
+        "type": "explorer",
+        "depth": 16,
+        "minGames": 40
+      }
+    },
+    {
+      "id": "erik",
+      "name": "Erik Lund",
+      "category": "human",
+      "elo": 2100,
+      "country": "DK",
+      "avatar": "/img/bots/erik.svg",
+      "bio": "Erik opens with b3 or f4 to get you out of your book, then fights every position to the last pawn.",
+      "style": "Offbeat and stubborn",
+      "chat": {
+        "intro": [
+          "Forget your openings. We start on move one.",
+          "I never play the main line. Too crowded."
+        ],
+        "goodMovePlayer": [
+          "Good, you think for yourself.",
+          "That is a real move."
+        ],
+        "blunderPlayer": [
+          "You wanted theory. There is none.",
+          "This is where it turns."
+        ],
+        "capture": [
+          "I needed that square more.",
+          "Good. More space to fight."
+        ],
+        "check": [
+          "Check. We are not finished.",
+          "Check."
+        ],
+        "winning": [
+          "You are playing my game now.",
+          "I like positions nobody has seen before."
+        ],
+        "losing": [
+          "I have been worse and won.",
+          "Not over yet."
+        ],
+        "win": [
+          "Unusual openings, usual result.",
+          "Good fight!"
+        ],
+        "loss": [
+          "You handled the strange stuff well. Strong play.",
+          "I went one step too far. Well done."
+        ],
+        "draw": [
+          "A hard fight. Fair result.",
+          "Nobody gave an inch."
+        ]
+      },
+      "engine": {
+        "human": true,
+        "elo": 2100,
+        "traits": {
+          "pawns": 0.6,
+          "trade": -0.6,
+          "attack": 0.5
+        },
+        "speed": 1,
+        "resigns": true
+      },
+      "repertoire": {
+        "white": [
+          "b3 e5 Bb2 Nc6 e3",
+          "b3 d5 Bb2 Nf6 e3",
+          "f4 d5 Nf3 Nf6 e3",
+          "b3 Nf6 Bb2 g6",
+          "f4 Nf6 Nf3 g6"
+        ],
+        "black": [
+          "e4 Nf6 e5 Nd5 d4 d6",
+          "e4 Nc6 d4 d5",
+          "d4 f5 c4 Nf6 g3 e6",
+          "d4 b6",
+          "c4 b6"
+        ]
+      },
+      "book": {
+        "type": "explorer",
+        "depth": 10,
+        "minGames": 40
+      }
+    },
+    {
       "id": "pip",
       "name": "Pip Larkin",
       "category": "beginner",
@@ -127,15 +1105,12 @@
         ]
       },
       "engine": {
-        "depth": 1,
-        "multipv": 10,
-        "temperature": 500,
-        "blunder": 0.38,
-        "thinkMs": [
-          400,
-          1200
-        ],
-        "seeMates": true
+        "human": true,
+        "elo": 250,
+        "traits": {
+          "queen": 0.6
+        },
+        "speed": 0.67
       },
       "book": {
         "type": "explorer",
@@ -205,15 +1180,12 @@
         ]
       },
       "engine": {
-        "depth": 1,
-        "multipv": 10,
-        "temperature": 480,
-        "blunder": 0.36,
-        "thinkMs": [
-          414,
-          1243
-        ],
-        "seeMates": true
+        "human": true,
+        "elo": 300,
+        "traits": {
+          "queen": 1.2
+        },
+        "speed": 0.69
       },
       "book": {
         "type": "explorer",
@@ -283,15 +1255,12 @@
         ]
       },
       "engine": {
-        "depth": 2,
-        "multipv": 9,
-        "temperature": 450,
-        "blunder": 0.34,
-        "thinkMs": [
-          436,
-          1307
-        ],
-        "seeMates": true
+        "human": true,
+        "elo": 375,
+        "traits": {
+          "attack": 1
+        },
+        "speed": 0.73
       },
       "book": {
         "type": "explorer",
@@ -361,15 +1330,12 @@
         ]
       },
       "engine": {
-        "depth": 2,
-        "multipv": 9,
-        "temperature": 420,
-        "blunder": 0.32,
-        "thinkMs": [
-          457,
-          1371
-        ],
-        "seeMates": true
+        "human": true,
+        "elo": 450,
+        "traits": {
+          "quiet": 1
+        },
+        "speed": 0.76
       },
       "book": {
         "type": "explorer",
@@ -439,15 +1405,12 @@
         ]
       },
       "engine": {
-        "depth": 2,
-        "multipv": 9,
-        "temperature": 400,
-        "blunder": 0.3,
-        "thinkMs": [
-          471,
-          1414
-        ],
-        "seeMates": true
+        "human": true,
+        "elo": 500,
+        "traits": {
+          "trade": 1.5
+        },
+        "speed": 0.79
       },
       "book": {
         "type": "explorer",
@@ -517,15 +1480,12 @@
         ]
       },
       "engine": {
-        "depth": 2,
-        "multipv": 8,
-        "temperature": 380,
-        "blunder": 0.29,
-        "thinkMs": [
-          486,
-          1457
-        ],
-        "seeMates": true
+        "human": true,
+        "elo": 550,
+        "traits": {
+          "quiet": 0.6
+        },
+        "speed": 0.81
       },
       "book": {
         "type": "explorer",
@@ -595,15 +1555,13 @@
         ]
       },
       "engine": {
-        "depth": 3,
-        "multipv": 8,
-        "temperature": 350,
-        "blunder": 0.26,
-        "thinkMs": [
-          507,
-          1521
-        ],
-        "seeMates": true
+        "human": true,
+        "elo": 625,
+        "traits": {
+          "attack": 1.2,
+          "queen": 0.6
+        },
+        "speed": 0.84
       },
       "book": {
         "type": "explorer",
@@ -673,15 +1631,9 @@
         ]
       },
       "engine": {
-        "depth": 3,
-        "multipv": 7,
-        "temperature": 320,
-        "blunder": 0.24,
-        "thinkMs": [
-          529,
-          1586
-        ],
-        "seeMates": true
+        "human": true,
+        "elo": 700,
+        "speed": 0.88
       },
       "book": {
         "type": "explorer",
@@ -751,15 +1703,12 @@
         ]
       },
       "engine": {
-        "depth": 3,
-        "multipv": 7,
-        "temperature": 300,
-        "blunder": 0.22,
-        "thinkMs": [
-          543,
-          1629
-        ],
-        "seeMates": true
+        "human": true,
+        "elo": 750,
+        "traits": {
+          "trade": 1.5
+        },
+        "speed": 0.91
       },
       "book": {
         "type": "explorer",
@@ -829,15 +1778,12 @@
         ]
       },
       "engine": {
-        "depth": 4,
-        "multipv": 7,
-        "temperature": 280,
-        "blunder": 0.21,
-        "thinkMs": [
-          557,
-          1671
-        ],
-        "seeMates": true
+        "human": true,
+        "elo": 800,
+        "traits": {
+          "attack": 0.4
+        },
+        "speed": 0.93
       },
       "book": {
         "type": "explorer",
@@ -907,15 +1853,13 @@
         ]
       },
       "engine": {
-        "depth": 4,
-        "multipv": 7,
-        "temperature": 260,
-        "blunder": 0.19,
-        "thinkMs": [
-          571,
-          1714
-        ],
-        "seeMates": true
+        "human": true,
+        "elo": 850,
+        "traits": {
+          "quiet": 1.4,
+          "attack": -0.5
+        },
+        "speed": 0.95
       },
       "book": {
         "type": "explorer",
@@ -985,15 +1929,12 @@
         ]
       },
       "engine": {
-        "depth": 4,
-        "multipv": 6,
-        "temperature": 240,
-        "blunder": 0.18,
-        "thinkMs": [
-          586,
-          1757
-        ],
-        "seeMates": true
+        "human": true,
+        "elo": 900,
+        "traits": {
+          "pawns": 0.8
+        },
+        "speed": 0.98
       },
       "book": {
         "type": "explorer",
@@ -1063,15 +2004,12 @@
         ]
       },
       "engine": {
-        "depth": 4,
-        "multipv": 6,
-        "temperature": 220,
-        "blunder": 0.16,
-        "thinkMs": [
-          600,
-          1800
-        ],
-        "seeMates": true
+        "human": true,
+        "elo": 950,
+        "traits": {
+          "attack": 1.5
+        },
+        "speed": 1.0
       },
       "book": {
         "type": "explorer",
@@ -1141,15 +2079,12 @@
         ]
       },
       "engine": {
-        "depth": 5,
-        "multipv": 6,
-        "temperature": 200,
-        "blunder": 0.14,
-        "thinkMs": [
-          614,
-          1843
-        ],
-        "seeMates": true
+        "human": true,
+        "elo": 1000,
+        "traits": {
+          "quiet": 0.5
+        },
+        "speed": 1.02
       },
       "book": {
         "type": "explorer",
@@ -1219,15 +2154,12 @@
         ]
       },
       "engine": {
-        "depth": 5,
-        "multipv": 5,
-        "temperature": 172,
-        "blunder": 0.12,
-        "thinkMs": [
-          634,
-          1903
-        ],
-        "seeMates": true
+        "human": true,
+        "elo": 1070,
+        "traits": {
+          "attack": 0.8
+        },
+        "speed": 1.06
       },
       "book": {
         "type": "explorer",
@@ -1297,15 +2229,9 @@
         ]
       },
       "engine": {
-        "depth": 5,
-        "multipv": 5,
-        "temperature": 144,
-        "blunder": 0.1,
-        "thinkMs": [
-          654,
-          1963
-        ],
-        "seeMates": true
+        "human": true,
+        "elo": 1140,
+        "speed": 1.09
       },
       "book": {
         "type": "explorer",
@@ -1375,15 +2301,12 @@
         ]
       },
       "engine": {
-        "depth": 6,
-        "multipv": 5,
-        "temperature": 116,
-        "blunder": 0.08,
-        "thinkMs": [
-          674,
-          2023
-        ],
-        "seeMates": true
+        "human": true,
+        "elo": 1210,
+        "traits": {
+          "attack": 1
+        },
+        "speed": 1.12
       },
       "book": {
         "type": "explorer",
@@ -1453,15 +2376,12 @@
         ]
       },
       "engine": {
-        "depth": 6,
-        "multipv": 4,
-        "temperature": 88,
-        "blunder": 0.06,
-        "thinkMs": [
-          694,
-          2083
-        ],
-        "seeMates": true
+        "human": true,
+        "elo": 1280,
+        "traits": {
+          "quiet": 0.6
+        },
+        "speed": 1.16
       },
       "book": {
         "type": "explorer",
@@ -1531,13 +2451,13 @@
         ]
       },
       "engine": {
-        "uciElo": 1320,
-        "thinkMs": [
-          500,
-          1500
-        ],
-        "movetime": 400,
-        "seeMates": true
+        "human": true,
+        "elo": 1320,
+        "traits": {
+          "attack": 0.9,
+          "trade": -0.6
+        },
+        "speed": 0.83
       },
       "book": {
         "type": "explorer",
@@ -1607,13 +2527,12 @@
         ]
       },
       "engine": {
-        "uciElo": 1350,
-        "thinkMs": [
-          500,
-          1500
-        ],
-        "movetime": 400,
-        "seeMates": true
+        "human": true,
+        "elo": 1350,
+        "traits": {
+          "trade": 1.2
+        },
+        "speed": 0.83
       },
       "book": {
         "type": "explorer",
@@ -1683,13 +2602,14 @@
         ]
       },
       "engine": {
-        "uciElo": 1400,
-        "thinkMs": [
-          600,
-          1800
-        ],
-        "movetime": 400,
-        "seeMates": true
+        "human": true,
+        "elo": 1400,
+        "traits": {
+          "quiet": 0.9,
+          "pawns": 0.4
+        },
+        "speed": 1.0,
+        "resigns": true
       },
       "book": {
         "type": "explorer",
@@ -1759,13 +2679,13 @@
         ]
       },
       "engine": {
-        "uciElo": 1440,
-        "thinkMs": [
-          624,
-          1856
-        ],
-        "movetime": 400,
-        "seeMates": true
+        "human": true,
+        "elo": 1440,
+        "traits": {
+          "attack": 1.2
+        },
+        "speed": 1.03,
+        "resigns": true
       },
       "book": {
         "type": "explorer",
@@ -1835,13 +2755,15 @@
         ]
       },
       "engine": {
-        "uciElo": 1480,
-        "thinkMs": [
-          648,
-          1912
-        ],
-        "movetime": 400,
-        "seeMates": true
+        "human": true,
+        "elo": 1480,
+        "traits": {
+          "quiet": 1,
+          "trade": 0.8,
+          "attack": -0.5
+        },
+        "speed": 1.07,
+        "resigns": true
       },
       "book": {
         "type": "explorer",
@@ -1911,13 +2833,14 @@
         ]
       },
       "engine": {
-        "uciElo": 1520,
-        "thinkMs": [
-          672,
-          1968
-        ],
-        "movetime": 400,
-        "seeMates": true
+        "human": true,
+        "elo": 1520,
+        "traits": {
+          "attack": 1.2,
+          "trade": -0.5
+        },
+        "speed": 1.1,
+        "resigns": true
       },
       "book": {
         "type": "explorer",
@@ -1987,13 +2910,13 @@
         ]
       },
       "engine": {
-        "uciElo": 1570,
-        "thinkMs": [
-          702,
-          2038
-        ],
-        "movetime": 400,
-        "seeMates": true
+        "human": true,
+        "elo": 1570,
+        "traits": {
+          "trade": 1.3
+        },
+        "speed": 1.14,
+        "resigns": true
       },
       "book": {
         "type": "explorer",
@@ -2063,13 +2986,14 @@
         ]
       },
       "engine": {
-        "uciElo": 1620,
-        "thinkMs": [
-          732,
-          2108
-        ],
-        "movetime": 400,
-        "seeMates": true
+        "human": true,
+        "elo": 1620,
+        "traits": {
+          "attack": 0.7,
+          "trade": -1
+        },
+        "speed": 1.18,
+        "resigns": true
       },
       "book": {
         "type": "explorer",
@@ -2139,13 +3063,13 @@
         ]
       },
       "engine": {
-        "uciElo": 1680,
-        "thinkMs": [
-          768,
-          2192
-        ],
-        "movetime": 400,
-        "seeMates": true
+        "human": true,
+        "elo": 1680,
+        "traits": {
+          "attack": 0.5
+        },
+        "speed": 1.23,
+        "resigns": true
       },
       "book": {
         "type": "explorer",
@@ -2215,13 +3139,13 @@
         ]
       },
       "engine": {
-        "uciElo": 1740,
-        "thinkMs": [
-          804,
-          2276
-        ],
-        "movetime": 400,
-        "seeMates": true
+        "human": true,
+        "elo": 1740,
+        "traits": {
+          "attack": 1.5
+        },
+        "speed": 1.28,
+        "resigns": true
       },
       "book": {
         "type": "explorer",
@@ -2291,13 +3215,14 @@
         ]
       },
       "engine": {
-        "uciElo": 1820,
-        "thinkMs": [
-          852,
-          2388
-        ],
-        "movetime": 400,
-        "seeMates": true
+        "human": true,
+        "elo": 1820,
+        "traits": {
+          "quiet": 1.2,
+          "pawns": 0.5
+        },
+        "speed": 1.35,
+        "resigns": true
       },
       "book": {
         "type": "explorer",
@@ -2367,13 +3292,15 @@
         ]
       },
       "engine": {
-        "uciElo": 1900,
-        "thinkMs": [
-          900,
-          2500
-        ],
-        "movetime": 400,
-        "seeMates": true
+        "human": true,
+        "elo": 1900,
+        "traits": {
+          "attack": 0.5,
+          "pawns": 0.5,
+          "trade": -0.5
+        },
+        "speed": 1.42,
+        "resigns": true
       },
       "book": {
         "type": "explorer",

@@ -14,7 +14,8 @@ import { voice } from '/js/voice.js';
 import { sound, soundForMove } from '/js/sound.js';
 import { navigate, frame, back, buildPath } from '/js/router.js';
 import { reviewGame } from '/js/analysis.js';
-import { hints as explainHints, motifs as detectMotifs, hanging as detectHanging } from '/js/explain.js';
+import { hints as explainHints, explainMove } from '/js/explain.js';
+import { motifs as detectMotifs, readLine } from '/js/tactics.js';
 import * as db from '/js/puzzledb.js';
 import { getJSON, estimateStrength } from '/js/screens/home.js';
 import {
@@ -213,70 +214,61 @@ function matchOpeningFromManifest(name, man) {
   return null;
 }
 
-/** Classify a reviewed player mistake into one of the 7 improvement areas + concrete motif tags. */
+// What the coach says went wrong → skill area and the puzzle theme that trains it.
+const CAUSE_AREA = {
+  landed: ['hanging', 'hangingPiece'], guard: ['hanging', 'hangingPiece'], opened: ['hanging', 'discoveredAttack'],
+  ignored: ['defense', 'defensiveMove'], backRank: ['defense', 'backRankMate'], king: ['defense', 'exposedKing'],
+  fork: ['tactics', 'fork'], lineup: ['tactics', 'pin'], tactic: ['tactics', null],
+};
+
+/**
+ * Classify a reviewed player mistake: skill area, motif tags and the cause (a HABITS key).
+ * Motifs come from the line that matters: their refutation, or the chance that was missed.
+ */
 export function categorizeMistake(m, startFen = START_FEN) {
-  const ply = plyOfFen(m.fenBefore);
-  const npm = nonPawnMaterial(m.fenBefore);
-  const text = String(m.explanation?.text || '').toLowerCase();
-  const bestMotifs = (() => {
-    try { return m.best?.pv?.length ? detectMotifs(m.fenBefore, m.best.pv).map((x) => x.motif) : []; } catch { return []; }
-  })();
-  const replyMotifs = (() => {
-    try { return m.replyPv?.length ? detectMotifs(m.fenAfter, m.replyPv).map((x) => x.motif) : []; } catch { return []; }
-  })();
-  const allMotifs = [...new Set([...bestMotifs, ...replyMotifs])];
+  const reply = m.replyPv?.length ? readLine(m.fenAfter, m.replyPv) : null;
+  const missed = m.best?.pv?.length ? readLine(m.fenBefore, m.best.pv) : null;
+  const mateFor = (line, color) => (line?.mate ? { mate: color === 'w' ? line.mate : -line.mate } : null);
+  const cause = m.explanation?.cause || explainMove({
+    fenBefore: m.fenBefore, uci: m.uci, kind: m.kind, best: m.best, replyPv: m.replyPv, color: m.color,
+    evalBefore: m.evalBefore || mateFor(missed, m.color), evalAfter: m.evalAfter || mateFor(reply, m.color === 'w' ? 'b' : 'w'),
+  }).cause;
+  const tags = new Set(cause === 'missed' ? detectMotifs(m.fenBefore, m.best?.pv) : detectMotifs(m.fenAfter, m.replyPv));
+  if (tags.has('promotion')) tags.add('advancedPawn');
 
-  // Enrich motif tags from text cues so pattern radar catches concrete themes
-  const tags = new Set(allMotifs);
-  if (/back[- ]?rank/i.test(text) || allMotifs.includes('backRankMate')) tags.add('backRankMate');
-  if (/\bfork\b/i.test(text)) tags.add('fork');
-  if (/\bpin(s|ned|ning)?\b/i.test(text)) tags.add('pin');
-  if (/\bskewer\b/i.test(text)) tags.add('skewer');
-  if (/\bdiscovered\b/i.test(text)) tags.add('discoveredAttack');
-  if (/\bdeflect|overload/i.test(text)) tags.add('deflection');
-  if (/\btrapped\b/i.test(text)) tags.add('trappedPiece');
-  if (/\b(f2|f7)\b/i.test(text) && ply < 18) tags.add('attackingF2F7');
-  if (/\b(defend|threat|mate threat|exposed king|king safety|checkmate on)\b/i.test(text)) tags.add('defensiveMove');
-  if (/\bpromot/i.test(text) || allMotifs.includes('promotion')) tags.add('advancedPawn');
+  if (cause === 'missed') {
+    if (missed?.mate) tags.add('mateIn2');
+    return { category: missed?.mate ? 'finishing' : 'tactics', tags: [...tags], cause };
+  }
+  if (CAUSE_AREA[cause]) {
+    const [category, theme] = CAUSE_AREA[cause];
+    if (theme && !(cause === 'lineup' && tags.has('skewer'))) tags.add(theme);
+    return { category, tags: [...tags], cause };
+  }
+  // No tactic behind it: the phase of the game says what to train.
+  const phase = nonPawnMaterial(m.fenBefore) <= 22 ? 'endgame' : plyOfFen(m.fenBefore) < 18 && startFen === START_FEN ? 'opening' : 'middlegame';
+  tags.add(phase);
+  return { category: phase, tags: [...tags], cause };
+}
 
-  let hung = false;
-  try {
-    const hList = detectHanging(m.fenAfter, m.color);
-    if (hList?.length) hung = true;
-  } catch { /* ignore */ }
-  if (hung || /\b(hangs|hanging|undefended|unprotected|free piece|loses the)\b/i.test(text)) {
-    tags.add('hangingPiece');
-  }
-
-  // Determine primary skill area
-  if (m.kind === 'miss' || bestMotifs.some((t) => /mate/i.test(t)) || /missed.*mate|missed.*chance|could have.*mate|punish/i.test(text)) {
-    if (!tags.has('backRankMate')) tags.add('mateIn2');
-    return { category: 'finishing', tags: [...tags] };
-  }
-  if (replyMotifs.some((t) => /mate/i.test(t)) || /walks.*into.*mate|allows.*checkmate|back[- ]?rank|exposed king|ignores.*threat/i.test(text)) {
-    tags.add('defensiveMove');
-    return { category: 'defense', tags: [...tags] };
-  }
-  if (allMotifs.some((t) => ['fork', 'pin', 'skewer', 'discoveredAttack', 'deflection'].includes(t)) || /\b(fork|pin|skewer|discovered|double attack)\b/i.test(text)) {
-    return { category: 'tactics', tags: [...tags] };
-  }
-  if (hung || allMotifs.includes('hangingPiece') || /\b(hangs|hanging|undefended|unprotected|blunders|loses the|free piece)\b/i.test(text)) {
-    return { category: 'hanging', tags: [...tags] };
-  }
-  if (npm <= 22 || allMotifs.includes('promotion')) {
-    tags.add('endgame');
-    return { category: 'endgame', tags: [...tags] };
-  }
-  if (ply < 18 && startFen === START_FEN) {
-    tags.add('opening');
-    return { category: 'opening', tags: [...tags] };
-  }
-  if (m.kind === 'blunder') {
-    tags.add('defensiveMove');
-    return { category: 'defense', tags: [...tags] };
-  }
-  tags.add('middlegame');
-  return { category: 'middlegame', tags: [...tags] };
+/** Mistakes stored before causes existed were diagnosed without their motifs; redo a batch per visit, newest first. */
+function refreshOldDiagnoses() {
+  const old = Object.values(store.get('coach.mistakes') || {})
+    .filter((m) => m?.fenBefore && m.playedUci && !m.cause)
+    .sort((a, b) => (b.gameDate || 0) - (a.gameDate || 0)).slice(0, 40);
+  if (!old.length) return;
+  const games = new Map((store.get('games') || []).map((g) => [g.id, g]));
+  store.update('coach.mistakes', (map) => {
+    const next = { ...map };
+    for (const m of old) {
+      const d = categorizeMistake({
+        kind: m.kind, color: m.color, uci: m.playedUci, fenBefore: m.fenBefore, fenAfter: m.fenAfter, replyPv: m.replyPv || [],
+        best: { uci: m.bestUci, san: m.bestSan, pv: m.bestPv || [m.bestUci] },
+      }, games.get(m.gameId)?.startFen || START_FEN);
+      next[m.id] = { ...m, ...d, cause: d.cause || 'quiet' };
+    }
+    return next;
+  });
 }
 
 /**
@@ -317,7 +309,7 @@ export function recordMistakesFromReview(game, rv) {
     for (const m of bad) {
       const id = `${game.id}:${m.ply}`;
       const existing = map[id];
-      const { category, tags } = categorizeMistake(m, startFen);
+      const { category, tags, cause } = categorizeMistake(m, startFen);
       map[id] = {
         id,
         gameId: game.id,
@@ -342,6 +334,7 @@ export function recordMistakesFromReview(game, rv) {
         explanation: m.explanation?.text || '',
         category,
         tags,
+        cause,
         fixed: existing?.fixed || 0,
         lastTried: existing?.lastTried || 0,
       };
@@ -389,6 +382,7 @@ function labStatsFor(key) {
 }
 
 function buildDiagnostics(man) {
+  refreshOldDiagnoses();
   const mistakes = allMistakes();
   const themeStats = store.get('puzzles.themes') || {};
   const games = store.get('games') || [];

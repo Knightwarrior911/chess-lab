@@ -116,7 +116,7 @@
 .op-big-icon { width: 72px; height: 72px; border-radius: 50%; background: rgba(129,182,76,.18); color: var(--green); display: flex; align-items: center; justify-content: center; }
 
 /* ---------- board screens (learn / practice / review) ---------- */
-.screen-body.op-play { padding: 0; display: flex; flex-direction: column; overflow: hidden; position: relative; }
+.screen-body.op-play { padding: 0; display: flex; flex-direction: column; overflow: hidden; position: relative; max-width: none; margin: 0; }
 .op-board-wrap { flex-shrink: 0; width: 100%; max-width: min(100%, 620px, calc(100dvh - 330px)); min-width: 260px; align-self: center; }
 .op-board { width: 100%; }
 .op-strip { flex-shrink: 0; display: flex; align-items: center; gap: 2px; overflow-x: auto; scrollbar-width: none; padding: 7px 10px; background: var(--panel); border-bottom: 1px solid var(--line); min-height: 40px; white-space: nowrap; }
@@ -194,7 +194,7 @@
 .op-res-skip { background: var(--surface-2); color: var(--muted); }
 
 /* ---------- explorer ---------- */
-.screen-body.op-explorer { padding: 0; display: flex; flex-direction: column; }
+.screen-body.op-explorer { padding: 0; display: flex; flex-direction: column; max-width: none; margin: 0; }
 .op-explorer .op-board-wrap { max-width: min(100%, 620px); }
 .op-ex-name { display: flex; align-items: center; gap: 8px; padding: 9px 14px; font-size: 14.5px; font-weight: 700; min-height: 40px; background: var(--panel); }
 .op-ex-title { line-height: 1.25; }
@@ -275,3 +275,53 @@
   flex-shrink: 0;
 }
 .op-spar-msg { font-size: 12.5px; font-weight: 800; color: var(--text); min-width: 0; }
+
+/* ---- Tablet landscape: board column (left, sized by height) + scrolling
+   strip/panel/controls column (right). Shared by Learn, Practice and the
+   off-book Sparring board screens (boardScreen() builds the same shape:
+   plan slot, board wrap, move strip, coach panel, controls). */
+@media (min-width: 700px) and (min-height: 600px) and (orientation: landscape) {
+  .screen-body.op-play {
+    display: grid;
+    grid-template-columns: max(280px, min(56vw, calc(100dvh - 110px))) minmax(0, 1fr);
+    grid-template-rows: auto auto 1fr auto;
+    height: 100%;
+  }
+  .op-play > *:first-child { grid-column: 2; grid-row: 1; }
+  .op-play > .op-strip { grid-column: 2; grid-row: 2; }
+  .op-play > .op-panel { grid-column: 2; grid-row: 3; min-height: 0; }
+  .op-play > .op-controls { grid-column: 2; grid-row: 4; }
+  .op-play > .op-board-wrap {
+    grid-column: 1;
+    grid-row: 1 / 5;
+    width: 100%;
+    max-width: none;
+    align-self: start;
+    justify-self: center;
+  }
+  .op-play > .op-board-wrap .op-board { width: 100%; }
+
+  /* ---- Explorer: same board column; name/strip/quick actions/coach card/
+     move table and the bottom controls join the scrolling side column. */
+  .screen-body.op-explorer {
+    display: grid;
+    grid-template-columns: max(280px, min(56vw, calc(100dvh - 110px))) minmax(0, 1fr);
+    grid-template-rows: auto auto auto auto 1fr auto;
+    height: 100%;
+  }
+  .op-explorer > .op-ex-name { grid-column: 2; grid-row: 1; }
+  .op-explorer > .op-strip { grid-column: 2; grid-row: 2; }
+  .op-explorer > .op-ex-quick { grid-column: 2; grid-row: 3; }
+  .op-explorer > .op-ex-coach { grid-column: 2; grid-row: 4; }
+  .op-explorer > .op-ex-table { grid-column: 2; grid-row: 5; min-height: 0; overflow-y: auto; }
+  .op-explorer > .op-controls { grid-column: 2; grid-row: 6; }
+  .op-explorer > .op-board-wrap {
+    grid-column: 1;
+    grid-row: 1 / 7;
+    width: 100%;
+    max-width: none;
+    align-self: start;
+    justify-self: center;
+  }
+  .op-explorer > .op-board-wrap .op-board { width: 100%; }
+}

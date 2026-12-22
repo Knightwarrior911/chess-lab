@@ -169,6 +169,9 @@
 
 /* Feature Discovery Directory Grid */
 .explore-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 9px; }
+@media (min-width: 700px) and (min-height: 600px) {
+  .explore-grid { grid-template-columns: repeat(3, 1fr); }
+}
 .explore-tile {
   display: flex;
   align-items: center;

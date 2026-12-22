@@ -20,7 +20,7 @@ const LEVELS = ['beginner', 'novice', 'intermediate', 'advanced', 'expert', 'mas
 const STEP_TYPES = new Set(['say', 'demo', 'find', 'quiz', 'squares', 'play']);
 const GOALS = new Set(['mate', 'win', 'draw', 'promote']);
 const FAMILIES = new Set(['e4-e5', 'sicilian', 'french', 'caro-kann', 'e4-other', 'd4-d5', 'indian', 'd4-other', 'flank']);
-const BOT_CATS = ['beginner', 'intermediate', 'advanced', 'expert', 'master', 'legends', 'engine'];
+const BOT_CATS = ['human', 'beginner', 'intermediate', 'advanced', 'expert', 'master', 'legends', 'engine'];
 
 let errors = 0;
 let warnings = 0;
@@ -161,6 +161,11 @@ function validateBots(path) {
     if (!Number.isFinite(b.elo)) err(file, `${where}: elo`);
     if (!b.engine) err(file, `${where}: engine params`);
     else if (b.engine.uciElo && (b.engine.uciElo < 1320 || b.engine.uciElo > 3190)) err(file, `${where}: uciElo out of 1320–3190`);
+    if (b.engine?.human && !(b.engine.elo >= 250 && b.engine.elo <= 2700)) err(file, `${where}: human elo out of 250–2700`);
+    for (const line of [...(b.repertoire?.white || []), ...(b.repertoire?.black || [])]) {
+      const c = new Chess();
+      try { for (const san of line.split(' ')) if (c.move(san).san !== san) throw new Error(`${san} is not canonical SAN`); } catch (e) { err(file, `${where}: repertoire "${line}": ${e.message}`); }
+    }
     if (b.avatar && !existsSync(join(ROOT, 'public', b.avatar))) err(file, `${where}: avatar ${b.avatar} missing`);
     if (!b.chat || !Array.isArray(b.chat.intro) || !b.chat.intro.length) err(file, `${where}: chat.intro`);
   }

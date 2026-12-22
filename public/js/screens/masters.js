@@ -560,7 +560,7 @@ async function renderGame(root, { collection, gameId }, query) {
       }
       score += pts; total += 5;
       const kind = classify({ played: masterUci, best, evalBefore: bestScore, evalAfter: masterScore, secondBestEval: null, fenBefore });
-      const expl = explainMove({ fenBefore, uci: masterUci, kind, best: { uci: best, pv }, evalBefore: bestScore, evalAfter: masterScore, color: mover });
+      const expl = explainMove({ fenBefore, uci: masterUci, kind, best: { uci: best, pv }, evalBefore: bestScore, evalAfter: masterScore, color: mover, prev: moves[ply - 1] || null });
       const bestSan = (() => { try { return new Chess(fenBefore).move({ from: best.slice(0, 2), to: best.slice(2, 4), promotion: best[4] })?.san; } catch { return null; } })();
       log.push({ ply, san: mm.san, guess: guess?.san || null, pts, kind });
 

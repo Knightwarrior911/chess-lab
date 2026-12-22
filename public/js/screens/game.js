@@ -6,7 +6,8 @@ import { Board, START_FEN } from '/js/board.js';
 import { h, icon, toast, sheet, confirmDialog, avatar, badge, toggle, CLASSIFICATIONS, ARROW_PREFS, formatCoachText, coachVoicePill, openCoachTranscript } from '/js/ui.js';
 import { Engine, botMove, strengthFor, formatScore, fenProblem, searchBudget } from '/js/engine.js';
 import { classify, winPct, reviewGame } from '/js/analysis.js';
-import { explainMove, threats as threatsOf, describePosition, hints as hintsFor, hanging } from '/js/explain.js';
+import { explainMove, threats as threatsOf, describePosition, hints as hintsFor, HABITS } from '/js/explain.js';
+import { bestShot, hanging, withTurn } from '/js/tactics.js';
 import { store } from '/js/store.js';
 import { voice } from '/js/voice.js';
 import { sound, soundForMove } from '/js/sound.js';
@@ -241,7 +242,7 @@ export async function isBook(fenAfter, ply) {
 }
 
 /** evaluateMove equivalent that reuses cached engine results (call inside q.run()). */
-export async function evaluateWith(q, fenBefore, uci, { depth = 12, movetime, ply = 99, prevOpponentClass = null } = {}) {
+export async function evaluateWith(q, fenBefore, uci, { depth = 12, movetime, ply = 99, prevOpponentClass = null, prev = null } = {}) {
   const before = await q.analyse(fenBefore, { depth, movetime, multipv: 3 });
   const chess = new Chess(fenBefore);
   const mover = chess.turn();
@@ -277,7 +278,7 @@ export async function evaluateWith(q, fenBefore, uci, { depth = 12, movetime, pl
   const wpLoss = Math.max(0, (winPct(bl.score, mover) - winPct(evalAfter, mover)) / 100);
   const explanation = explainMove({
     fenBefore, uci, kind, best, evalBefore: bl.score, evalAfter, color: mover,
-    replyPv: afterLine?.pv || [], secondBest: before.lines[1] ? before.lines[1].score : null,
+    replyPv: afterLine?.pv || [], secondBest: before.lines[1] ? before.lines[1].score : null, prev,
   });
   return { kind, evalBefore: bl.score, evalAfter, best, wpLoss, explanation, fenBefore, fenAfter, replyPv: afterLine?.pv || [] };
 }
@@ -339,6 +340,9 @@ function studentFirstName() {
   if (!raw || raw.toLowerCase() === 'you' || raw.toLowerCase() === 'player') return '';
   return raw.split(/\s+/)[0].slice(0, 18);
 }
+
+// Good moves worth explaining every time, not just now and then.
+const TACTIC_TAGS = new Set(['fork', 'skewer', 'discoveredAttack', 'doubleCheck', 'trappedPiece', 'deflection', 'attraction', 'capturingDefender', 'interference', 'intermezzo', 'stop', 'outpost']);
 
 const COACH_CHAT = {
   intro: [
@@ -563,7 +567,7 @@ function createGame(root, rawOpts, { rematch }) {
     let mv = null;
     try { mv = chess.move(san); } catch { mv = null; }
     if (!mv) { toast(`Opening line stopped at illegal move ${san}`, { kind: 'bad' }); break; }
-    plies.push({ san: mv.san, uci: mv.from + mv.to + (mv.promotion || ''), from: mv.from, to: mv.to, color: mv.color, fenBefore: fens[fens.length - 1] });
+    plies.push({ san: mv.san, uci: mv.from + mv.to + (mv.promotion || ''), from: mv.from, to: mv.to, color: mv.color, captured: mv.captured || null, fenBefore: fens[fens.length - 1] });
     fens.push(chess.fen());
   }
   const presetCount = plies.length;
@@ -1233,6 +1237,11 @@ function createGame(root, rawOpts, { rematch }) {
   let openingGuideBtn = null;
   let goodStreak = 0;
   let justTookBack = false;
+  // Which kinds of slip keep coming back: recent reviewed games plus this one.
+  const slips = new Map();
+  const pastSlips = Object.values(store.get('coach.mistakes') || {}).filter((m) => m?.cause && !m.fixed)
+    .sort((a, b) => (b.gameDate || 0) - (a.gameDate || 0)).slice(0, 30)
+    .reduce((n, m) => n.set(m.cause, (n.get(m.cause) || 0) + 1), new Map());
 
   function renderSubtitle() {
     if (!bot) return;
@@ -1301,8 +1310,7 @@ function createGame(root, rawOpts, { rematch }) {
     const exMod = await loadExplorerMod();
     let bookMoves = [];
     try {
-      const res = exMod ? await exMod.lookup(fen) : null;
-      bookMoves = (res?.moves || []).slice(0, 3);
+      bookMoves = ((exMod && await exMod.lookup(fen)) || []).slice(0, 3);
     } catch { bookMoves = []; }
     if (destroyed || chess.fen() !== fen) return;
 
@@ -1314,10 +1322,10 @@ function createGame(root, rawOpts, { rematch }) {
     const items = [];
     if (detectedOpening) items.push({ label: 'Opening', value: `${detectedOpening.name}${detectedOpening.eco ? ` (${detectedOpening.eco})` : ''}` });
     if (bookMoves.length) {
-      const total = bookMoves.reduce((s, m) => s + (m.total || 0), 0) || 1;
+      const total = bookMoves.reduce((s, m) => s + m.n, 0);
       const moveSummary = bookMoves.map((m, i) => {
         if (i < 2 && m.uci) arrows.push({ ...splitUci(m.uci), color: i === 0 ? 'g' : 'b', opacity: i === 0 ? 0.85 : 0.65 });
-        return `${m.san} (${Math.round(((m.total || 0) / total) * 100)}%)`;
+        return `${m.san} (${Math.round((m.n / total) * 100)}%)`;
       }).join(', ');
       items.push({ label: 'Master book', value: moveSummary });
       resetHint();
@@ -1333,7 +1341,7 @@ function createGame(root, rawOpts, { rematch }) {
 
   // ---- moves
   function pushMove(mv, fenBefore) {
-    plies.push({ san: mv.san, uci: mv.from + mv.to + (mv.promotion || ''), from: mv.from, to: mv.to, color: mv.color, fenBefore });
+    plies.push({ san: mv.san, uci: mv.from + mv.to + (mv.promotion || ''), from: mv.from, to: mv.to, color: mv.color, captured: mv.captured || null, fenBefore });
     fens.push(chess.fen());
     viewPly = plies.length;
     if (openingGuideBtn) openingGuideBtn.hidden = !(o.coach && o.startFen === START_FEN && plies.length >= 1 && plies.length <= 22);
@@ -1377,7 +1385,10 @@ function createGame(root, rawOpts, { rematch }) {
     return false;
   }
 
+  let turnStart = 0; // when the bot's turn began: its thinking time counts from here
   function thinkDelay() {
+    turnStart = Date.now();
+    if (bot?.engine?.human) return sleep(150); // human bots decide their own pace once they have the move
     const range = bot?.engine?.thinkMs || [500, 1400];
     let ms = range[0] + Math.random() * Math.max(0, range[1] - range[0]);
     if (clock) ms = Math.min(ms, clock[botColor] / 40);
@@ -1405,7 +1416,7 @@ function createGame(root, rawOpts, { rematch }) {
     const b = wantFeedback ? budget('move') : { depth: 8 };
     let ev = null;
     try {
-      ev = await q.run(() => evaluateWith(q, fenBefore, uci, { ...b, ply: plyOfFen(fenBefore) + 1, prevOpponentClass: prevBotKind }));
+      ev = await q.run(() => evaluateWith(q, fenBefore, uci, { ...b, ply: plyOfFen(fenBefore) + 1, prevOpponentClass: prevBotKind, prev: plies[plyIndex - 2] || null }));
     } catch {
       ev = null;
     }
@@ -1497,6 +1508,17 @@ function createGame(root, rawOpts, { rematch }) {
     else if (ev.kind === 'best' && ev.wpLoss === 0 && Math.random() < 0.12) botSay('goodMovePlayer', { prob: 1 });
   }
 
+  /** The habit behind a slip, said once, and named as a pattern when it keeps happening. */
+  function habitNote(cause) {
+    const habit = HABITS[cause];
+    if (!habit) return '';
+    const here = (slips.get(cause) || 0) + 1;
+    slips.set(cause, here);
+    if (here === 2) return ` That's twice this game: ${habit.name}. ${habit.tip}`;
+    if (here > 2) return ` Same pattern again, ${habit.name}. Slow down on this one.`;
+    return pastSlips.get(cause) >= 3 ? ` This one keeps coming up in your games: ${habit.name}. ${habit.tip}` : ` ${habit.tip}`;
+  }
+
   /** Coach reaction to the student's move. Returns true when play pauses for a decision. */
   function coachReact(mv, ev) {
     const san = mv.san;
@@ -1507,7 +1529,7 @@ function createGame(root, rawOpts, { rematch }) {
       phase = 'coach';
       renderAll();
       refreshAnnotations();
-      const text = ev.explanation.text;
+      const text = ev.explanation.text + (kind === 'inaccuracy' ? '' : habitNote(ev.explanation.cause));
       const prevPly = plies[plies.length - 2];
       const prevLast = prevPly ? [prevPly.from, prevPly.to] : null;
       const hasBest = !!(ev.best?.pv?.length && ev.fenBefore && ev.best.uci !== (mv.from + mv.to + (mv.promotion || '')));
@@ -1533,7 +1555,7 @@ function createGame(root, rawOpts, { rematch }) {
         });
       };
       const actions = [
-        { label: 'Take back & try again', kind: 'primary', onClick: () => { stopCoachDemo({ restore: false }); voice.stop(); takeback({ coach: true }); } },
+        { label: 'Try again', kind: 'primary', onClick: () => { stopCoachDemo({ restore: false }); voice.stop(); takeback({ coach: true }); } },
         hasBest ? { label: 'Show better', kind: 'secondary', onClick: () => watchBetter() } : null,
         hasReply ? { label: 'Show why', kind: 'secondary', onClick: () => watchWhy() } : null,
         { label: 'Continue', kind: 'secondary', onClick: () => { stopCoachDemo({ restore: true }); voice.stop(); continueAfterCoach(); } },
@@ -1556,11 +1578,13 @@ function createGame(root, rawOpts, { rematch }) {
       text = fill(pickFresh('comeback', COACH_CHAT.comeback), { san, nameComma });
     } else if (goodStreak >= 3 && (goodStreak === 3 || goodStreak % 3 === 0)) {
       text = fill(pickFresh('streak', COACH_CHAT.streak), { n: goodStreak, san, nameComma });
+    } else if (TACTIC_TAGS.has(ev.explanation.tag) || (ev.explanation.tag && kind !== 'book' && Math.random() < 0.4)) {
+      text = ev.explanation.text; // say what the move achieved, not just that it was good
     } else if (kind === 'book' && Math.random() < 0.35) {
       text = fill(pickFresh('book', COACH_CHAT.book), { san });
-    } else if (kind === 'best' && Math.random() < 0.45) {
+    } else if (kind === 'best' && Math.random() < 0.2) {
       text = fill(pickFresh('praiseBest', COACH_CHAT.praiseBest), { san });
-    } else if ((kind === 'excellent' || kind === 'good') && Math.random() < 0.24) {
+    } else if ((kind === 'excellent' || kind === 'good') && Math.random() < 0.1) {
       text = fill(pickFresh('praiseGood', COACH_CHAT.praiseGood), { san });
     }
     if (text) {
@@ -1590,7 +1614,17 @@ function createGame(root, rawOpts, { rematch }) {
     const epoch = q.epoch;
     let res;
     try {
-      res = await q.run(() => botMove(fen, bot, { plyCount: plyOfFen(fen), history: plies.map((p) => p.san) }));
+      res = await q.run(() => botMove(fen, bot, {
+        plyCount: plyOfFen(fen), history: o.startFen === START_FEN ? plies.map((p) => p.san) : null,
+        last: plies.at(-1) || null, clockMs: clock ? clock[botColor] : null,
+      }));
+      if (res.resign && !o.coach) {
+        if (destroyed || epoch !== q.epoch || phase === 'over') return;
+        botSay('losing', { force: true });
+        endGame({ winner: playerColor, reason: 'resignation' });
+        return;
+      }
+      if (res.thinkMs) await sleep(Math.max(0, res.thinkMs - (Date.now() - turnStart)));
     } catch (e) {
       if (e?.cancelled || destroyed || epoch !== q.epoch) return;
       console.error(e);
@@ -1620,8 +1654,11 @@ function createGame(root, rawOpts, { rematch }) {
     if (checkEnd()) return;
     if (o.coach) {
       syncOpeningAwareness({ speak: true, mover: botColor });
-      if (Math.random() < 0.3 && coachSpokePly !== plies.length - 1 && coachSpokePly !== plies.length) {
-        const t = coachIntention(fen, mv, playerColor);
+      const quiet = coachSpokePly !== plies.length - 1 && coachSpokePly !== plies.length;
+      const plot = quiet ? threatQuestion(mv) : null;
+      if (plot || (quiet && Math.random() < 0.3)) {
+        const t = plot || coachIntention(fen, mv, playerColor);
+        if (plot) coachSpokePly = plies.length;
         if (t) setBubble({ who: 'coach', text: t, speak: true });
       }
     } else {
@@ -1631,6 +1668,19 @@ function createGame(root, rawOpts, { rematch }) {
       else if (mv.captured) botSay('capture', { prob: 0.15 });
     }
     startLive(mv, fen);
+  }
+
+  /** Under 1500, a real threat by the coach becomes a question, so spotting threats turns into a habit. */
+  function threatQuestion(mv) {
+    if ((store.get('coach.playRating') || 800) >= 1500 || chess.inCheck()) return null;
+    const shot = bestShot(withTurn(chess.fen(), botColor));
+    if (!shot || shot.value < 300) return null;
+    const mine = shot.uci.slice(0, 2) === mv.to;
+    return pickFresh('threat_q', [
+      `Before you move: what is ${mine ? `my ${PIECE_NAME[mv.piece]} on ${mv.to}` : 'my last move'} up to?`,
+      'Pause here. If it were my turn again, what would I play?',
+      `${mv.san} comes with an idea. Find my threat first, then pick your move.`,
+    ]);
   }
 
   /** Background analysis of the position the player has to move in. */
@@ -1706,7 +1756,7 @@ function createGame(root, rawOpts, { rematch }) {
       if (destroyed || epoch !== q.epoch || chess.fen() !== fen || !hintState || hintState.fen !== fen) return;
       const l = res.lines[0];
       hintState.pv = l.pv || [];
-      hintState.list = hintsFor(fen, { uci: l.pv[0], pv: l.pv, san: l.san[0] });
+      hintState.list = hintsFor(fen, { uci: l.pv[0], pv: l.pv, san: l.san[0], score: l.score, prev: plies.at(-1) || null });
     }
     hintState.level++;
     if (hintState.level === 0) {
@@ -1817,34 +1867,34 @@ function createGame(root, rawOpts, { rematch }) {
     startLive();
   }
 
-  function coachThreat() {
+  async function coachThreat() {
     if (phase !== 'player' || viewPly !== plies.length) return;
     stopCoachDemo({ restore: true });
     const fen = chess.fen();
-    const t = threatsOf(fen);
+    const oppFen = withTurn(fen, botColor);
     resetHint();
+    let line = null;
+    if (!chess.inCheck()) {
+      setBubble({ who: 'coach', text: "Good question to ask. Let me see what I'd do with a free move…" });
+      const epoch = q.epoch;
+      try {
+        line = (await q.run(() => q.analyse(oppFen, { ...budget('hint'), multipv: 1 }))).lines[0];
+      } catch { /* cancelled or not searchable: the static scan below still answers */ }
+      if (destroyed || epoch !== q.epoch || phase !== 'player' || chess.fen() !== fen) return;
+    }
+    const t = threatsOf(fen, line);
     toolAnno = { fen, arrows: t.arrows || [], marks: t.marks || [] };
     refreshAnnotations();
-    const oppFen = (() => {
-      const parts = fen.split(' ');
-      parts[1] = parts[1] === 'w' ? 'b' : 'w';
-      parts[3] = '-';
-      return parts.join(' ');
-    })();
-    const showThreatAnim = t.threatUci ? () => animateCoachLine({
-      startFen: oppFen, ucis: [t.threatUci], title: "Opponent's threat", tone: 'bad',
-      lastMove: plies.length ? [plies.at(-1).from, plies.at(-1).to] : null, maxPlies: 1, autoRestore: true,
-    }) : null;
+    const playThreat = (delayMs) => animateCoachLine({
+      startFen: oppFen, ucis: t.pv, title: "Opponent's threat", tone: 'bad',
+      lastMove: plies.length ? [plies.at(-1).from, plies.at(-1).to] : null, maxPlies: Math.min(3, t.pv.length), autoRestore: true, delayMs,
+    });
+    const showThreatAnim = t.threatUci ? () => playThreat() : null;
     setBubble({
       who: 'coach', text: t.text, speak: true,
       actions: showThreatAnim ? [{ label: 'Watch threat', kind: 'secondary', onClick: showThreatAnim }] : [],
     });
-    if (showThreatAnim) {
-      animateCoachLine({
-        startFen: oppFen, ucis: [t.threatUci], title: "Opponent's threat", tone: 'bad',
-        lastMove: plies.length ? [plies.at(-1).from, plies.at(-1).to] : null, maxPlies: 1, autoRestore: true, delayMs: 320,
-      });
-    }
+    if (showThreatAnim) playThreat(320);
     store.update('coach.assists', (a) => ({ ...(a || {}), threats: ((a || {}).threats || 0) + 1 }));
   }
 
@@ -1852,7 +1902,7 @@ function createGame(root, rawOpts, { rematch }) {
     if (viewPly !== plies.length) return;
     const fen = chess.fen();
     const score = evals[plies.length] || liveRes?.res.lines[0]?.score;
-    const d = describePosition(fen, score);
+    const d = describePosition(fen, score, { color: playerColor, student: true });
     setBubble({ who: 'coach', text: d.text, speak: true, items: d.items });
     store.update('coach.assists', (a) => ({ ...(a || {}), explains: ((a || {}).explains || 0) + 1 }));
   }
@@ -2091,8 +2141,7 @@ function createGame(root, rawOpts, { rematch }) {
   }
   function doRematch() {
     const next = { ...rawOpts };
-    if (o.colorChoice === 'random') next.color = 'random';
-    else next.color = o.color === 'white' ? 'black' : 'white';
+    next.color = o.colorChoice; // keep the side chosen at setup; only Random re-rolls
     if (o.coach) next.coach = true;
     rematch(next);
   }

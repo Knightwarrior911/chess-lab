@@ -16,7 +16,7 @@ const MODE_DESC = {
   friendly: 'Hints, takebacks, eval bar and move feedback all on. Arrows follow the Arrows switches below.',
   custom: 'Choose exactly which assists you want.',
 };
-const CATEGORY_ORDER = ['beginner', 'intermediate', 'advanced', 'expert', 'master', 'engine', 'legends'];
+const CATEGORY_ORDER = ['human', 'beginner', 'intermediate', 'advanced', 'expert', 'master', 'engine', 'legends'];
 
 function loadSetup() {
   const s = store.get('settings') || {};
@@ -195,7 +195,7 @@ async function render(root, params, query) {
   const friendCard = h('a', { class: 'card bots-coach tap', href: '#/play/friend', style: { marginTop: '8px' } },
     h('span', { class: 'wk-cat-icon priority', style: { width: '48px', height: '48px', borderRadius: '14px' } }, icon('users', 24)),
     h('div', { style: { flex: 1, minWidth: 0 } },
-      h('div', { style: { fontWeight: 800 } }, 'Play a Friend (2 iPhones)'),
+      h('div', { style: { fontWeight: 800 } }, 'Play a Friend (2 devices)'),
       h('div', { class: 'muted', style: { fontSize: '13px' } }, 'Create a private room code or share an invite link to play live.')),
     h('span', { class: 'list-item-chevron' }, icon('chevron', 18)));
 

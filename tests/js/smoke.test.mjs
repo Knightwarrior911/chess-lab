@@ -522,3 +522,21 @@ test('Universal Plan Mode toggles cleanly in Drills, Puzzles, Openings Practice,
   await new Promise((r) => setTimeout(r, 60));
   gHandle?.destroy?.();
 });
+
+test('Weakness Lab re-diagnoses mistakes stored before motifs and causes were recorded', async () => {
+  store.set('games', [{ id: 'old-1', ms: 1, mode: 'bot', opp: { id: 'pip', name: 'Pip', elo: 250 }, color: 'white', result: '0-1', moves: ['e4'] }]);
+  store.set('coach.mistakes', {
+    'old-1:21': {
+      id: 'old-1:21', gameId: 'old-1', ply: 21, color: 'w', kind: 'blunder', category: 'middlegame', tags: ['middlegame'],
+      fenBefore: '4k3/8/8/8/3n4/8/7P/R3K3 w - - 0 11', fenAfter: '4k3/8/8/8/3n4/7P/8/R3K3 b - - 0 11',
+      playedUci: 'h2h3', playedSan: 'h3', bestUci: 'a1a4', bestSan: 'Ra4', bestPv: ['a1a4'], replyPv: ['d4c2', 'e1d2', 'c2a1'], fixed: 2,
+    },
+  });
+  const cleanup = await findRoute(weaknessesMod, '/coach/weaknesses').render(new FakeNode('main'), {}, {});
+  const m = store.get('coach.mistakes')['old-1:21'];
+  assert.ok(m.tags.includes('fork'), `tags: ${m.tags}`);
+  assert.ok(m.cause);
+  assert.notEqual(m.category, 'middlegame');
+  assert.equal(m.fixed, 2, 'training progress must survive');
+  cleanup?.();
+});

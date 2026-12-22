@@ -294,7 +294,7 @@ async function render(root, params, query) {
     const replyPv = (lines[0]?.pv || []).slice(0, 5);
     const expl = explainMove({
       fenBefore, uci: m.uci, kind, best, evalBefore: bl.score, evalAfter, color: m.color,
-      replyPv, secondBest,
+      replyPv, secondBest, prev: cur > 1 ? new Chess(fenAt(cur - 2)).move(moves[cur - 2].san) : null,
     });
     m.kind = kind;
     m.verdict = {
@@ -498,7 +498,7 @@ async function render(root, params, query) {
     if (destroyed || tab !== 'coach') return;
 
     const fen = fenAt(cur);
-    const d = describePosition(fen, lines[0]?.score);
+    const d = describePosition(fen, lines[0]?.score, { best: lines[0]?.pv?.length ? { uci: lines[0].pv[0], pv: lines[0].pv } : null });
     const t = threatsOf(fen);
     const side = fen.split(' ')[1] === 'w' ? 'White' : 'Black';
     const topLine = lines[0];
@@ -511,9 +511,7 @@ async function render(root, params, query) {
     const moveNote = m?.verdict?.text
       ? `${m.san}: ${m.verdict.text} `
       : '';
-    const candidateNote = topSan
-      ? ` Strongest idea for ${side} looks like ${topSan}${altSan ? ` (or ${altSan})` : ''}.`
-      : '';
+    const candidateNote = altSan ? ` ${altSan} is worth a look too.` : '';
     coachText = `${moveNote}${d.text}${candidateNote}`.trim();
 
     coachPill?.destroy();

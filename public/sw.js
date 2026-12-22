@@ -1,17 +1,17 @@
 // Chess Lab service worker — offline-first shell + assets, network-first HTML,
 // never caches /api/ (progress sync must always hit the network or fail loudly).
 
-const VERSION = 'v25';
+const VERSION = 'v26';
 const CACHE = `chesslab-${VERSION}`;
 const PRECACHE_URLS = [
   '/',
   '/index.html',
-  '/css/app.css?v=25',
-  '/css/screens/shell.css?v=25',
-  '/css/screens/play.css?v=25',
-  '/css/screens/coach.css?v=25',
-  '/css/screens/puzzles.css?v=25',
-  '/css/screens/openings.css?v=25',
+  '/css/app.css?v=26',
+  '/css/screens/shell.css?v=26',
+  '/css/screens/play.css?v=26',
+  '/css/screens/coach.css?v=26',
+  '/css/screens/puzzles.css?v=26',
+  '/css/screens/openings.css?v=26',
   '/img/coach.svg',
   '/data/drills.json',
   '/data/lessons/index.json',
@@ -22,7 +22,7 @@ const PRECACHE_URLS = [
   '/js/engine/stockfish-19-lite-single.js',
   '/js/engine/stockfish-19-lite-single.wasm',
   '/js/vendor/chess.js',
-  '/js/main.js?v=25',
+  '/js/main.js?v=26',
   '/js/ui.js',
   '/js/store.js',
   '/js/board.js',
@@ -30,8 +30,11 @@ const PRECACHE_URLS = [
   '/js/voice.js',
   '/js/sound.js',
   '/js/engine.js',
+  '/js/human.js',
   '/js/analysis.js',
   '/js/explain.js',
+  '/js/tactics.js',
+  '/js/strategy.js',
   '/js/glicko.js',
   '/js/puzzledb.js',
   '/js/mini.js',

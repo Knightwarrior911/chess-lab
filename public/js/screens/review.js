@@ -4,6 +4,7 @@ import { Board, START_FEN } from '/js/board.js';
 import { h, icon, avatar, toast, CLASSIFICATIONS, formatCoachText, coachVoicePill, openCoachTranscript } from '/js/ui.js';
 import { formatScore } from '/js/engine.js';
 import { reviewGame, winPct, KINDS } from '/js/analysis.js';
+import { flipPerspective, HABITS } from '/js/explain.js';
 import { store } from '/js/store.js';
 import { voice } from '/js/voice.js';
 import { sound, soundForMove } from '/js/sound.js';
@@ -99,6 +100,11 @@ export function summarize(rv, game, oppName) {
   if (best) text.push(`Huge highlight on move ${moveLabel(start, best.ply).num} — your ${CLASSIFICATIONS[best.kind].label.toLowerCase()} ${best.san} was awesome!`);
   if (outcome === 'win' && oppBlunders.length) text.push(`Nice job making ${oppName} pay for ${oppBlunders.length === 1 ? 'their big slip' : `those ${oppBlunders.length} mistakes`}.`);
   if (pEnd != null && phases.endgame.length >= 3) text.push(`In the endgame you handled things ${word(pEnd)}.`);
+  // The one habit that would have saved the most in this game.
+  const cost = new Map();
+  for (const m of mine) if (BAD.has(m.kind) && m.explanation?.cause) cost.set(m.explanation.cause, (cost.get(m.explanation.cause) || 0) + (m.wpLoss || 0));
+  const habit = HABITS[[...cost].sort((a, b) => b[1] - a[1])[0]?.[0]];
+  if (habit) text.push(`The one habit to take from this game: ${habit.tip}`);
   text.push(`All told, ${acc.toFixed(1)}% accuracy — playing around a ${rating} level!`);
   if (game.reason === 'timeout' && outcome === 'loss') text.push("Keep an eye on that clock next time — you had good chess in you before time ran out.");
   return text.filter(Boolean).join(' ').replace(/\s+/g, ' ').replace(/\.\./g, '.');
@@ -648,6 +654,13 @@ async function render(root, params, query) {
       return Promise.resolve();
     }
 
+    // Teach each habit once, at the first of my slips that shows it.
+    const firstOfCause = new Map();
+    for (const m of moves) {
+      const cause = m.color === me && ['mistake', 'blunder', 'miss'].includes(m.kind) && m.explanation?.cause;
+      if (cause && !firstOfCause.has(cause)) firstOfCause.set(cause, m.ply);
+    }
+
     function describe(i) {
       if (i === 0) {
         const s = game.review?.summary || summarize(rv, game, oppName);
@@ -663,7 +676,8 @@ async function render(root, params, query) {
       };
       const head = `${lbl} ${m.san} is ${PHRASE[m.kind] || k.label.toLowerCase()}`;
       let text = m.explanation?.text || '';
-      if (m.color !== me) text = who + text.replace(/\byour\b/g, 'their').replace(/\bYou\b/g, 'They').replace(/\byou\b/g, 'them');
+      if (m.color !== me) text = who + flipPerspective(text);
+      else if (m.explanation?.lesson && firstOfCause.get(m.explanation.cause) === m.ply) text += ` ${m.explanation.lesson}`;
       return { head, text, kind: m.kind, score: m.evalAfter, speech: `${head}. ${text}`.trim() };
     }
 
@@ -969,6 +983,11 @@ async function render(root, params, query) {
       return true;
     }
 
+    function prevMoveOf(m) {
+      const p = moves[m.ply - 2];
+      return p ? new Chess(p.fenBefore).move(p.san) : null;
+    }
+
     async function checkRetryMove(m, mv, uci, to, token) {
       sound.play(soundForMove(mv, board.game.inCheck()));
       let kind = null;
@@ -978,7 +997,7 @@ async function render(root, params, query) {
       else {
         setText('Checking…', `Let me look at ${mv.san}.`, {});
         try {
-          ev = await q.run(() => evaluateWith(q, m.fenBefore, uci, { ...budget('move'), ply: m.ply }));
+          ev = await q.run(() => evaluateWith(q, m.fenBefore, uci, { ...budget('move'), ply: m.ply, prev: prevMoveOf(m) }));
           kind = ev.kind;
         } catch {
           if (!destroyed && token === stepToken) startRetry();

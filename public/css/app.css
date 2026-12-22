@@ -153,6 +153,28 @@ body {
   }
 }
 
+/* True tablet: iPad-class screens (and anything wide enough with real height —
+   excludes an iPhone rotated to landscape, which is wide but short) use the
+   full width instead of a narrow phone column. */
+@media (min-width: 700px) and (min-height: 600px) {
+  #app, .app-root {
+    left: 0;
+    right: 0;
+    transform: none;
+    max-width: none;
+    width: 100%;
+    border-left: none;
+    border-right: none;
+    box-shadow: none;
+  }
+  .screen-body {
+    max-width: 880px;
+    width: 100%;
+    margin-left: auto;
+    margin-right: auto;
+  }
+}
+
 a { color: inherit; text-decoration: none; }
 button, input, select, textarea { font-family: inherit; color: inherit; }
 button { background: none; border: none; cursor: pointer; }
@@ -708,11 +730,35 @@ a.card:active, button.card:active, .card.tap:active {
   padding-bottom: env(safe-area-inset-bottom);
   box-shadow: 0 -10px 36px rgba(0, 0, 0, .22);
 }
+.sheet.show { transform: translateY(0); }
 @media (min-width: 560px) {
   .sheet { left: 50%; right: auto; width: 100%; max-width: 500px; transform: translate(-50%, 100%); }
   .sheet.show { transform: translate(-50%, 0); }
 }
-.sheet.show { transform: translateY(0); }
+/* Real tablets: present the sheet as a centred dialog (fade + scale) instead
+   of a bottom sheet, sized to never exceed the viewport. Body scrolls inside
+   (.sheet-body), action buttons stay in the non-scrolling .sheet-actions footer. */
+@media (min-width: 700px) and (min-height: 600px) {
+  .sheet {
+    top: 50%;
+    bottom: auto;
+    left: 50%;
+    right: auto;
+    width: 100%;
+    max-width: 560px;
+    max-height: 80dvh;
+    border-radius: 22px;
+    transform: translate(-50%, -50%) scale(.96);
+    opacity: 0;
+    transition: transform .22s var(--ease), opacity .18s ease;
+    pointer-events: none;
+  }
+  .sheet.show {
+    transform: translate(-50%, -50%) scale(1);
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
 .sheet-handle { width: 38px; height: 4px; background: var(--line-strong); border-radius: 2px; margin: 10px auto 4px; flex-shrink: 0; }
 .sheet-head { display: flex; align-items: center; justify-content: space-between; padding: 6px 18px 8px; flex-shrink: 0; }
 .sheet-title { font-size: 17px; font-weight: 800; letter-spacing: -.015em; }

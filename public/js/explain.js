@@ -1,606 +1,14 @@
-// explain.js — the coach's brain. Rule-based (no LLM). Produces concrete, square/piece-specific
-// commentary from SEE, attacker/defender maps, null-move threat detection and PV motif scanning.
+// explain.js — the coach's voice. Turns what tactics.js and strategy.js find on the board into
+// concrete, spoken commentary: what a move does, why a mistake fails, and which habit prevents it.
 import { Chess } from '/js/vendor/chess.js';
 import { scoreToWin, formatScore } from '/js/engine.js';
+import {
+  PIECE_VALUES, at, attackers, bestShot, between, colorWord, fileOf, gridOf, hanging, kingSquare, materialBalance,
+  opponentOf, pieceName, pieces, rankOf, readLine, realTargets, see, sideToMove, splitUci, tryMove, uciOf, withTurn,
+} from '/js/tactics.js';
+import { isEndgame, isHomeMinor, openFile, plans, quietDamage, quietPurpose, structureNotes } from '/js/strategy.js';
 
-const PIECE_VALUES = { p: 100, n: 320, b: 330, r: 500, q: 900, k: 0 };
-const PIECE_NAMES = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' };
-const DIRS = {
-  b: [[1, 1], [1, -1], [-1, 1], [-1, -1]],
-  r: [[1, 0], [-1, 0], [0, 1], [0, -1]],
-  q: [[1, 1], [1, -1], [-1, 1], [-1, -1], [1, 0], [-1, 0], [0, 1], [0, -1]],
-};
-
-function pieceName(type) {
-  return PIECE_NAMES[type] || type;
-}
-function colorWord(c) {
-  return c === 'w' ? 'White' : 'Black';
-}
-function splitUci(uci) {
-  return { from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci.slice(4) || undefined };
-}
-function sideToMove(fen) {
-  return fen.split(' ')[1] === 'b' ? 'b' : 'w';
-}
-function opponentOf(color) {
-  return color === 'w' ? 'b' : 'w';
-}
-function withTurn(fen, color) {
-  const parts = fen.split(' ');
-  if (parts[1] !== color) parts[3] = '-'; // an en-passant square is only valid for the original side to move
-  parts[1] = color;
-  return parts.join(' ');
-}
-function fileOf(square) {
-  return square.charCodeAt(0) - 97;
-}
-function rankOf(square) {
-  return parseInt(square[1], 10);
-}
-function squareAt(file, rank) {
-  return String.fromCharCode(97 + file) + rank;
-}
-function findKingSquare(chess, color) {
-  const sq = chess.findPiece({ type: 'k', color });
-  return sq[0] || null;
-}
-function tryMove(chess, uci) {
-  const { from, to, promotion } = splitUci(uci);
-  try {
-    return chess.move({ from, to, promotion });
-  } catch {
-    return null;
-  }
-}
-
-// --- SEE ------------------------------------------------------------------
-
-// Exchange values: the king can only take last, and only when nothing recaptures (a king
-// "capture" into a defended square is illegal, which the huge value makes a losing line).
-const SEE_VALUES = { ...PIECE_VALUES, k: 20000 };
-
-function leastValuableAttacker(chess, square, color) {
-  const attackers = chess.attackers(square, color);
-  if (!attackers.length) return null;
-  let best = null;
-  let bestValue = Infinity;
-  for (const sq of attackers) {
-    const piece = chess.get(sq);
-    const v = SEE_VALUES[piece.type];
-    if (v < bestValue) {
-      bestValue = v;
-      best = sq;
-    }
-  }
-  return best;
-}
-
-// Static exchange evaluation for the side to move capturing on `square`, in centipawns.
-// Verifies the initial capture is actually legal (so pinned pieces are not treated as free attackers).
-export function see(fen, square) {
-  const chess = new Chess(fen);
-  const target = chess.get(square);
-  if (!target) return 0;
-  // Require at least one legal capture onto `square` so absolute pins / check obligations are respected.
-  let legalCaps;
-  try {
-    legalCaps = chess.moves({ verbose: true }).filter((m) => m.to === square && m.captured);
-  } catch {
-    legalCaps = [];
-  }
-  if (!legalCaps.length) return 0;
-  // Start with the least valuable LEGAL attacker on the first ply.
-  legalCaps.sort((a, b) => SEE_VALUES[a.piece] - SEE_VALUES[b.piece]);
-  const first = legalCaps[0];
-  const gain = [PIECE_VALUES[target.type]];
-  let side = chess.turn();
-  let d = 1;
-  gain[1] = SEE_VALUES[first.piece];
-  chess.remove(first.from);
-  chess.remove(square);
-  chess.put({ type: first.piece, color: side }, square);
-  side = opponentOf(side);
-  while (true) {
-    const attackerSq = leastValuableAttacker(chess, square, side);
-    if (!attackerSq) break;
-    const attackerPiece = chess.get(attackerSq);
-    d++;
-    // gain[d] is the value of the piece now occupying `square` (the attacker that just moved
-    // in), i.e. what the *next* capturer would win — not the piece it just captured (that value
-    // is already recorded at gain[d-1]).
-    gain[d] = SEE_VALUES[attackerPiece.type];
-    chess.remove(attackerSq);
-    chess.remove(square);
-    chess.put({ type: attackerPiece.type, color: attackerPiece.color }, square);
-    side = opponentOf(side);
-  }
-  // Negamax resolve: each side along the capture chain may decline to recapture (stand pat),
-  // so the net value at every ply is clamped at 0 relative to continuing.
-  let result = 0;
-  for (let i = d; i > 0; i--) {
-    result = Math.max(0, gain[i - 1] - result);
-  }
-  return result;
-}
-
-export function hanging(fen, color) {
-  const chess = new Chess(fen);
-  const oppFen = withTurn(fen, opponentOf(color));
-  const result = [];
-  for (const row of chess.board()) {
-    for (const cell of row) {
-      if (!cell || cell.color !== color || cell.type === 'k') continue;
-      const value = see(oppFen, cell.square);
-      if (value > 0) result.push({ square: cell.square, piece: cell.type, value });
-    }
-  }
-  return result.sort((a, b) => b.value - a.value);
-}
-
-// What does the piece now sitting on `square` (of `color`) attack? Used for fork/discovered checks.
-function attackedTargets(chess, square, color) {
-  const tmp = new Chess(withTurn(chess.fen(), color));
-  let moves;
-  try {
-    moves = tmp.moves({ square, verbose: true });
-  } catch {
-    moves = [];
-  }
-  return moves.filter((m) => m.captured).map((m) => ({ square: m.to, piece: m.captured }));
-}
-
-function attackedValuableTargets(chess, square, color) {
-  return attackedTargets(chess, square, color).filter((t) => PIECE_VALUES[t.piece] >= 300 || t.piece === 'k');
-}
-
-function detectPinOrSkewer(chess, square, color) {
-  const piece = chess.get(square);
-  if (!piece) return null;
-  const dirs = DIRS[piece.type];
-  if (!dirs) return null;
-  const f0 = fileOf(square), r0 = rankOf(square);
-  for (const [df, dr] of dirs) {
-    let f = f0 + df, r = r0 + dr;
-    const hits = [];
-    while (f >= 0 && f < 8 && r >= 1 && r <= 8) {
-      const sq = squareAt(f, r);
-      const cell = chess.get(sq);
-      if (cell) {
-        hits.push({ sq, cell });
-        if (hits.length === 2) break;
-      }
-      f += df;
-      r += dr;
-    }
-    if (hits.length === 2 && hits[0].cell.color !== color && hits[1].cell.color !== color) {
-      const v1 = hits[0].cell.type === 'k' ? Infinity : PIECE_VALUES[hits[0].cell.type];
-      const v2 = hits[1].cell.type === 'k' ? Infinity : PIECE_VALUES[hits[1].cell.type];
-      if (v2 > v1) {
-        return { type: 'pin', front: hits[0], back: hits[1] };
-      }
-      if (v1 > v2) {
-        return { type: 'skewer', front: hits[0], back: hits[1] };
-      }
-    }
-  }
-  return null;
-}
-
-function isBackRankMate(chess) {
-  const matedColor = chess.turn();
-  const kingSq = findKingSquare(chess, matedColor);
-  if (!kingSq) return false;
-  const backRank = matedColor === 'w' ? 1 : 8;
-  if (rankOf(kingSq) !== backRank) return false;
-  const frontRank = matedColor === 'w' ? 2 : 7;
-  const file = fileOf(kingSq);
-  let total = 0, blocked = 0;
-  for (const df of [-1, 0, 1]) {
-    const f = file + df;
-    if (f < 0 || f > 7) continue;
-    total++;
-    const cell = chess.get(squareAt(f, frontRank));
-    if (cell && cell.color === matedColor) blocked++;
-  }
-  return total > 0 && blocked === total;
-}
-
-function detectTrappedPiece(chess) {
-  const color = chess.turn();
-  for (const row of chess.board()) {
-    for (const cell of row) {
-      if (!cell || cell.color !== color || cell.type === 'p' || cell.type === 'k') continue;
-      const attackedBy = chess.attackers(cell.square, opponentOf(color));
-      if (!attackedBy.length) continue;
-      let moves;
-      try {
-        moves = chess.moves({ square: cell.square, verbose: true });
-      } catch {
-        moves = [];
-      }
-      const hasSafe = moves.some((m) => {
-        const copy = new Chess(chess.fen());
-        try {
-          copy.move({ from: m.from, to: m.to, promotion: m.promotion });
-        } catch {
-          return false;
-        }
-        const stillAttacked = copy.attackers(m.to, opponentOf(color)).some((a) => {
-          const p = copy.get(a);
-          return p && PIECE_VALUES[p.type] <= PIECE_VALUES[cell.type];
-        });
-        return !stillAttacked;
-      });
-      if (!hasSafe) return { square: cell.square, piece: cell.type };
-    }
-  }
-  return null;
-}
-
-export function motifs(fen, pv) {
-  if (!pv || !pv.length) return [];
-  const chess = new Chess(fen);
-  const found = new Set();
-
-  for (const uci of pv) {
-    const mover = chess.turn();
-    const beforeFen = chess.fen();
-    const moveObj = tryMove(chess, uci);
-    if (!moveObj) break;
-    const afterFen = chess.fen();
-
-    if (moveObj.isPromotion()) found.add('promotion');
-
-    if (chess.isCheckmate()) {
-      found.add('mateThreat');
-      if (isBackRankMate(chess)) found.add('backRankMate');
-    } else if (chess.isCheck()) {
-      const kingSq = findKingSquare(chess, chess.turn());
-      const checkers = chess.attackers(kingSq, mover);
-      if (checkers.length >= 2) found.add('doubleCheck');
-      else if (checkers.length === 1 && !checkers.includes(moveObj.to)) found.add('discoveredAttack');
-    }
-
-    const forkTargets = attackedValuableTargets(chess, moveObj.to, mover);
-    if (forkTargets.length >= 2) found.add('fork');
-
-    if (['b', 'r', 'q'].includes(moveObj.piece)) {
-      const ps = detectPinOrSkewer(chess, moveObj.to, mover);
-      if (ps) found.add(ps.type);
-    }
-
-    if (!found.has('discoveredAttack')) {
-      const beforeChess = new Chess(beforeFen);
-      for (const row of chess.board()) {
-        for (const cell of row) {
-          if (!cell || cell.color !== mover || cell.square === moveObj.to) continue;
-          if (!['b', 'r', 'q'].includes(cell.type)) continue;
-          const after = attackedValuableTargets(chess, cell.square, mover);
-          if (!after.length) continue;
-          const before = attackedValuableTargets(beforeChess, cell.square, mover);
-          if (after.length > before.length) {
-            found.add('discoveredAttack');
-            break;
-          }
-        }
-      }
-    }
-
-    if (moveObj.captured) {
-      const removedDefenderCheck = hanging(afterFen, opponentOf(mover));
-      if (removedDefenderCheck.length) found.add('deflection');
-    }
-
-    const hangingAfter = hanging(afterFen, opponentOf(mover));
-    if (hangingAfter.length) found.add('hangingPiece');
-  }
-
-  const trapped = detectTrappedPiece(chess);
-  if (trapped) found.add('trappedPiece');
-
-  return Array.from(found);
-}
-
-// --- material / structural description ------------------------------------
-
-function materialCount(board) {
-  const counts = { w: { p: 0, n: 0, b: 0, r: 0, q: 0 }, b: { p: 0, n: 0, b: 0, r: 0, q: 0 } };
-  for (const row of board) {
-    for (const cell of row) {
-      if (cell && cell.type !== 'k') counts[cell.color][cell.type]++;
-    }
-  }
-  return counts;
-}
-function materialValue(c) {
-  return c.p * 100 + c.n * 320 + c.b * 330 + c.r * 500 + c.q * 900;
-}
-const HOME_MINOR = { w: new Set(['b1', 'c1', 'f1', 'g1']), b: new Set(['b8', 'c8', 'f8', 'g8']) };
-function developmentScore(board, color) {
-  let developed = 0;
-  for (const row of board) {
-    for (const cell of row) {
-      if (cell && cell.color === color && (cell.type === 'n' || cell.type === 'b') && !HOME_MINOR[color].has(cell.square)) {
-        developed++;
-      }
-    }
-  }
-  return developed;
-}
-function kingSafetyDescription(chess) {
-  const parts = [];
-  for (const color of ['w', 'b']) {
-    const kingSq = findKingSquare(chess, color);
-    const castledSquares = color === 'w' ? ['g1', 'c1'] : ['g8', 'c8'];
-    const homeSq = color === 'w' ? 'e1' : 'e8';
-    let desc;
-    if (kingSq && castledSquares.includes(kingSq)) desc = 'has castled';
-    else if (kingSq === homeSq) {
-      const rights = chess.getCastlingRights(color);
-      desc = rights.k || rights.q ? 'can still castle' : 'has lost castling rights';
-    } else desc = 'king has moved';
-    parts.push(`${colorWord(color)} ${desc}`);
-  }
-  return parts.join(', ');
-}
-function pawnsByFile(board, color) {
-  const files = Array.from({ length: 8 }, () => []);
-  for (const row of board) {
-    for (const cell of row) {
-      if (cell && cell.type === 'p' && cell.color === color) {
-        files[fileOf(cell.square)].push(rankOf(cell.square));
-      }
-    }
-  }
-  return files;
-}
-function fileLetter(f) {
-  return String.fromCharCode(97 + f);
-}
-function pawnStructureReport(chess) {
-  const board = chess.board();
-  const wFiles = pawnsByFile(board, 'w');
-  const bFiles = pawnsByFile(board, 'b');
-  const notes = [];
-  const isolated = { w: [], b: [] };
-  const doubled = { w: [], b: [] };
-  for (let f = 0; f < 8; f++) {
-    if (wFiles[f].length > 1) doubled.w.push(fileLetter(f));
-    if (bFiles[f].length > 1) doubled.b.push(fileLetter(f));
-    if (wFiles[f].length > 0 && (f === 0 || wFiles[f - 1].length === 0) && (f === 7 || wFiles[f + 1].length === 0)) isolated.w.push(fileLetter(f));
-    if (bFiles[f].length > 0 && (f === 0 || bFiles[f - 1].length === 0) && (f === 7 || bFiles[f + 1].length === 0)) isolated.b.push(fileLetter(f));
-  }
-  const passed = { w: [], b: [] };
-  for (let f = 0; f < 8; f++) {
-    for (const rank of wFiles[f]) {
-      const blockedBy = [f - 1, f, f + 1].some((ff) => ff >= 0 && ff < 8 && bFiles[ff].some((r) => r > rank));
-      if (!blockedBy) passed.w.push(fileLetter(f) + rank);
-    }
-    for (const rank of bFiles[f]) {
-      const blockedBy = [f - 1, f, f + 1].some((ff) => ff >= 0 && ff < 8 && wFiles[ff].some((r) => r < rank));
-      if (!blockedBy) passed.b.push(fileLetter(f) + rank);
-    }
-  }
-  const backward = { w: backwardPawns(chess, 'w'), b: backwardPawns(chess, 'b') };
-  if (isolated.w.length) notes.push(`White has an isolated pawn on the ${isolated.w.join(', ')}-file.`);
-  if (isolated.b.length) notes.push(`Black has an isolated pawn on the ${isolated.b.join(', ')}-file.`);
-  if (doubled.w.length) notes.push(`White has doubled pawns on the ${doubled.w.join(', ')}-file.`);
-  if (doubled.b.length) notes.push(`Black has doubled pawns on the ${doubled.b.join(', ')}-file.`);
-  if (passed.w.length) notes.push(`White has a passed pawn on ${passed.w.join(', ')}.`);
-  if (passed.b.length) notes.push(`Black has a passed pawn on ${passed.b.join(', ')}.`);
-  if (backward.w.length) notes.push(`White has a backward pawn on ${backward.w.join(', ')}.`);
-  if (backward.b.length) notes.push(`Black has a backward pawn on ${backward.b.join(', ')}.`);
-  return { summary: notes.length ? notes.join(' ') : 'No significant pawn weaknesses.', notes, isolated, doubled, passed, backward };
-}
-function backwardPawns(chess, color) {
-  const board = chess.board();
-  const own = [];
-  for (const row of board) for (const cell of row) if (cell && cell.type === 'p' && cell.color === color) own.push(cell.square);
-  const opp = opponentOf(color);
-  const dir = color === 'w' ? 1 : -1;
-  const result = [];
-  for (const sq of own) {
-    const file = fileOf(sq), rank = rankOf(sq);
-    const stopRank = rank + dir;
-    if (stopRank < 1 || stopRank > 8) continue;
-    const stopSq = squareAt(file, stopRank);
-    const hasSupportPotential = own.some((o) => {
-      const of_ = fileOf(o), orank = rankOf(o);
-      return Math.abs(of_ - file) === 1 && (color === 'w' ? orank <= rank : orank >= rank);
-    });
-    const stopAttackedByEnemyPawn = chess.attackers(stopSq, opp).some((a) => chess.get(a)?.type === 'p');
-    if (!hasSupportPotential && stopAttackedByEnemyPawn) result.push(sq);
-  }
-  return result;
-}
-function bishopPairReport(board) {
-  const bishops = { w: [], b: [] };
-  for (const row of board) for (const cell of row) if (cell && cell.type === 'b') bishops[cell.color].push(cell.square);
-  const parts = [];
-  if (bishops.w.length >= 2) parts.push('White has the bishop pair.');
-  if (bishops.b.length >= 2) parts.push('Black has the bishop pair.');
-  return parts.join(' ') || null;
-}
-function openFilesReport(board) {
-  const files = Array.from({ length: 8 }, () => ({ w: 0, b: 0 }));
-  for (const row of board) for (const cell of row) if (cell && cell.type === 'p') files[fileOf(cell.square)][cell.color]++;
-  const open = [];
-  for (let f = 0; f < 8; f++) if (files[f].w === 0 && files[f].b === 0) open.push(`${fileLetter(f)}-file`);
-  return open;
-}
-
-export function describePosition(fen, score) {
-  const chess = new Chess(fen);
-  const board = chess.board();
-  const mat = materialCount(board);
-  const matDiff = materialValue(mat.w) - materialValue(mat.b);
-  const devW = developmentScore(board, 'w');
-  const devB = developmentScore(board, 'b');
-  const kingSafety = kingSafetyDescription(chess);
-  const pawnReport = pawnStructureReport(chess);
-  const bishopPair = bishopPairReport(board);
-  const openFiles = openFilesReport(board);
-
-  const items = [
-    { label: 'Material', value: matDiff === 0 ? 'Even' : `${matDiff > 0 ? 'White' : 'Black'} +${(Math.abs(matDiff) / 100).toFixed(1)}` },
-    { label: 'Development', value: `White ${devW}, Black ${devB} minor piece(s) developed` },
-    { label: 'King safety', value: kingSafety },
-    { label: 'Pawn structure', value: pawnReport.summary },
-  ];
-  if (bishopPair) items.push({ label: 'Bishop pair', value: bishopPair });
-  if (openFiles.length) items.push({ label: 'Open files', value: openFiles.join(', ') });
-
-  const sentences = [];
-  sentences.push(matDiff === 0
-    ? 'Material is level right now.'
-    : `${matDiff > 0 ? 'White' : 'Black'} is ahead by ${(Math.abs(matDiff) / 100).toFixed(1)} in material.`);
-  sentences.push(`${kingSafety}.`);
-  if (devW !== devB) {
-    sentences.push(`${devW > devB ? 'White' : 'Black'} has more pieces out in the fight.`);
-  }
-  if (pawnReport.notes.length) sentences.push(pawnReport.summary);
-  if (bishopPair) sentences.push(bishopPair);
-  if (openFiles.length) {
-    sentences.push(`Notice the open ${openFiles.join(' and ')} — that's prime real estate for the rooks.`);
-  }
-  if (score) {
-    const wpVal = Math.round(scoreToWin(score));
-    if (wpVal >= 45 && wpVal <= 55) {
-      sentences.push(`Overall, this is dead even (${formatScore(score)}) — it's anyone's game.`);
-    } else if (wpVal >= 72 || wpVal <= 28) {
-      sentences.push(`${wpVal >= 50 ? 'White' : 'Black'} is clearly in the driver's seat here (${formatScore(score)}).`);
-    } else {
-      sentences.push(`I'd give a slight edge to ${wpVal >= 50 ? 'White' : 'Black'} here (${formatScore(score)}).`);
-    }
-  }
-  return { text: sentences.join(' '), items };
-}
-
-// --- threats ----------------------------------------------------------------
-
-export function threats(fen) {
-  const mover = sideToMove(fen);
-  const opponent = opponentOf(mover);
-  const chess = new Chess(fen);
-  if (chess.inCheck()) {
-    const king = findKingSquare(chess, mover);
-    const checkers = king ? chess.attackers(king, opponent) : [];
-    const names = checkers.map((sq) => `${pieceName(chess.get(sq).type)} on ${sq}`).join(' and ');
-    return {
-      text: `First things first — you're in check from the ${names}. Get your king to safety before anything else.`,
-      arrows: checkers.map((sq) => ({ from: sq, to: king, color: 'r' })),
-      marks: king ? [{ square: king, color: 'r' }] : [],
-    };
-  }
-  const nullFen = withTurn(fen, opponent);
-  const nullChess = new Chess(nullFen);
-  let mateThreat = null;
-  for (const m of nullChess.moves({ verbose: true })) {
-    const copy = new Chess(nullFen);
-    try {
-      copy.move({ from: m.from, to: m.to, promotion: m.promotion });
-    } catch {
-      continue;
-    }
-    if (copy.isCheckmate()) {
-      mateThreat = m;
-      break;
-    }
-  }
-
-  const hangingPieces = hanging(fen, mover);
-  let text, arrows = [], marks = [], threatUci = null;
-  if (mateThreat) {
-    text = `Red alert! If ${colorWord(opponent)} gets a free turn, ${mateThreat.san} is checkmate. Let's shut that down right away.`;
-    arrows = [{ from: mateThreat.from, to: mateThreat.to, color: 'r' }];
-    threatUci = mateThreat.from + mateThreat.to + (mateThreat.promotion || '');
-  } else if (hangingPieces.length) {
-    const h = hangingPieces[0];
-    text = pick([
-      `Heads up — your ${pieceName(h.piece)} on ${h.square} is loose, and ${colorWord(opponent)} is ready to snatch it.`,
-      `Careful here — ${colorWord(opponent)} has eyes on your ${pieceName(h.piece)} on ${h.square}. Make sure it's safe.`,
-      `Watch your ${pieceName(h.piece)} on ${h.square} — it's hanging right now and ${colorWord(opponent)} can win it.`,
-    ], fen);
-    marks = hangingPieces.map((hp) => ({ square: hp.square, color: 'r' }));
-    const capturer = leastValuableAttacker(nullChess, h.square, opponent);
-    if (capturer) {
-      const capMove = nullChess.moves({ square: capturer, verbose: true }).find((m) => m.to === h.square);
-      if (capMove) {
-        arrows = [{ from: capMove.from, to: capMove.to, color: 'r' }];
-        threatUci = capMove.from + capMove.to + (capMove.promotion || '');
-      }
-    }
-  } else {
-    text = pick([
-      "You're safe for the moment — no immediate threats on the board, so focus on your own plan.",
-      "Nothing's hanging right now. Take a breath and look for how to improve your worst piece.",
-      "No urgent fire to put out here — you've got time to build your position.",
-    ], fen);
-  }
-  return { text, arrows, marks, threatUci };
-}
-
-// --- hints -------------------------------------------------------------------
-
-export function hints(fen, best) {
-  const chess = new Chess(fen);
-  const { from, to } = splitUci(best.uci);
-  const piece = chess.get(from);
-  const pieceLabel = piece ? pieceName(piece.type) : 'piece';
-  const moveObj = tryMove(new Chess(fen), best.uci);
-  const reason = moveObj ? goodMoveReason(fen, moveObj, best.pv || [best.uci], best.score) : null;
-
-  let idea = pick([
-    'Pause and scan the board — start with checks, captures, and threats.',
-    "There's a really nice move hiding here. Check your forcing options first.",
-    'Take a quick look at your most active pieces — one of them has a strong job to do.',
-  ], fen);
-  if (reason?.tag === 'mate') idea = reason.n === 1 ? "Ooh — there's a checkmate right on the board! Can you spot it?" : `You've got a forced mate in ${reason.n} here. Follow the forcing checks!`;
-  else if (reason?.tag === 'fork') idea = 'Look closely — you can set up a fork hitting two targets at once.';
-  else if (reason?.tag === 'pin') idea = 'Notice how their pieces line up? Look for a pin toward the king or queen.';
-  else if (reason?.tag === 'skewer') idea = 'Check the lines — there is a nasty skewer waiting here.';
-  else if (reason?.tag === 'wins') idea = "You've got a chance to win material here. Look at what's loose.";
-  else if (reason?.tag === 'save') idea = "Hold on — one of your pieces is in hot water. Rescue it first.";
-  else if (reason?.tag === 'defend') idea = "Something in your camp is unprotected. Shore it up before attacking.";
-  else if (reason?.tag === 'threat') idea = 'Look for an active move that asks your opponent a tough question.';
-  else if (reason?.tag === 'castle') idea = "Your king's still sitting in the middle — think about king safety.";
-  else if (reason?.tag === 'develop') idea = 'You still have a piece asleep on the back rank — invite it to the party.';
-  else if (reason?.tag === 'centre') idea = 'Take charge of the centre squares here.';
-  else if (reason?.tag === 'passer') idea = "That passed pawn is itching to march — give it a push!";
-  else if (reason?.tag === 'king') idea = "It's endgame time — don't be shy, bring your king into the fight.";
-  else if (reason?.tag === 'rookfile') idea = 'Rooks love open highways — see an open file you can grab?';
-  else if (moveObj?.san.includes('+')) idea = "There's a sharp check available here — see which one causes real trouble.";
-
-  const nudge2 = pick([
-    `Take a closer look at your ${pieceLabel} on ${from}.`,
-    `What if you put your ${pieceLabel} on ${from} to work?`,
-    `Your ${pieceLabel} on ${from} is the star of this position.`,
-  ], fen + from);
-
-  const reveal3 = moveObj
-    ? (reason ? `I'd go with ${moveObj.san} — it ${reason.text}.` : `Try ${moveObj.san} here.`)
-    : `Play ${best.san || best.uci} here.`;
-
-  return [
-    { text: idea, marks: [] },
-    { text: nudge2, marks: [{ square: from, color: 'y' }] },
-    { text: reveal3, marks: [{ square: from, color: 'y' }], arrows: [{ from, to, color: 'g' }] },
-  ];
-}
-
-// --- move explanation ----------------------------------------------------------
-
-function pvToSan(fen, pv) {
-  const chess = new Chess(fen);
-  const sans = [];
-  for (const uci of pv || []) {
-    const mv = tryMove(chess, uci);
-    if (!mv) break;
-    sans.push(mv.san);
-  }
-  return sans;
-}
+// --- words ---------------------------------------------------------------------
 
 // Deterministic variety: same position → same wording, different positions → different wording.
 function pick(list, seed) {
@@ -608,295 +16,326 @@ function pick(list, seed) {
   for (let i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) >>> 0;
   return list[h % list.length];
 }
+function capitalize(s) {
+  return s ? s[0].toUpperCase() + s.slice(1) : s;
+}
+const plain = (san) => san.replace(/[#]$/, '');
+const the = (t) => `${pieceName(t.piece)} on ${t.square}`;
+
+const FLIP = { your: 'their', Your: 'Their', their: 'your', Their: 'Your', yours: 'theirs', theirs: 'yours', you: 'they', You: 'They', they: 'you', They: 'You', them: 'you' };
+/**
+ * Commentary is written to the player who moved ("your knight", "their king"). This rewrites it for
+ * the other side, so the same analysis can describe an opponent's move to the student.
+ */
+export function flipPerspective(text) {
+  return text
+    .replace(/\b(gives|leaves|lets|puts|keeps|catches|costs|gave|give|helps|for|behind|against|to|at|of|with|handed) you\b/g, '$1 \u0001')
+    .replace(/\b(your|Your|their|Their|yours|theirs|you|You|they|They|them)\b/g, (w) => FLIP[w])
+    .replace(/\u0001/g, 'them')
+    .replace(/\b(You|you)'(d|ve|re|ll)\b/g, "$1'$2");
+}
 
 function moverMate(score, color) {
   if (!score || score.mate == null) return null;
   return color === 'w' ? score.mate : -score.mate;
 }
-
 function wp(score, color) {
   const w = scoreToWin(score);
   return color === 'w' ? w : 100 - w;
 }
 
-function materialBalance(chess, color) {
-  const m = materialCount(chess.board());
-  return materialValue(m[color]) - materialValue(m[opponentOf(color)]);
-}
+// --- tactics in words -------------------------------------------------------------
 
-function isEndgame(chess) {
-  const m = materialCount(chess.board());
-  const nonPawn = (c) => c.n * 3 + c.b * 3 + c.r * 5 + c.q * 9;
-  return (m.w.q === 0 && m.b.q === 0 && nonPawn(m.w) <= 13 && nonPawn(m.b) <= 13) || nonPawn(m.w) + nonPawn(m.b) <= 12;
-}
+const SETUP = new Set(['deflection', 'attraction', 'capturingDefender', 'interference', 'clearance', 'intermezzo']);
 
-// Play a PV and report what each side captured. Plays up to maxPlies, extending while captures or
-// checks are still happening so the material count settles.
-function lineOutcome(fen, pv, color, maxPlies = 6) {
-  const chess = new Chess(fen);
-  const start = materialBalance(chess, color);
-  const captures = [];
-  let i = 0;
-  for (; i < (pv || []).length; i++) {
-    const mv = tryMove(chess, pv[i]);
-    if (!mv) break;
-    if (mv.captured) captures.push({ by: mv.color, piece: mv.captured, square: mv.to, san: mv.san, ply: i });
-    if ((i + 1 >= maxPlies && !mv.captured && !chess.isCheck()) || i >= maxPlies + 4) { i++; break; }
+// Verb phrase for one finding, after the SAN of the move that carries it.
+function tacticVerb(f) {
+  switch (f.tag) {
+    case 'fork': return `forks their ${the(f.targets[0])} and ${the(f.targets[1])}`;
+    case 'skewer': return `skewers their ${the(f.front)}, with the ${the(f.back)} stuck behind it`;
+    case 'pin':
+      if (f.cannotTake && !f.created) return `works because their ${the(f.pinned)} is pinned and cannot take back`;
+      if (f.created) return `pins their ${the(f.pinned)} to the ${pieceName(f.to.piece)}`;
+      return `piles up on their ${the(f.pinned)}, which is pinned to the king`;
+    case 'doubleCheck': return 'gives double check, so only the king can move';
+    case 'discoveredAttack':
+      return f.check ? `uncovers a discovered check from your ${the(f.slider)}` : `uncovers an attack from your ${the(f.slider)} on their ${the(f.target)}`;
+    case 'trappedPiece': return `traps their ${the(f.target)}, which has no safe square left`;
+    case 'hangingPiece': return `wins the ${the(f.target)}, which nothing was protecting`;
+    case 'deflection': return `drags their ${pieceName(f.guard.piece)} away from guarding ${f.duty}`;
+    case 'attraction': return `lures their ${pieceName(f.lured.piece)} to ${f.lured.square}`;
+    case 'capturingDefender': return `removes the ${the(f.guard)}, the piece defending ${f.duty}`;
+    case 'interference': return `cuts their ${the(f.guard)} off from ${f.duty}`;
+    case 'intermezzo': return `is an in-between move: the recapture on ${f.duty} can wait`;
+    case 'clearance': return `clears ${f.opened} for your ${pieceName(f.by.piece)}`;
+    case 'xRayAttack': return `hits ${f.duty} through their ${pieceName(f.through.piece)}, an x-ray attack`;
+    case 'promotion': return f.promotion === 'q' ? `makes a new queen on ${f.square}` : `promotes to a ${pieceName(f.promotion)} on ${f.square}, better than a queen here`;
+    case 'enPassant': return 'takes en passant';
+    case 'advancedPawn': return `drives your pawn to ${f.square}, close to promotion`;
+    default: return null;
   }
-  return { delta: materialBalance(chess, color) - start, captures, mate: chess.isCheckmate(), plies: i };
 }
 
-function promotionWord(p) {
-  return { q: 'queen', r: 'rook', b: 'bishop', n: 'knight' }[p] || 'queen';
+/** What the mover ends up with, from the material actually won along the line. */
+function spoils(line) {
+  const took = (t) => line.won.some((x) => x.piece === t);
+  const d = line.delta;
+  if (d >= 780 && took('q')) return 'the queen';
+  if (d >= 780) return 'a decisive amount of material';
+  if (took('q') && d >= 300) return d < 450 ? 'the queen for a rook' : 'the queen for a minor piece';
+  if (d >= 420 && took('r')) return 'a rook';
+  if (d >= 420) return 'a lot of material';
+  if (d >= 240) return took('b') && !took('n') ? 'a bishop' : took('n') && !took('b') ? 'a knight' : 'a piece';
+  if (d >= 140 && took('r')) return 'a rook for a minor piece';
+  if (d >= 80) return 'a pawn';
+  return null;
 }
 
-function isPassed(chess, square, color) {
-  const f = fileOf(square);
-  const r = rankOf(square);
-  const opp = opponentOf(color);
-  for (const row of chess.board()) {
-    for (const cell of row) {
-      if (!cell || cell.type !== 'p' || cell.color !== opp) continue;
-      const cf = fileOf(cell.square);
-      const cr = rankOf(cell.square);
-      if (Math.abs(cf - f) <= 1 && (color === 'w' ? cr > r : cr < r)) return false;
+// Did the mover hand over material on purpose along the way?
+function sacrificeIn(line) {
+  const me = line.steps[0]?.color;
+  if (!me || line.steps.length < 3) return null;
+  const start = materialBalance(line.steps[0].before, me);
+  for (let i = 2; i < line.steps.length; i += 2) {
+    if (materialBalance(line.steps[i].after, me) - start <= -180) {
+      const lost = line.steps.slice(0, i).filter((s) => s.color !== me && s.captured && s.captured !== 'p').sort((a, b) => PIECE_VALUES[b.captured] - PIECE_VALUES[a.captured])[0];
+      if (lost) return { piece: lost.captured, square: lost.to, first: line.steps[1] === lost && lost.to === line.steps[0].to };
     }
-  }
-  return true;
-}
-
-function fileIsOpen(chess, file) {
-  for (let r = 1; r <= 8; r++) {
-    const c = chess.get(squareAt(file, r));
-    if (c && c.type === 'p') return false;
-  }
-  return true;
-}
-
-function isCastle(moveObj) {
-  return moveObj.flags.includes('k') || moveObj.flags.includes('q');
-}
-
-function uciOf(moveObj) {
-  return moveObj.from + moveObj.to + (moveObj.promotion || '');
-}
-
-/**
- * Why is `moveObj` (a chess.js move from fenBefore) good? Returns {tag, text} where text completes
- * "Nf3 ___" (e.g. "develops your knight to an active square"), or null when nothing specific stands out.
- * `pv` should start with the move itself; `score` is the evaluation after playing it (White's view).
- */
-function goodMoveReason(fenBefore, moveObj, pv, score) {
-  const color = moveObj.color;
-  const opp = opponentOf(color);
-  const after = new Chess(fenBefore);
-  after.move({ from: moveObj.from, to: moveObj.to, promotion: moveObj.promotion });
-  const afterFen = after.fen();
-  const fullmove = parseInt(fenBefore.split(' ')[5], 10) || 1;
-
-  if (after.isCheckmate()) return { tag: 'mate', n: 1, text: 'is checkmate' };
-  const mate = moverMate(score, color);
-  if (mate != null && mate > 0) return { tag: 'mate', n: mate, text: `starts a forced mate in ${mate}` };
-  if (moveObj.promotion) return { tag: 'promote', text: `promotes to a ${promotionWord(moveObj.promotion)}` };
-
-  // Material actually won along the principal variation.
-  const line = pv && pv[0] === uciOf(moveObj) ? pv : [uciOf(moveObj)];
-  const out = lineOutcome(fenBefore, line, color);
-  const won = out.captures.filter((c) => c.by === color && c.ply <= 4);
-  const forksNow = attackedValuableTargets(after, moveObj.to, color);
-  if (out.delta >= 200 && won.length) {
-    const big = won.reduce((a, b) => (PIECE_VALUES[b.piece] > PIECE_VALUES[a.piece] ? b : a));
-    if (moveObj.captured && big.ply === 0) return { tag: 'wins', text: `wins the ${pieceName(big.piece)} on ${big.square}` };
-    if (forksNow.length >= 2) return { tag: 'fork', text: `forks the ${forksNow.slice(0, 2).map((t) => `${pieceName(t.piece)} on ${t.square}`).join(' and ')}` };
-    if (['b', 'r', 'q'].includes(moveObj.piece)) {
-      const ps = detectPinOrSkewer(after, moveObj.to, color);
-      if (ps) {
-        return {
-          tag: ps.type,
-          text: ps.type === 'pin'
-            ? `pins the ${pieceName(ps.front.cell.type)} on ${ps.front.sq} and wins material`
-            : `skewers the ${pieceName(ps.front.cell.type)} on ${ps.front.sq} and wins the ${pieceName(ps.back.cell.type)} behind it`,
-        };
-      }
-    }
-    return { tag: 'wins', text: `wins the ${pieceName(big.piece)} on ${big.square}` };
-  }
-  if (moveObj.captured && out.delta >= 80) return { tag: 'wins', text: `wins a ${pieceName(moveObj.captured)}` };
-
-  // Tactics that bite even without immediate material.
-  const realForks = forksNow.filter((t) => t.piece === 'k' || see(withTurn(afterFen, color), t.square) > 0);
-  if (realForks.length >= 2) return { tag: 'fork', text: `forks the ${realForks.slice(0, 2).map((t) => `${pieceName(t.piece)} on ${t.square}`).join(' and ')}` };
-  if (['b', 'r', 'q'].includes(moveObj.piece)) {
-    const ps = detectPinOrSkewer(after, moveObj.to, color);
-    // Only pins/skewers that matter: the pinned piece is not a pawn and the piece behind is worth more.
-    if (ps && ps.type === 'pin' && ps.front.cell.type !== 'p' && (ps.back.cell.type === 'k' || PIECE_VALUES[ps.back.cell.type] > PIECE_VALUES[ps.front.cell.type])) {
-      return { tag: 'pin', text: `pins the ${pieceName(ps.front.cell.type)} on ${ps.front.sq} to the ${pieceName(ps.back.cell.type)}` };
-    }
-    if (ps && ps.type === 'skewer' && (ps.front.cell.type === 'k' || PIECE_VALUES[ps.front.cell.type] >= 500) && ps.back.cell.type !== 'p') {
-      return { tag: 'skewer', text: `skewers the ${pieceName(ps.front.cell.type)} on ${ps.front.sq}` };
-    }
-  }
-
-  // Rescuing or defending material.
-  const hangBefore = hanging(fenBefore, color).filter((x) => x.value >= 200);
-  if (hangBefore.length) {
-    const stillHanging = new Set(hanging(afterFen, color).map((x) => x.square));
-    const moved = hangBefore.find((x) => x.square === moveObj.from);
-    if (moved && !stillHanging.has(moveObj.to)) return { tag: 'save', text: `gets your ${pieceName(moved.piece)} out of danger` };
-    const fixed = hangBefore.find((x) => x.square !== moveObj.from && !stillHanging.has(x.square));
-    if (fixed && !moveObj.captured) return { tag: 'defend', text: `protects your ${pieceName(fixed.piece)} on ${fixed.square}` };
-  }
-
-  if (isCastle(moveObj)) return { tag: 'castle', text: 'tucks your king away and connects your rooks' };
-
-  // A fresh threat: if the mover could move again, would they mate or win material?
-  if (!after.isCheck()) {
-    let threatened = null;
-    try {
-      const nullFen = withTurn(afterFen, color);
-      const nc = new Chess(nullFen);
-      for (const m of nc.moves({ verbose: true })) {
-        const copy = new Chess(nullFen);
-        copy.move({ from: m.from, to: m.to, promotion: m.promotion });
-        if (copy.isCheckmate()) { threatened = { mate: true, san: m.san }; break; }
-      }
-      if (!threatened) {
-        const before = new Set(hanging(fenBefore, opp).map((x) => x.square));
-        const fresh = hanging(afterFen, opp).find((x) => x.value >= 200 && !before.has(x.square));
-        if (fresh) threatened = { piece: fresh.piece, square: fresh.square };
-      }
-    } catch { /* unusual position: skip the threat test */ }
-    if (threatened?.mate) return { tag: 'threat', text: `threatens ${threatened.san.replace('#', '')} with checkmate` };
-    if (threatened) return { tag: 'threat', text: `attacks the ${pieceName(threatened.piece)} on ${threatened.square}` };
-  } else {
-    const kingSq = findKingSquare(after, opp);
-    const checkers = kingSq ? after.attackers(kingSq, color) : [];
-    if (checkers.length >= 2) return { tag: 'check', text: 'is a double check, so only the king can move' };
-    if (checkers.length === 1 && !checkers.includes(moveObj.to)) return { tag: 'check', text: 'uncovers a discovered check' };
-    return { tag: 'check', text: 'gives check and keeps the initiative' };
-  }
-
-  // Opening principles.
-  if (fullmove <= 12) {
-    if ((moveObj.piece === 'n' || moveObj.piece === 'b') && HOME_MINOR[color].has(moveObj.from)) {
-      const active = /^[b-g][3-6]$/.test(moveObj.to) || ['b2', 'g2', 'b7', 'g7'].includes(moveObj.to);
-      return { tag: 'develop', text: `develops your ${pieceName(moveObj.piece)}${active ? ' to an active square' : ''}` };
-    }
-    if (moveObj.piece === 'p' && ['c', 'd', 'e'].includes(moveObj.to[0]) && [4, 5].includes(rankOf(moveObj.to))) {
-      return { tag: 'centre', text: 'stakes a claim in the centre' };
-    }
-  }
-  if (moveObj.piece === 'r' && fileOf(moveObj.from) !== fileOf(moveObj.to) && fileIsOpen(after, fileOf(moveObj.to))) {
-    return { tag: 'rookfile', text: `puts your rook on the open ${moveObj.to[0]}-file` };
-  }
-  if (moveObj.piece === 'r' && rankOf(moveObj.to) === (color === 'w' ? 7 : 2)) {
-    return { tag: 'rookfile', text: 'puts your rook on the seventh rank' };
-  }
-  if (moveObj.piece === 'p' && isPassed(after, moveObj.to, color) && (color === 'w' ? rankOf(moveObj.to) >= 5 : rankOf(moveObj.to) <= 4)) {
-    return { tag: 'passer', text: 'pushes your passed pawn closer to promotion' };
-  }
-  if (moveObj.piece === 'k' && isEndgame(after)) {
-    const centreDist = (sq) => Math.max(Math.abs(fileOf(sq) - 3.5), Math.abs(rankOf(sq) - 4.5));
-    if (centreDist(moveObj.to) < centreDist(moveObj.from)) return { tag: 'king', text: 'brings your king toward the action' };
-  }
-  if (moveObj.captured && materialBalance(after, color) >= 200 && out.delta >= -50) {
-    return { tag: 'trade', text: 'trades pieces while you are ahead, which brings you closer to a win' };
   }
   return null;
 }
 
-/** Why is the played move bad? Uses the opponent's best reply line (replyPv) from the position after it. */
-function badMoveReason(fenBefore, moveObj, replyPv, evalAfter) {
-  const color = moveObj.color;
-  const opp = opponentOf(color);
-  const oppName = colorWord(opp);
-  const after = new Chess(fenBefore);
-  after.move({ from: moveObj.from, to: moveObj.to, promotion: moveObj.promotion });
-  const afterFen = after.fen();
-  const arrows = [];
-  const marks = [];
+/**
+ * The tactic in a line as one verb phrase about its first move: "lures their king to h7, and then Ng5+
+ * forks their king on h7 and queen on d8". Null when the line contains no real tactic. `decisive`: the evaluation
+ * says the line wins even though no material has changed hands yet.
+ */
+function tacticStory(line, decisive = false) {
+  const pays = line.delta >= 80 || !!line.mate || decisive;
+  const short = line.steps.length < 3;
+  const real = line.findings.filter((f) => {
+    if ((f.tag === 'advancedPawn' || f.tag === 'enPassant') && (f.ply || (line.steps[0].captured && f.tag === 'advancedPawn'))) return false;
+    if (f.proven) return pays || short;
+    if (short) return f.ply === 0;
+    return pays ? f.tag === 'fork' && f.ply <= 2 : f.tag === 'pin' && f.ply === 0;
+  });
+  if (!real.length) return null;
+  // Prefer something the line cashes in; geometry alone only speaks when nothing better does.
+  const main = real[0];
+  const partner = real.find((f) => f !== main && f.tag !== main.tag && f.proven
+    && SETUP.has(f.tag) !== SETUP.has(main.tag) && Math.abs(f.ply - main.ply) <= 2);
+  const parts = partner ? [main, partner].sort((a, b) => a.ply - b.ply || (SETUP.has(a.tag) ? -1 : 1)) : [main];
+  const [a, b] = parts;
+  let text = a.ply === 0 ? tacticVerb(a) : a.tag === 'promotion' ? `clears the way for ${plain(a.san)}, a new ${pieceName(a.promotion)}`
+    : `sets up ${plain(a.san)}, which ${tacticVerb(a)}`;
+  if (b) text += b.ply === a.ply ? ` and ${tacticVerb(b)}` : `, and then ${plain(b.san)} ${tacticVerb(b)}`;
+  return { tag: main.tag, text, ply: a.ply, parts };
+}
+
+function mateStory(line) {
+  const by = line.mateBy;
+  if (!by) return '';
+  if (by.tag === 'backRankMate') return ', because the king is shut in on the back rank by its own pieces';
+  if (by.tag === 'smotheredMate') return ', a smothered mate: the king is boxed in by its own pieces';
+  if (by.helper) return `, with your ${the(by.helper)} backing up the ${pieceName(by.by)} on ${by.square}`;
+  return '';
+}
+
+// --- why a move is good ---------------------------------------------------------------
+
+function developPurpose(mv) {
+  const after = gridOf(mv.after);
+  const opp = opponentOf(mv.color);
+  const prey = pieces(after, opp).find((p) => p.type === 'p' && attackers(after, p.square, mv.color).includes(mv.to) && !attackers(after, p.square, opp).length);
+  if (prey) return ` and attacks the pawn on ${prey.square}`;
+  if (mv.piece === 'n' && /^[cf][36]$/.test(mv.to)) return ' to its best square, eyeing the centre';
+  if (mv.piece === 'b' && (mv.to === 'c4' || mv.to === 'c5')) return ` and aims at ${mv.color === 'w' ? 'f7' : 'f2'}, the weakest point near their king`;
+  if (['b2', 'g2', 'b7', 'g7'].includes(mv.to)) return ' onto the long diagonal';
+  return /^[b-g][3-6]$/.test(mv.to) ? ' to an active square' : '';
+}
+
+/**
+ * Why is `mv` (a chess.js move from fenBefore) good? → {tag, text} where text completes "Nf3 ___", or null.
+ * Written from the mover's side. `pv` should start with the move; `score` is the evaluation after it (White's view).
+ */
+function goodMoveReason(fenBefore, mv, pv, score, prev = null) {
+  const color = mv.color;
+  const before = gridOf(fenBefore);
+  const after = gridOf(mv.after);
+  const line = readLine(fenBefore, pv && pv[0] === uciOf(mv) ? pv : [uciOf(mv)], prev);
+  if (mv.san.endsWith('#')) return { tag: 'mate', n: 1, text: `is checkmate${mateStory(line)}`, line };
+
+  const story = tacticStory(line, !!score && wp(score, color) >= 80);
+  const sac = sacrificeIn(line);
+  const n = moverMate(score, color);
+  if (n != null && n > 0) {
+    const how = story ? `, and it ${story.text}` : line.mate && line.mateBy?.tag !== 'mateThreat' ? mateStory(line) : '';
+    const end = story && line.mateBy?.tag !== 'mateThreat' ? mateStory(line).replace(', because', ', and') : '';
+    return { tag: 'mate', n, text: `${sac ? `sacrifices ${sac.first ? 'your' : 'a'} ${pieceName(sac.piece)} and ` : ''}starts a forced mate in ${n}${how}${end}`, line, story };
+  }
+  if (mv.promotion) return { tag: 'promote', text: `promotes to a ${pieceName(mv.promotion)}`, line };
+
+  const prize = spoils(line);
+  if (story) {
+    const named = story.parts.some((f) => f.tag === 'hangingPiece' || f.tag === 'promotion') && !sac;
+    const gain = prize && !named ? `, winning ${prize}` : '';
+    const lead = sac ? (sac.first ? `sacrifices your ${pieceName(sac.piece)}, because it ` : `is worth giving up a ${pieceName(sac.piece)} for: it `) : '';
+    return { tag: story.tag, text: `${lead}${story.text}${gain}`, line, story };
+  }
+  // Taking back is only bookkeeping: say so instead of announcing a won piece.
+  if (prev?.captured && prev.to === mv.to && mv.captured && line.delta <= PIECE_VALUES[prev.captured] + 60) {
+    const quiet = quietPurpose(fenBefore, mv, pv, prev);
+    return { ...(quiet?.tag === 'recapture' ? quiet : { tag: 'recapture', text: `takes back on ${mv.to}` }), line };
+  }
+  if (line.delta >= 80) {
+    if (mv.captured && line.delta >= PIECE_VALUES[mv.captured] - 60) return { tag: 'wins', text: `wins the ${pieceName(mv.captured)} on ${mv.to}`, line };
+    return { tag: 'wins', text: `${sac ? `gives up a ${pieceName(sac.piece)} for a moment but ` : ''}wins ${prize} by force`, line };
+  }
+
+  // Rescuing or defending material.
+  const loose = hanging(fenBefore, color).filter((x) => x.value >= 200);
+  if (loose.length) {
+    const still = new Set(hanging(mv.after, color).map((x) => x.square));
+    const moved = loose.find((x) => x.square === mv.from);
+    if (moved && !still.has(mv.to)) return { tag: 'save', text: `gets your ${pieceName(moved.piece)} out of danger`, line };
+    const fixed = loose.find((x) => x.square !== mv.from && !still.has(x.square));
+    if (fixed && !mv.captured) return { tag: 'defend', text: `protects your ${pieceName(fixed.piece)} on ${fixed.square}`, line };
+  }
+  if (mv.isKingsideCastle() || mv.isQueensideCastle()) return { tag: 'castle', text: 'tucks your king away and brings your rook toward the centre', line };
+
+  const fullmove = Number(fenBefore.split(' ')[5]) || 1;
+  if (fullmove <= 12 && !mv.captured) {
+    if (isHomeMinor(mv.from, mv.piece, color)) return { tag: 'develop', text: `develops your ${pieceName(mv.piece)}${developPurpose(mv)}`, line };
+    if (mv.piece === 'p' && ['c', 'd', 'e'].includes(mv.to[0]) && [4, 5].includes(rankOf(mv.to)) && fullmove <= 6) {
+      const freed = pieces(after, color).find((p) => p.type === 'b' && isHomeMinor(p.square, 'b', color) && attackers(before, mv.from, color).includes(p.square));
+      return { tag: 'centre', text: `stakes a claim in the centre${freed ? ` and opens the way for your bishop on ${freed.square}` : ''}`, line };
+    }
+  }
+
+  // A fresh threat of mate that they now have to answer.
+  if (!mv.san.endsWith('+')) {
+    const shot = bestShot(withTurn(mv.after, color));
+    if (shot?.mate) return { tag: 'threat', text: `threatens ${plain(shot.san)} with checkmate`, line };
+    const was = new Set(hanging(fenBefore, opponentOf(color)).map((x) => x.square));
+    const fresh = hanging(mv.after, opponentOf(color)).find((x) => x.value >= 200 && !was.has(x.square));
+    if (fresh) return { tag: 'threat', text: `attacks the ${pieceName(fresh.piece)} on ${fresh.square}, which needs an answer`, line };
+  }
+  const quiet = quietPurpose(fenBefore, mv, pv, prev);
+  if (quiet?.tag === 'sacrifice' && line.steps[2]) quiet.text += `, with ${plain(line.steps[2].san)} to follow`;
+  if (mv.san.endsWith('+')) return { tag: 'check', text: quiet && !['trade', 'activity', 'centre'].includes(quiet.tag) ? `comes with check and ${quiet.text}` : 'comes with check, so there is no time for anything else', line };
+  return quiet ? { ...quiet, line } : null;
+}
+
+// --- why a move is bad -------------------------------------------------------------------
+
+/** Habit that prevents each cause of a mistake; `cause` is stored so the coach can spot repeats. */
+export const HABITS = {
+  landed: { name: 'putting a piece where it can be taken', tip: 'Before you let go of a piece, count who can take it on its new square.' },
+  guard: { name: 'moving a piece that was guarding something', tip: 'Before you move a piece, ask what it is protecting right now.' },
+  opened: { name: 'opening a line for the other side', tip: 'When you move a piece, look at the line it leaves open behind it.' },
+  ignored: { name: 'missing a threat that was already there', tip: 'After every move they make, ask what it threatens before you look at your own ideas.' },
+  fork: { name: 'walking into double attacks', tip: 'Look for squares where one of their pieces could hit two of yours, and start with the checks.' },
+  lineup: { name: 'leaving pieces lined up', tip: 'Watch for two of your pieces on one line when they have a bishop, rook or queen to aim at it.' },
+  tactic: { name: 'missing their forcing replies', tip: 'Before you commit, look at every check and capture they will have next.' },
+  backRank: { name: 'a trapped king on the back rank', tip: 'Give your king an escape square before the heavy pieces get in.' },
+  king: { name: 'leaving your king short of cover', tip: 'Check your own king first: which checks do they have after this move?' },
+  missed: { name: 'letting chances go by', tip: 'Before a normal move, scan checks, captures and threats for something stronger.' },
+  quiet: { name: 'drifting without a plan', tip: 'When nothing is hanging, find your worst placed piece and improve it.' },
+};
+
+function diagnose({ fenBefore, mv, replyPv, evalAfter, bestLine, bestSan, bestReason }) {
+  const me = mv.color;
+  const opp = opponentOf(me);
+  const before = gridOf(fenBefore);
+  const after = gridOf(mv.after);
+  const line = readLine(mv.after, replyPv || [], mv);
+  const reply = line.steps[0] || null;
+  const arrows = reply ? [{ from: reply.from, to: reply.to, color: 'r' }] : [];
+  const out = (cause, text, square) => ({ cause, text, arrows, marks: square ? [{ square, color: 'r' }] : [] });
+  const decisive = !!evalAfter && wp(evalAfter, opp) >= 80;
+  const story = tacticStory(line, decisive);
+  const tell = story ? flipPerspective(story.text) : null;
+
+  // Was their idea already on the board before this move?
+  const nullFen = withTurn(fenBefore, opp);
+  const inCheck = attackers(before, kingSquare(before, me), opp).length > 0;
+  const earlier = !inCheck && reply ? readLine(nullFen, replyPv) : null;
+  const sameShot = !!earlier?.steps[0] && earlier.steps[0].captured === reply.captured && reply.to !== mv.to;
 
   const oppMate = moverMate(evalAfter, opp);
-  const reply = replyPv?.length ? tryMove(new Chess(afterFen), replyPv[0]) : null;
-  if (reply) arrows.push({ from: reply.from, to: reply.to, color: 'r' });
-
   if (oppMate != null && oppMate > 0) {
-    if (oppMate === 1 && reply) return { text: `it allows ${reply.san.replace('#', '')}, which is checkmate`, arrows, marks };
-    return { text: `it allows a forced mate in ${oppMate}${reply ? `, starting with ${reply.san}` : ''}`, arrows, marks };
+    const pattern = line.mateBy?.tag;
+    const old = sameShot && earlier.steps[0].mate;
+    const cause = pattern === 'backRankMate' ? 'backRank' : old ? 'ignored' : 'king';
+    if (!reply) return out(cause, `it allows a forced mate in ${oppMate}`);
+    if (oppMate === 1) {
+      const how = pattern === 'backRankMate' ? ' because your king has no way off the back rank' : old ? ', and that was already the threat' : '';
+      return out(cause, `it allows ${plain(reply.san)}, which is checkmate${how}`, kingSquare(after, me));
+    }
+    const sac = sacrificeIn(line);
+    const how = pattern && pattern !== 'mateThreat' ? flipPerspective(mateStory(line)) : '';
+    return out(cause, `it allows a forced mate in ${oppMate}, starting with ${reply.san}${sac ? (sac.first ? `, a ${pieceName(sac.piece)} sacrifice` : `, giving up a ${pieceName(sac.piece)} on the way`) : ''}${tell ? `, which ${tell}` : ''}${how}`, kingSquare(after, me));
   }
 
-  // Concrete NET material loss across [playedMove, ...replyPv] starting from fenBefore
-  // (so an equal trade like Nxe5 dxe5 computes delta = 0 instead of falsely claiming a lost knight!).
-  const fullOut = lineOutcome(fenBefore, [uciOf(moveObj), ...(replyPv || [])], color, 7);
-  const replyOut = lineOutcome(afterFen, replyPv || [], color, 6);
-  const lost = replyOut.captures.filter((c) => c.by === opp);
-  if (fullOut.delta <= -180 && lost.length) {
-    const big = lost.reduce((a, b) => (PIECE_VALUES[b.piece] > PIECE_VALUES[a.piece] ? b : a));
-    marks.push({ square: big.square, color: 'r' });
-    if (reply) {
-      const replyAfter = new Chess(afterFen);
-      replyAfter.move({ from: reply.from, to: reply.to, promotion: reply.promotion });
-      const forked = attackedValuableTargets(replyAfter, reply.to, opp);
-      if (forked.length >= 2 && !reply.captured) {
-        return { text: `it walks into a fork — ${reply.san} hits your ${forked.slice(0, 2).map((t) => `${pieceName(t.piece)} on ${t.square}`).join(' and ')}`, arrows, marks };
-      }
-      if (['b', 'r', 'q'].includes(reply.piece) && !reply.captured) {
-        const ps = detectPinOrSkewer(replyAfter, reply.to, opp);
-        if (ps) return { text: `${reply.san} ${ps.type === 'pin' ? 'pins' : 'skewers'} your ${pieceName(ps.front.cell.type)} on ${ps.front.sq}, and you lose material`, arrows, marks };
-      }
-      if (reply.captured && big.ply === 0) {
-        const defenders = after.attackers(big.square, color).length;
-        const where = big.square === moveObj.to
-          ? (defenders === 0 ? `your ${pieceName(moveObj.piece)} on ${big.square} is unprotected` : `your ${pieceName(moveObj.piece)} on ${big.square} loses material on capture`)
-          : (defenders === 0 ? `your ${pieceName(big.piece)} on ${big.square} is left undefended` : `your ${pieceName(big.piece)} on ${big.square} is under-defended`);
-        return { text: `${where}, and ${oppName} wins material with ${reply.san}`, arrows, marks };
-      }
-      return { text: `after ${reply.san}, ${oppName} wins your ${pieceName(big.piece)}`, arrows, marks };
+  // Net material: what they win, minus what this move had just taken.
+  // A long line can end mid-fight with some of it won back, so the exchange on the spot counts as well.
+  const took = mv.captured ? PIECE_VALUES[mv.captured] : 0;
+  const grab = reply?.captured ? see(mv.after, reply.to) - took : 0;
+  const net = Math.max(line.delta - took, grab >= 150 ? grab : 0);
+  if (reply && net >= 80) {
+    const prize = spoils({ ...line, delta: net });
+    const big = line.won.slice().sort((a, b) => PIECE_VALUES[b.piece] - PIECE_VALUES[a.piece])[0];
+    const victim = reply.captured ? { square: reply.to, piece: reply.captured } : big;
+    const cost = prize ? `, and you lose ${prize}` : '';
+    // A real tactic explains more than "it can be taken"; a free piece is already covered by the words below.
+    const trick = story && !['hangingPiece', 'advancedPawn'].includes(story.tag) ? tell : null;
+    if (victim && reply.to === mv.to && reply.captured) {
+      if (trick) return out(story.tag === 'fork' ? 'fork' : 'landed', `${reply.san} takes on ${mv.to} and ${trick}${cost}`, mv.to);
+      if (mv.captured) return out('landed', `you win a ${pieceName(mv.captured)}, but ${reply.san} takes your ${pieceName(reply.captured)} for it`, mv.to);
+      const bare = !attackers(after, mv.to, me).length;
+      if (bare) return out('landed', `your ${pieceName(reply.captured)} on ${mv.to} is unprotected, and ${reply.san} wins it for free`, mv.to);
+      if (PIECE_VALUES[reply.captured] > PIECE_VALUES[reply.piece]) return out('landed', `your ${pieceName(reply.captured)} on ${mv.to} is worth more than the ${pieceName(reply.piece)} that takes it with ${reply.san}${cost}`, mv.to);
+      return out('landed', `${mv.to} is attacked more often than it is defended, so ${reply.san} wins material${cost}`, mv.to);
     }
-    return { text: `it loses your ${pieceName(big.piece)}`, arrows, marks };
-  }
-  if (fullOut.delta <= -80 && lost.length && reply) return { text: `it drops a pawn after ${reply.san}`, arrows, marks };
-
-  // Only cite static hanging pieces when no replyPv exists OR when net material along
-  // [moveObj, ...replyPv] actually loses material (never on an equal trade like Nxe5 dxe5!).
-  const hangBeforeSet = new Set(hanging(fenBefore, color).map((x) => x.square));
-  const hangNow = hanging(afterFen, color).filter((x) => x.value >= 200 && (x.square === moveObj.to || !hangBeforeSet.has(x.square) || reply?.to === x.square));
-  const pvConfirmsLoss = !replyPv?.length || fullOut.delta <= -120;
-  if (hangNow.length && pvConfirmsLoss) {
-    const hp = hangNow[0];
-    const defenders = after.attackers(hp.square, color).length;
-    marks.push({ square: hp.square, color: 'r' });
-    return {
-      text: defenders === 0
-        ? `it leaves your ${pieceName(hp.piece)} on ${hp.square} undefended`
-        : `it leaves your ${pieceName(hp.piece)} on ${hp.square} vulnerable to a profitable capture`,
-      arrows,
-      marks,
-    };
+    if (sameShot && earlier.delta >= line.delta - 60) {
+      return out('ignored', `${plain(reply.san)} was already a threat, and this does nothing about it${tell ? `: it ${tell}` : ''}${cost}`, victim?.square);
+    }
+    if (reply.captured && at(before, reply.to)?.color === me && attackers(before, reply.to, me).includes(mv.from) && !attackers(after, reply.to, me).includes(mv.to)) {
+      return out('guard', `your ${pieceName(mv.piece)} was guarding the ${the(victim)}, and now ${reply.san} ${trick ? `takes it and ${trick}${cost}` : 'wins it'}`, reply.to);
+    }
+    const through = line.steps.find((s, i) => i % 2 === 0 && i <= 2 && between(s.from, s.to).includes(mv.from) && !between(s.from, s.to).includes(mv.to));
+    if (through) {
+      return out('opened', `moving your ${pieceName(mv.piece)} off ${mv.from} opens the line for their ${pieceName(through.piece)}, and ${reply.san} ${tell || 'hits hard'}${cost}`, victim?.square);
+    }
+    if (story) {
+      const cause = story.tag === 'fork' ? 'fork' : ['pin', 'skewer', 'xRayAttack'].includes(story.tag) ? 'lineup' : 'tactic';
+      const text = story.tag === 'fork' && story.ply === 0 ? `it walks into a fork: ${reply.san} ${tell.replace(/^forks/, 'hits')}` : `it allows ${reply.san}, which ${tell}`;
+      return out(cause, `${text}${cost}`, victim?.square);
+    }
+    if (reply.captured) {
+      return out('tactic', `${reply.san} takes your ${the(victim)}, and you cannot win it back`, victim.square);
+    }
+    return out('tactic', `after ${reply.san} you cannot save everything${cost}`, victim?.square);
   }
 
-  const fullmove = parseInt(fenBefore.split(' ')[5], 10) || 1;
-  if (moveObj.piece === 'q' && fullmove <= 8 && !moveObj.captured && !after.isCheck() && developmentScore(after.board(), color) <= 1) {
-    return { text: 'bringing the queen out this early lets your opponent develop with tempo by attacking her', arrows, marks };
+  // The balance only looks level because this move took something first: the tactic is still the reason.
+  if (story && reply.to !== mv.to && !['hangingPiece', 'advancedPawn'].includes(story.tag)) {
+    const prize = spoils(line);
+    return out(story.tag === 'fork' ? 'fork' : ['pin', 'skewer', 'xRayAttack'].includes(story.tag) ? 'lineup' : 'tactic', `it allows ${reply.san}, which ${tell}${prize ? `, and you lose ${prize}` : ''}`);
   }
-  if (moveObj.piece === 'k' && !isEndgame(after) && !isCastle(moveObj)) {
-    return { text: 'moving the king gives up castling and leaves it exposed', arrows, marks };
-  }
-  if (moveObj.piece === 'p' && !isEndgame(after)) {
-    const king = findKingSquare(after, color);
-    const castled = king && ['a', 'b', 'c', 'g', 'h'].includes(king[0]);
-    if (castled && Math.abs(fileOf(king) - fileOf(moveObj.to)) <= 1 && Math.abs(rankOf(king) - rankOf(moveObj.from)) <= 2) {
-      return { text: 'pushing the pawns in front of your king weakens its shelter', arrows, marks };
-    }
-  }
-  if (reply) {
-    const replyReason = goodMoveReason(afterFen, reply, replyPv, evalAfter);
-    if (replyReason && !['trade'].includes(replyReason.tag)) {
-      return { text: `it lets ${oppName} play ${reply.san}, which ${replyReason.text}`, arrows, marks };
-    }
-    return { text: `it gives ${oppName} the chance to play ${reply.san}`, arrows, marks };
-  }
-  return { text: 'it lets your advantage slip', arrows, marks };
+
+  // Nothing is lost by force: the mistake is what the move passed up, or what it spoils.
+  if (bestLine && (bestLine.mate || bestLine.delta >= 140) && bestReason) return { ...out('missed', `nothing is lost, but it passes up ${bestSan}, which ${bestReason.text}`), saidBest: true };
+  const damage = quietDamage(fenBefore, mv, replyPv);
+  const replyMv = reply ? tryMove(new Chess(mv.after), replyPv[0]) : null;
+  const theirs = replyMv ? goodMoveReason(mv.after, replyMv, replyPv, evalAfter, mv) : null;
+  const news = theirs && !['trade', 'recapture'].includes(theirs.tag);
+  if (decisive && news) return out('tactic', `it gives them time for ${reply.san}, which ${flipPerspective(theirs.text)}`);
+  if (damage) return out(damage.tag === 'king' ? 'king' : 'quiet', damage.text);
+  if (news) return out('quiet', `it gives them time for ${reply.san}, which ${flipPerspective(theirs.text)}`);
+  if (theirs) return out('quiet', `the trade after ${reply.san} suits them better than you`);
+  if (reply) return out('quiet', `it lets them play ${reply.san} without a fight`);
+  return out('quiet', 'it lets your advantage slip');
 }
 
 const OPENERS = {
@@ -957,48 +396,47 @@ const OPENERS = {
 };
 const SHORT = { best: 'Best', excellent: 'Excellent', good: 'Good', book: 'Book', inaccuracy: 'Inaccuracy', mistake: 'Mistake', blunder: 'Blunder', miss: 'Missed win', great: 'Great move', brilliant: 'Brilliant' };
 
-function capitalize(s) {
-  return s ? s[0].toUpperCase() + s.slice(1) : s;
-}
 
 /**
  * Coach commentary for a played move.
  * replyPv (optional): engine best line from the position AFTER the played move (opponent to move) —
  * used to explain why a bad move fails. secondBest (optional): score of the second-best move before.
+ * prev (optional): the opponent's move before this one, {to, captured}, so recaptures are called recaptures.
+ * → { text, short, arrows, marks, tag, cause, lesson }: cause/lesson (keys and tips of HABITS) only for bad moves.
  */
-export function explainMove({ fenBefore, uci, kind, best, evalBefore, evalAfter, color, replyPv, secondBest }) {
+export function explainMove({ fenBefore, uci, kind, best, evalBefore, evalAfter, color, replyPv, secondBest, prev = null }) {
   const played = tryMove(new Chess(fenBefore), uci);
-  if (!played) return { text: '', short: SHORT[kind] || kind, arrows: [], marks: [] };
+  if (!played) return { text: '', short: SHORT[kind] || kind, arrows: [], marks: [], tag: null, cause: null, lesson: null };
   const san = played.san;
   const moverColor = color || played.color;
   const seed = fenBefore + uci;
   const bestObj = best?.uci ? tryMove(new Chess(fenBefore), best.uci) : null;
-  const bestSan = bestObj?.san || best?.san;
+  const bestSan = bestObj ? plain(bestObj.san) : best?.san;
   const isBest = !!bestObj && uciOf(bestObj) === uciOf(played);
+  const bad = ['blunder', 'mistake', 'inaccuracy', 'miss'].includes(kind);
   const arrows = [];
   const marks = [];
   const parts = [];
+  let cause = null;
 
-  const playedReason = goodMoveReason(fenBefore, played, isBest ? best.pv : [uci, ...(replyPv || [])], isBest ? evalBefore : evalAfter);
-  const bestReason = bestObj && !isBest ? goodMoveReason(fenBefore, bestObj, best.pv || [best.uci], evalBefore) : null;
+  const reason = bad ? null : goodMoveReason(fenBefore, played, isBest ? best.pv : [uci, ...(replyPv || [])], isBest ? evalBefore : evalAfter, prev);
+  const bestReason = bestObj && !isBest ? goodMoveReason(fenBefore, bestObj, best.pv || [best.uci], evalBefore, prev) : null;
+  const showBest = () => { if (bestObj && !isBest) arrows.push({ from: bestObj.from, to: bestObj.to, color: 'g' }); };
   const bestPhrase = () => {
     if (!bestObj || isBest) return '';
-    arrows.push({ from: bestObj.from, to: bestObj.to, color: 'g' });
-    if (bestReason?.tag === 'mate') {
-      return bestReason.n === 1 ? `${bestSan} would've been checkmate on the spot!` : `${bestSan} ${bestReason.text}.`;
-    }
+    if (bestReason?.tag === 'mate' && bestReason.n === 1) return `${bestSan} would've been checkmate on the spot!`;
     if (bestReason) {
       return pick([
-        `Instead, ${bestSan} was much cleaner — it ${bestReason.text}.`,
-        `I'd have gone with ${bestSan} here — it ${bestReason.text}.`,
-        `Next time look for ${bestSan}: it ${bestReason.text}.`,
-        `You had ${bestSan} waiting on the board — it ${bestReason.text}.`,
+        `Instead, look at ${bestSan}: it ${bestReason.text}.`,
+        `I'd have gone with ${bestSan} here. It ${bestReason.text}.`,
+        `Next time look for ${bestSan}, which ${bestReason.text}.`,
+        `You had ${bestSan} waiting on the board: it ${bestReason.text}.`,
       ], seed + 'bp');
     }
     return pick([
       `I'd have preferred ${bestSan} here.`,
       `${bestSan} would've kept things much tighter.`,
-      `Next time, give ${bestSan} a look — it's stronger.`,
+      `Next time, give ${bestSan} a look, it's stronger.`,
     ], seed + 'bs');
   };
 
@@ -1006,26 +444,27 @@ export function explainMove({ fenBefore, uci, kind, best, evalBefore, evalAfter,
     case 'blunder':
     case 'mistake':
     case 'inaccuracy': {
-      const why = badMoveReason(fenBefore, played, replyPv, evalAfter);
+      const why = diagnose({ fenBefore, mv: played, replyPv, evalAfter, bestLine: bestReason?.line, bestSan, bestReason });
+      // A blunder is never just a missing plan: if no pattern has a name, the habit is checking their replies.
+      cause = kind === 'blunder' && why.cause === 'quiet' ? 'tactic' : why.cause;
       if (kind !== 'inaccuracy') arrows.push(...why.arrows);
       marks.push(...why.marks);
-      const intro = pick([
+      parts.push(pick(OPENERS[kind], seed), pick([
         `With ${san}, ${why.text}.`,
-        `${san} runs into trouble — ${why.text}.`,
-        `The problem with ${san} is that ${why.text}.`,
-      ], seed + 'w');
-      parts.push(pick(OPENERS[kind], seed), intro);
-      const bp = bestPhrase();
-      if (bp) parts.push(bp);
+        `${san} has a problem: ${why.text}.`,
+        `The trouble with ${san} is that ${why.text}.`,
+      ], seed + 'w'));
+      showBest();
+      if (!why.saidBest) parts.push(bestPhrase());
       break;
     }
     case 'miss': {
+      cause = 'missed';
       const mate = moverMate(evalBefore, moverColor);
       if (mate != null && mate > 0 && bestSan) {
         parts.push(mate === 1
           ? `Ah, so close — you missed checkmate! ${bestSan} would have ended it right there.`
-          : `Ooh, you missed a forced mate in ${mate} here — ${bestSan} starts the finish.`);
-        if (bestObj) arrows.push({ from: bestObj.from, to: bestObj.to, color: 'g' });
+          : `Ooh, you missed a forced mate in ${mate} here. ${bestSan} ${bestReason?.text || 'starts the finish'}.`);
       } else {
         parts.push(pick([
           `They just handed you a golden opening, and ${san} lets them off the hook.`,
@@ -1033,22 +472,21 @@ export function explainMove({ fenBefore, uci, kind, best, evalBefore, evalAfter,
           `You had a real shot to punish that last slip, though ${san} lets them breathe.`,
         ], seed + 'm'));
         if (bestObj) {
-          arrows.push({ from: bestObj.from, to: bestObj.to, color: 'g' });
           parts.push(bestReason
-            ? `${bestSan} would've punished it — it ${bestReason.text}.`
+            ? `${bestSan} would've punished it: it ${bestReason.text}.`
             : `${bestSan} was the knockout punch here.`);
         }
       }
+      showBest();
       break;
     }
     case 'brilliant': {
-      const c = new Chess(fenBefore);
-      c.move({ from: played.from, to: played.to, promotion: played.promotion });
-      const offered = see(c.fen(), played.to) > 0 ? `your ${pieceName(played.piece)}` : 'material';
-      parts.push(`Brilliant! What a shot — ${san} boldly sacrifices ${offered}${playedReason && !['wins', 'trade'].includes(playedReason.tag) ? ` and ${playedReason.text}` : ''}.`);
-      parts.push(pick([
+      const offered = see(played.after, played.to) > 0 ? `your ${pieceName(played.piece)}` : 'material';
+      const why = reason && !['wins', 'trade'].includes(reason.tag) ? (reason.story ? `it ${reason.story.text}` : `it ${reason.text}`) : null;
+      parts.push(`Brilliant! What a shot — ${san} boldly sacrifices ${offered}.`);
+      parts.push(why && !/sacrific/.test(why) ? `The point: ${why}.` : pick([
         "If they take it, they're in serious trouble.",
-        "I love the courage here — the attack that follows is crushing.",
+        'I love the courage here, and the follow-up is crushing.',
         "That's grandmaster-level imagination right there.",
       ], seed));
       arrows.push({ from: played.from, to: played.to, color: 'g' });
@@ -1056,8 +494,8 @@ export function explainMove({ fenBefore, uci, kind, best, evalBefore, evalAfter,
     }
     case 'great': {
       parts.push(pick([
-        `Great find! ${san} ${playedReason ? `${playedReason.text}, and it ` : ''}was the one move that holds everything together.`,
-        `What a clutch move — ${san} ${playedReason ? `${playedReason.text}, and it ` : ''}was the only way to stay on top.`,
+        `Great find! ${san} ${reason ? `${reason.text}. It` : ''} was the one move that holds everything together.`,
+        `What a clutch move! ${san} ${reason ? `${reason.text}. It` : ''} was the only way to stay on top.`,
       ], seed + 'g'));
       if (secondBest && evalBefore && wp(evalBefore, moverColor) - wp(secondBest, moverColor) >= 15) {
         parts.push('Anything else would have let the position slip right through your fingers.');
@@ -1066,24 +504,21 @@ export function explainMove({ fenBefore, uci, kind, best, evalBefore, evalAfter,
       break;
     }
     case 'book': {
-      parts.push(pick(OPENERS.book, seed), playedReason && ['develop', 'centre', 'castle'].includes(playedReason.tag)
-        ? `${san} ${playedReason.text}.`
-        : `${san} is a classic opening choice.`);
+      parts.push(pick(OPENERS.book, seed), reason ? `${san} ${reason.text}.` : `${san} is a classic opening choice.`);
       break;
     }
     case 'best':
     case 'excellent':
     case 'good': {
-      const opener = pick(OPENERS[kind], seed);
       const fallback = {
         best: ['is the strongest move on the board', 'hits the bullseye here', 'keeps you firmly in control'],
         excellent: ['keeps your pieces humming nicely', 'is a really healthy, natural move', 'keeps the pressure right where you want it'],
         good: ['gets the job done', 'keeps you in the fight', 'is a sensible, practical move'],
       }[kind];
-      parts.push(`${opener} ${san} ${playedReason ? playedReason.text : pick(fallback, seed + 'f')}.`);
+      parts.push(`${pick(OPENERS[kind], seed)} ${san} ${reason ? reason.text : pick(fallback, seed + 'f')}.`);
       if (kind === 'good' && bestObj && !isBest) {
         parts.push(bestReason
-          ? `Even sharper was ${bestSan} — it ${bestReason.text}.`
+          ? `Even sharper was ${bestSan}: it ${bestReason.text}.`
           : `If you want to be picky, ${bestSan} had a bit more bite.`);
       }
       break;
@@ -1091,18 +526,249 @@ export function explainMove({ fenBefore, uci, kind, best, evalBefore, evalAfter,
     default:
       parts.push(`${san}.`);
   }
+  if (played.san.endsWith('#') && !parts.join(' ').includes('checkmate')) parts.push("And that's checkmate — game over!");
+  return {
+    text: capitalize(parts.filter(Boolean).join(' ').replace(/\s+/g, ' ').trim()),
+    short: SHORT[kind] || kind, arrows, marks, tag: reason?.tag || bestReason?.tag || null, cause, lesson: cause ? HABITS[cause].tip : null,
+  };
+}
 
-  // At most one principle, only where it genuinely applies.
-  const afterChess = new Chess(fenBefore);
-  afterChess.move({ from: played.from, to: played.to, promotion: played.promotion });
-  if (afterChess.isCheckmate() && !parts.join(' ').includes('checkmate')) parts.push("And that's checkmate — game over!");
-  else if (['good', 'inaccuracy'].includes(kind) && isEndgame(afterChess) && played.piece !== 'k' && (parseInt(fenBefore.split(' ')[5], 10) || 0) % 3 === 0) {
-    const k = findKingSquare(afterChess, moverColor);
-    if (k && rankOf(k) === (moverColor === 'w' ? 1 : 8)) {
-      parts.push("Quick reminder — in the endgame your king isn't a bystander, march it toward the centre.");
-    }
+// --- threats ----------------------------------------------------------------------------
+
+/**
+ * What does the opponent of the side to move threaten? `line` (optional) is the engine's best line
+ * {pv, score} for the opponent if it could move now; without it a static scan finds mates, loose pieces and forks.
+ */
+export function threats(fen, line = null) {
+  const mover = sideToMove(fen);
+  const opponent = opponentOf(mover);
+  const g = gridOf(fen);
+  const king = kingSquare(g, mover);
+  const checkers = king ? attackers(g, king, opponent) : [];
+  if (checkers.length) {
+    const names = checkers.map((sq) => `${pieceName(at(g, sq).type)} on ${sq}`).join(' and ');
+    return {
+      text: `First things first — you're in check from the ${names}. Get your king to safety before anything else.`,
+      arrows: checkers.map((sq) => ({ from: sq, to: king, color: 'r' })),
+      marks: [{ square: king, color: 'r' }], threatUci: null, pv: [],
+    };
   }
-  return { text: capitalize(parts.join(' ').replace(/\s+/g, ' ').trim()), short: SHORT[kind] || kind, arrows, marks };
+  const nullFen = withTurn(fen, opponent);
+  const show = (uci, text, marks = [], pv = [uci]) => ({ text, arrows: [{ ...splitUci(uci), promotion: undefined, color: 'r' }].map(({ from, to, color }) => ({ from, to, color })), marks, threatUci: uci, pv });
+  const shot = bestShot(nullFen);
+  if (shot?.mate) return show(shot.uci, `Red alert! If ${colorWord(opponent)} gets a free turn, ${plain(shot.san)} is checkmate. Let's shut that down right away.`);
+
+  const read = line?.pv?.length ? readLine(nullFen, line.pv) : null;
+  const first = read?.steps[0];
+  if (first) {
+    const mate = moverMate(line.score, opponent);
+    const story = tacticStory(read);
+    const tell = story ? flipPerspective(story.text) : null;
+    if (mate > 0) return show(line.pv[0], `Careful! ${first.san} would start a forced mate in ${mate}${tell ? `: it ${tell}` : ''}. Deal with that first.`, [{ square: king, color: 'r' }], line.pv);
+    if (read.delta >= 80) {
+      const prize = spoils(read);
+      const marks = (first.captured ? [first.to] : read.won.slice(0, 1).map((w) => w.square)).map((square) => ({ square, color: 'r' }));
+      const what = tell ? `${first.san} ${tell}${prize ? `, and you'd lose ${prize}` : ''}`
+        : first.captured ? `${first.san} takes your ${pieceName(first.captured)} on ${first.to}${prize ? `, and you'd be down ${prize}` : ''}`
+          : `${first.san} would win ${prize}`;
+      return show(line.pv[0], pick([
+        `Here's what they want: ${what}.`,
+        `Watch out: ${what}.`,
+        `If they get a free move, ${what}.`,
+      ], fen), marks, line.pv);
+    }
+    const mv = tryMove(new Chess(nullFen), line.pv[0]);
+    const wish = goodMoveReason(nullFen, mv, line.pv, line.score);
+    return {
+      text: `Nothing is under real threat right now. ${wish ? `They'd like to play ${mv.san}, which ${flipPerspective(wish.text)}, so keep that in mind.` : 'You have time to improve your worst piece.'}`,
+      arrows: [], marks: [], threatUci: null, pv: [],
+    };
+  }
+
+  if (shot) {
+    const to = shot.uci.slice(2, 4);
+    const target = at(g, to);
+    if (target) {
+      const loose = hanging(fen, mover);
+      return show(shot.uci, pick([
+        `Heads up — your ${pieceName(target.type)} on ${to} is loose, and ${plain(shot.san)} is ready to snatch it.`,
+        `Careful here — ${colorWord(opponent)} has eyes on your ${pieceName(target.type)} on ${to}. Make sure it's safe.`,
+        `Watch your ${pieceName(target.type)} on ${to}. ${plain(shot.san)} would win material right now.`,
+      ], fen), (loose.length ? loose.map((x) => x.square) : [to]).map((square) => ({ square, color: 'r' })));
+    }
+    const read1 = readLine(nullFen, [shot.uci]);
+    const story = tacticStory(read1);
+    if (story) return show(shot.uci, `Look at ${shot.san}: it ${flipPerspective(story.text)}. Stop that before it happens.`, realTargets(read1.steps[0].after, to).map((t) => ({ square: t.square, color: 'r' })));
+  }
+  return {
+    text: pick([
+      "You're safe for the moment — no immediate threats on the board, so focus on your own plan.",
+      "Nothing's hanging right now. Take a breath and look for how to improve your worst piece.",
+      "No urgent fire to put out here — you've got time to build your position.",
+    ], fen),
+    arrows: [], marks: [], threatUci: null, pv: [],
+  };
+}
+
+// --- hints ---------------------------------------------------------------------------------
+
+const IDEAS = {
+  fork: 'Look closely — you can set up a fork, one move that hits two targets at once.',
+  pin: 'Notice how their pieces line up? A pin is the key here.',
+  skewer: 'Check the lines — there is a nasty skewer waiting here.',
+  discoveredAttack: 'One of your pieces is standing in front of another. What happens when it steps aside? Think discovered attack.',
+  doubleCheck: 'There is a double check in this position, and those are brutal.',
+  trappedPiece: 'One of their pieces is running out of squares. Can you trap it?',
+  deflection: 'One of their pieces has an important job. Can you drag it away?',
+  attraction: 'Their king or queen would love to stay put. Can you lure it to a worse square?',
+  capturingDefender: 'Something looks protected. What happens if you remove the defender?',
+  interference: 'Two of their pieces rely on an open line between them. Can you block it?',
+  intermezzo: "Don't recapture on autopilot. Is there an in-between move first?",
+  clearance: 'One of your own pieces is in the way. Clear the square with tempo.',
+  xRayAttack: 'Look through their piece, not just at it: an x-ray attack works here.',
+  hangingPiece: "One of their pieces has no protection. Find it and take it, it's yours for free.",
+  promotion: 'That pawn is close to promoting. Find the way to push it through.',
+  enPassant: 'Remember the special pawn capture? En passant matters here.',
+  promote: 'A pawn is one step from promoting!',
+  wins: "You've got a chance to win material here. Look at what's loose.",
+  save: 'Hold on — one of your pieces is in hot water. Rescue it first.',
+  defend: 'Something in your camp is unprotected. Shore it up before attacking.',
+  stop: 'Before your own plans: what are they threatening? Stop that first.',
+  chase: 'You can kick one of their big pieces and gain time.',
+  threat: 'Look for an active move that asks your opponent a tough question.',
+  castle: "Your king's still sitting in the middle — think about king safety.",
+  develop: 'You still have a piece asleep on the back rank — invite it to the party.',
+  centre: 'Take charge of the centre squares here.',
+  break: 'The pawns are locked up. Which pawn move opens the position for your pieces?',
+  outpost: 'There is a square in their camp that no pawn can guard. Which piece belongs there?',
+  passer: 'That passed pawn is itching to march — give it a push!',
+  king: "It's endgame time — don't be shy, bring your king into the fight.",
+  rookfile: 'Rooks love open highways — see a file you can grab?',
+  luft: 'Your king could use some air before anything else happens.',
+  trade: 'Think about which trade helps you most here.',
+  target: 'One of their pawns is weak. Aim something at it.',
+  attack: 'Bring another piece toward their king.',
+  activity: 'Find your laziest piece and give it a job.',
+  recapture: 'They just took something. Can you take back safely?',
+  sacrifice: 'The strongest move here costs material. What would it open up?',
+  advancedPawn: 'One of your pawns is close to promoting. Can it go further?',
+  opens: 'One of your long-range pieces is blocked. Open its path.',
+  check: "There's a sharp check available here — see which one causes real trouble.",
+};
+
+/** Three progressive hints for `best` = {uci, pv, score, prev}: the idea, the piece, the move with its reason. */
+export function hints(fen, best) {
+  const chess = new Chess(fen);
+  const { from, to } = splitUci(best.uci);
+  const piece = chess.get(from);
+  const pieceLabel = piece ? pieceName(piece.type) : 'piece';
+  const mv = tryMove(new Chess(fen), best.uci);
+  const reason = mv ? goodMoveReason(fen, mv, best.pv || [best.uci], best.score, best.prev) : null;
+  const story = reason?.story;
+
+  let idea = IDEAS[story?.tag || reason?.tag];
+  if (reason?.tag === 'mate') {
+    idea = reason.n === 1 ? "Ooh — there's a checkmate right on the board! Can you spot it?"
+      : `You've got a forced mate in ${reason.n} here. ${story ? IDEAS[story.tag] : 'Follow the forcing moves!'}`;
+    if (reason.line.mateBy?.tag === 'backRankMate') idea += ' Look at their back rank.';
+    if (reason.line.mateBy?.tag === 'smotheredMate') idea += " Their king is hemmed in by its own pieces, so think smothered mate.";
+  }
+  idea ||= pick([
+    'Pause and scan the board — start with checks, captures, and threats.',
+    "There's a really nice move hiding here. Check your forcing options first.",
+    'Take a quick look at your most active pieces — one of them has a strong job to do.',
+  ], fen);
+
+  const nudge = pick([
+    `Take a closer look at your ${pieceLabel} on ${from}.`,
+    `What if you put your ${pieceLabel} on ${from} to work?`,
+    `Your ${pieceLabel} on ${from} is the star of this position.`,
+  ], fen + from);
+  const reveal = mv
+    ? (reason ? `I'd go with ${mv.san}. It ${reason.text}.` : `Try ${mv.san} here.`)
+    : `Play ${best.san || best.uci} here.`;
+  return [
+    { text: idea, marks: [] },
+    { text: nudge, marks: [{ square: from, color: 'y' }] },
+    { text: reveal, marks: [{ square: from, color: 'y' }], arrows: [{ from, to, color: 'g' }] },
+  ];
+}
+
+// --- position description --------------------------------------------------------------------
+
+const COUNT = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight'];
+
+// "White is up a rook for a bishop and a pawn"
+function materialWords(g) {
+  const diff = {};
+  for (const p of pieces(g)) if (p.type !== 'k') diff[p.type] = (diff[p.type] || 0) + (p.color === 'w' ? 1 : -1);
+  const value = materialBalance(g, 'w');
+  const lead = value >= 0 ? 1 : -1;
+  const say = (sign) => ['q', 'r', 'b', 'n', 'p'].filter((t) => Math.sign(diff[t] || 0) === sign)
+    .map((t) => { const n = Math.abs(diff[t]); return n === 1 ? `a ${pieceName(t)}` : `${COUNT[n]} ${pieceName(t)}s`; }).join(' and ');
+  const up = say(lead);
+  const down = say(-lead);
+  if (!up && !down) return 'Material is level right now.';
+  if (Math.abs(value) < 50) return `Material is roughly level: ${say(1)} against ${say(-1)}.`;
+  return `${value > 0 ? 'White' : 'Black'} is up ${up}${down ? ` for ${down}` : ''}.`;
+}
+
+function kingWords(fen, g) {
+  return ['w', 'b'].map((color) => {
+    const sq = kingSquare(g, color);
+    const home = color === 'w' ? 'e1' : 'e8';
+    const rights = (color === 'w' ? /[KQ]/ : /[kq]/).test(fen.split(' ')[2]);
+    const back = sq && rankOf(sq) === (color === 'w' ? 1 : 8);
+    const what = back && (fileOf(sq) >= 6 || (fileOf(sq) <= 2 && fileOf(sq) >= 1)) ? 'has castled or tucked the king away'
+      : sq === home ? (rights ? 'can still castle' : 'has lost castling rights') : 'has a king out in the open';
+    return `${colorWord(color)} ${what}`;
+  }).join(', ');
+}
+
+/**
+ * Plain-language read of a position: material, kings, structure, and what to do about it.
+ * opts.color: whose plan to give (default: side to move); opts.student: address that side as "you". opts.best: {uci, pv} to name a concrete first step.
+ */
+export function describePosition(fen, score, { color = sideToMove(fen), best = null, student = false } = {}) {
+  const g = gridOf(fen);
+  const end = isEndgame(g);
+  const value = materialBalance(g, 'w');
+  const developed = (c) => pieces(g, c).filter((p) => (p.type === 'n' || p.type === 'b') && !isHomeMinor(p.square, p.type, c)).length;
+  const [devW, devB] = [developed('w'), developed('b')];
+  const kings = kingWords(fen, g);
+  const structure = structureNotes(fen);
+  const pair = ['w', 'b'].filter((c) => pieces(g, c).filter((p) => p.type === 'b').length >= 2);
+  const files = [...Array(8).keys()].filter((f) => openFile(g, f)).map((f) => `${String.fromCharCode(97 + f)}-file`);
+  const ideas = plans(fen, color).slice(0, 3);
+
+  const items = [
+    { label: 'Material', value: value === 0 ? 'Even' : `${value > 0 ? 'White' : 'Black'} +${(Math.abs(value) / 100).toFixed(1)}` },
+    end ? null : { label: 'Development', value: `White ${devW}, Black ${devB} minor piece(s) developed` },
+    { label: 'King safety', value: kings },
+    { label: 'Pawn structure', value: structure.join(' ') || 'No significant pawn weaknesses.' },
+    pair.length === 1 ? { label: 'Bishop pair', value: `${colorWord(pair[0])} has the bishop pair.` } : null,
+    files.length ? { label: 'Open files', value: files.join(', ') } : null,
+    ideas.length ? { label: 'Plan', value: ideas.map((x) => capitalize(x.text)).join('. ') + '.' } : null,
+  ].filter(Boolean);
+
+  const say = [materialWords(g)];
+  if (!end) say.push(`${kings}.`);
+  if (!end && Math.abs(devW - devB) >= 2) say.push(`${devW > devB ? 'White' : 'Black'} has more pieces out in the fight.`);
+  say.push(...structure.slice(0, 2));
+  if (score) {
+    const w = Math.round(scoreToWin(score));
+    const side = w >= 50 ? 'White' : 'Black';
+    say.push(w >= 45 && w <= 55 ? `Overall, this is dead even (${formatScore(score)}) — it's anyone's game.`
+      : w >= 72 || w <= 28 ? `${side} is clearly in the driver's seat here (${formatScore(score)}).`
+        : `I'd give a slight edge to ${side} here (${formatScore(score)}).`);
+  }
+  if (ideas.length) say.push(`${student ? 'Your' : `${colorWord(color)}'s`} plan: ${ideas[0].text}.${ideas[1] ? ` After that, ${ideas[1].text}.` : ''}`);
+  const mv = best?.uci && color === sideToMove(fen) ? tryMove(new Chess(fen), best.uci) : null;
+  if (mv) {
+    const why = goodMoveReason(fen, mv, best.pv || [best.uci], score);
+    say.push(`I'd start with ${mv.san}${why ? `, which ${why.text}` : ''}.`);
+  }
+  return { text: say.join(' '), items, plans: ideas };
 }
 
 // --- speech -----------------------------------------------------------------

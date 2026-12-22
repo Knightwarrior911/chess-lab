@@ -599,7 +599,7 @@ class Solver {
     this.hinted = true;
     this.attemptHinted = true;
     let texts = [];
-    try { texts = explainHints(this.chess.fen(), { uci: expected }) || []; } catch { texts = []; }
+    try { texts = explainHints(this.chess.fen(), { uci: expected, pv: this.p.moves.slice(this.idx) }) || []; } catch { texts = []; }
     const { from, to } = uciMove(expected);
     if (this.hintLevel === 0) {
       // Level 1: the idea + which piece (never the destination).
@@ -994,7 +994,7 @@ function renderRush(root, params) {
       h('span', { class: 'pz-rush-clock-wrap' }, M.ms ? icon('clock', 18) : icon('flame', 18), clockEl),
       h('span', { class: 'spacer' }), scoreEl, h('span', { class: 'spacer' }),
       h('span', { class: 'pz-strikes' }, strikeEls));
-    const topWrap = h('div', null, top, tiles);
+    const topWrap = h('div', { class: 'pz-topbar' }, top, tiles);
     const end = (why) => {
       if (ended) return;
       ended = true;

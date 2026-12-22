@@ -1,7 +1,8 @@
 // analysis.js — win% math, chess.com-style move classification, full-game review.
 import { Chess } from '/js/vendor/chess.js';
 import { Engine, scoreToWin } from '/js/engine.js';
-import { explainMove, see } from '/js/explain.js';
+import { explainMove } from '/js/explain.js';
+import { see } from '/js/tactics.js';
 
 export const KINDS = ['brilliant', 'great', 'best', 'excellent', 'good', 'book', 'inaccuracy', 'mistake', 'miss', 'blunder'];
 export const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
@@ -262,6 +263,7 @@ export async function reviewGame({ moves, startFen = START_FEN, depth = 12, move
   let prevAnalysis = await engine.analyse(chess.fen(), { depth: Math.min(depth, 10), movetime, multipv: 2 });
   let prevOpponentClass = null;
   let prevWasBook = true;
+  let prevMove = null;
   const evalGraph = [winPct(prevAnalysis.lines[0].score, 'w')];
 
   let catalogMod = null;
@@ -324,8 +326,9 @@ export async function reviewGame({ moves, startFen = START_FEN, depth = 12, move
     const wpLoss = Math.max(0, (winPct(evalBefore, mover) - winPct(evalAfter, mover)) / 100);
     const explanation = explainMove({
       fenBefore, uci, kind, best, evalBefore, evalAfter, color: mover,
-      replyPv: analysisAfter.lines[0].pv || [], secondBest: secondLineBefore ? secondLineBefore.score : null,
+      replyPv: analysisAfter.lines[0].pv || [], secondBest: secondLineBefore ? secondLineBefore.score : null, prev: prevMove,
     });
+    prevMove = moveObj;
 
     results.push({
       ply: i + 1,

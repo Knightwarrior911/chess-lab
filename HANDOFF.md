@@ -47,7 +47,7 @@ Sibling project with the same hosting pattern: `C:\Users\vinit\recomp-lab` (Macr
 | `public/data/explorer/` | master-games tree (81,807 games, 256 shards) | pgnmentor PGNs, `scripts/build_masters.py` |
 | `public/data/legends/`, `public/data/masters/` | 29 legend opening books; 3,490 master games in 30 collections (`famous.json` = 10 classics) | same |
 | `public/data/lessons/` | 32 units / 180 lessons + `index.json` (includes `hasPlay` per lesson so drills load without fetching every lesson) | see §5 |
-| `public/data/bots.json`, `public/img/bots/`, `public/img/coach.svg` | 79 bots + Coach Elias, studio-style SVG avatars | `scripts/make_avatars.mjs` |
+| `public/data/bots.json`, `public/img/bots/`, `public/img/coach.svg` | 91 bots + Coach Elias, studio-style SVG avatars | `scripts/make_avatars.mjs` |
 | `public/data/tips.json` | coach tips | hand-authored |
 | `public/data/drills.json` | 42 validated classic drills across 5 categories | hand-authored, checked by `validate_content.mjs` |
 
@@ -68,7 +68,7 @@ Downloads for rebuilding go to ignored `scripts/data_cache/` (puzzle DB is 311 M
 ```powershell
 .venv\Scripts\python scripts\admin.py serve        # local app + API at http://127.0.0.1:8790 (local store in data/)
 .venv\Scripts\python -m unittest test_app -v       # 9 server tests (incl. /api/tts streaming cache)
-npm run test:js                                    # 79 JS tests (real Stockfish via node, store merge, voice, SW precache list)
+npm run test:js                                    # 107 JS tests (real Stockfish via node, store merge, voice, SW precache list)
 node scripts/validate_content.mjs --engine         # lessons, courses, bots (must be 0 errors / 0 warnings)
 git add -A; git commit -m "..."; git push
 npx vercel@latest deploy --prod --yes              # deploy (git push does not auto-deploy reliably)

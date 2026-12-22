@@ -8,6 +8,7 @@ import { test, after } from 'node:test';
 import { createNodeTransport } from './helpers/engineTransport.mjs';
 
 const { Engine, scoreToWin, formatScore, strengthFor, botMove, fenProblem } = await import('/js/engine.js');
+const { humanLevel } = await import('/js/human.js');
 const { Chess } = await import('/js/vendor/chess.js');
 
 const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
@@ -75,39 +76,53 @@ test('a new analyse() cancels the in-flight one with {cancelled:true}', async ()
   assert.ok(second.bestmove);
 });
 
-test('strengthFor produces believable, monotone params across the rating range', () => {
-  const beginner = strengthFor(300);
-  assert.ok(beginner.depth >= 1 && beginner.depth <= 3);
-  assert.ok(beginner.blunder > 0.25);
-  assert.ok(beginner.temperature >= 300);
-
-  const clubPlayer = strengthFor(1000);
-  assert.ok(clubPlayer.depth > beginner.depth);
-  assert.ok(clubPlayer.blunder < beginner.blunder);
-
-  const rated = strengthFor(1800);
-  assert.equal(rated.uciElo, 1800);
-  assert.ok(rated.movetime > 0);
-
-  const fullStrength = strengthFor(3000);
-  assert.equal(fullStrength.full, true);
+test('strengthFor: human play below 2000, UCI_Elo from there, full strength at the top', () => {
+  assert.deepEqual(strengthFor(800), { human: true, elo: 800 });
+  assert.equal(strengthFor(2100).uciElo, 2100);
+  assert.equal(strengthFor(3000).full, true);
 });
 
-test('botMove: weak-mode bot returns a legal move from the start position', async () => {
-  const bot = { id: 'test-weak', engine: { depth: 4, multipv: 4, temperature: 300, blunder: 0 } };
-  const move = await botMove(START_FEN, bot, { plyCount: 0, history: [] });
-  assert.equal(move.source, 'engine');
-  assert.ok(move.uci && move.san && move.from && move.to);
-  const chess = new Chess(START_FEN);
-  assert.ok(chess.move({ from: move.from, to: move.to, promotion: move.promotion }));
+test('humanLevel: every step up in rating sees further, misjudges less and slips less', () => {
+  let prev = humanLevel(250);
+  for (let elo = 350; elo <= 2700; elo += 100) {
+    const cur = humanLevel(elo);
+    assert.ok(cur.vision > prev.vision && cur.noise < prev.noise && cur.lapse < prev.lapse, `elo ${elo}`);
+    prev = cur;
+  }
 });
 
-test('botMove: a bot with seeMates never lets a forced mate in 1 slip, even with a high blunder rate', async () => {
-  const bot = { id: 'test-blunderer', engine: { depth: 3, multipv: 6, temperature: 400, blunder: 0.4, seeMates: true } };
-  for (let i = 0; i < 5; i++) {
-    const move = await botMove(WHITE_MATE_IN_1, bot, { plyCount: 0, history: [] });
+test('botMove: a human bot always plays a mate in one, at any rating', async () => {
+  for (const elo of [250, 900, 1900]) {
+    const move = await botMove(WHITE_MATE_IN_1, { id: 'h', engine: { human: true, elo } }, { plyCount: 40 });
     assert.equal(move.uci, 'a1a8');
   }
+});
+
+test('botMove: even a 250 bot does not just give its queen away for nothing', async () => {
+  // Every queen move to the d-file or d5 pawn loses her to a pawn or rook; people at any level see that one.
+  const fen = '3r2k1/pp3ppp/2p1p3/3p4/8/1Q3N2/PP3PPP/5RK1 w - - 0 20';
+  for (let i = 0; i < 12; i++) {
+    const move = await botMove(fen, { id: 'h', engine: { human: true, elo: 250 } }, { plyCount: 40 });
+    assert.ok(!['b3d5', 'b3e6'].includes(move.uci), move.san);
+  }
+});
+
+test('botMove: a personal repertoire is followed while the game matches it, and dropped when it does not', async () => {
+  const bot = { id: 'h', engine: { human: true, elo: 1200 }, repertoire: { white: ['d4 d5 Bf4'], black: [] } };
+  const c = new Chess();
+  assert.equal((await botMove(c.fen(), bot, { plyCount: 0, history: [] })).san, 'd4');
+  c.move('d4'); c.move('d5');
+  assert.equal((await botMove(c.fen(), bot, { plyCount: 2, history: c.history() })).san, 'Bf4');
+  // A custom start has no history: the repertoire must not be consulted.
+  assert.notEqual((await botMove(START_FEN, bot, { plyCount: 0, history: null })).source, 'repertoire');
+});
+
+test('botMove: a human bot that resigns only does so in a lost position', async () => {
+  const bot = { id: 'h', engine: { human: true, elo: 1800, resigns: true } };
+  let gaveUp = false;
+  for (let i = 0; i < 12 && !gaveUp; i++) gaveUp = (await botMove('6k1/5ppp/8/8/8/8/1q3PPP/6K1 w - - 0 40', bot, { plyCount: 78 })).resign;
+  assert.ok(gaveUp);
+  for (let i = 0; i < 4; i++) assert.ok(!(await botMove(START_FEN, bot, { plyCount: 78 })).resign);
 });
 
 test('botMove: full-strength bot plays through the engine, not the random/book path', async () => {

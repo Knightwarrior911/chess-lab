@@ -111,7 +111,8 @@ export function searchBudget(kind /* 'live'|'move'|'review'|'hint'|'analysis' */
 ```
 `bot` is a bots.json bot object. `bot.engine` params semantics:
 - `uciElo` (1320–3190): use `UCI_LimitStrength true` + `UCI_Elo`, search `movetime` (default 400 ms).
-- otherwise "weak" mode: search `depth` (1–12) with `multipv` (default 6); candidate cp is from the mover's view; pick candidate i with probability ∝ `exp(-(bestCp - cp_i) / temperature)` (`temperature` in cp, e.g. 400 for 300-rated, 25 for 1300); with probability `blunder` (0–0.4) instead pick a uniformly random legal move. Never resign; never pick a random move when a mate-in-1 exists for the bot if `bot.engine.seeMates !== false`.
+- `human: true, elo` (every bot below 2000, the coach below 2000, all `human` category bots): `/js/human.js` `humanMove()`. One multi-line search records each root move's score per depth; the bot plays what a player of that `elo` would have seen (calculation depth, misjudgement, occasional lapse on a plausible move) plus its `traits` (`attack`, `trade`, `quiet`, `pawns`, `queen`, about -1.5…1.5). `speed` scales thinking time. `resigns: true` lets it resign when about a queen down after move 20. A mate in one is always played.
+- `bot.repertoire` (`{white: ["d4 d5 Bf4"], black: [...]}`, canonical SAN) is followed before the book while the game matches a line. `botMove` returns `{uci, san, from, to, promotion, source, thinkMs?, resign?}`.
 - `full: true` → full strength, `movetime` (default 1000).
 - `thinkMs: [min, max]` artificial delay range (applied by caller UI, not engine.js).
 - `bot.book = {type: 'explorer'|'legend'|'none', id?, depth: plies, minGames}`: while `plyCount < depth`, choose a book move weighted by game count (legend book first, then explorer), ignoring moves with fewer than `minGames` games; fall back to engine when out of book.
@@ -129,19 +130,30 @@ export const KINDS = ['brilliant','great','best','excellent','good','book','inac
 ```
 Classification (expected points = win%/100 for the mover, loss = best − played): best = engine top move (or loss ≤ 0.0); excellent ≤ .02; good ≤ .05; inaccuracy ≤ .10; mistake ≤ .20; blunder > .20; **miss** = opponent just erred (their move was mistake/blunder) and the mover failed to punish (loss ≥ .10 relative to best) without the move itself being a blunder in absolute terms; **great** = only good move (best and second-best is ≥ .15 worse) or turns losing→drawn / drawn→winning; **brilliant** = best/excellent move that sacrifices material (moved piece left en prise by SEE or material given up in the PV) while resulting position ≥ 50% for mover and not already ≥ 97% before; **book** = position after the move is in the openings catalog/explorer and ply ≤ 30. Accuracy per move = 103.1668·exp(−0.04354·(wpBefore−wpAfter)) − 3.1669 (clamped 0–100), game accuracy = harmonic/weighted mean like lichess. Rating estimate = monotone map from accuracy (e.g. 50%→400 … 95%→2700).
 
-### `/js/explain.js` (Engine) — the coach's brain (rule-based, no LLM)
+### `/js/tactics.js`, `/js/strategy.js`, `/js/explain.js` (Engine) — the coach's brain (rule-based, no LLM)
 ```js
-export function explainMove({ fenBefore, uci, kind, best /* {uci, pv} */, evalBefore, evalAfter, color }) → { text, short, arrows: [{from,to,color}], marks: [{square,color}] }
-   // e.g. "Ouch — Nf5 leaves your knight undefended; the pawn on e6 takes it. Nd4 kept everything protected."
-export function threats(fen) → { text, arrows, marks }          // what would the side NOT to move do if it could move now (null-move threat) + hanging pieces
-export function describePosition(fen, score?) → { text, items: [{label, value}] }  // material, development, king safety, pawn structure, open files, plan
-export function hints(fen, best /* {uci, pv} */) → [ {text, marks}, {text, marks}, {text, arrows} ]   // progressive: idea/piece → square → full arrow
-export function motifs(fen, pv /* uci[] */) → string[]          // 'fork','pin','skewer','discoveredAttack','doubleCheck','hangingPiece','backRankMate','mateThreat','trappedPiece','deflection','promotion', ...
-export function see(fen, square) → number                       // static exchange evaluation in centipawns for the side to move capturing on square
+// tactics.js — what is on the board
+export function see(fen, square) → number                       // exchange value for the side to move capturing on square (pins and king legality respected)
 export function hanging(fen, color) → [{square, piece, value}]
-export function spokenSan(san, color?) → 'knight to f3' | 'e takes d5' | 'castles kingside' ... (+ 'check' / 'checkmate')
+export function readLine(fen, pv, prev?) → { steps, delta, mate, mateBy, findings: [{tag, ply, san, proven, …squares}], won, lost }
+   // tactics in a line for the side to move, best explanation first; proven = the line itself cashes it in
+export function motifs(fen, pv) → string[]                      // Lichess theme keys + mateThreat, hangingPiece
+export function bestShot(fen) → {uci, san, value, mate} | null  // strongest immediate shot, static
+// strategy.js — quiet moves
+export function quietPurpose(fen, move, pv, prev?) → {tag, text} | null
+export function quietDamage(fen, move, replyPv) → {tag, text} | null
+export function plans(fen, color) → [{score, tag, text}]
+// explain.js — words
+export function explainMove({ fenBefore, uci, kind, best, evalBefore, evalAfter, color, replyPv, secondBest, prev }) → { text, short, arrows, marks, tag, cause, lesson }
+   // prev = the move before, {to, captured}. cause = key of HABITS (bad moves only), lesson = its tip
+export const HABITS                                              // cause → {name, tip}
+export function threats(fen, line?) → { text, arrows, marks, threatUci, pv }   // line = engine {pv, score} for the null-move position; static scan without it
+export function describePosition(fen, score?, {color, student, best}?) → { text, items: [{label, value}], plans }
+export function hints(fen, {uci, pv, score, prev}) → [ {text, marks}, {text, marks}, {text, marks, arrows} ]
+export function flipPerspective(text) → string                   // mover's view → opponent's view
+export function spokenSan(san) → 'knight to f3' | …
 ```
-Text style: warm, expert, concise (1–2 sentences), chess.com-coach-like; always names concrete squares/pieces.
+Text is written to the player who moved ("your knight", "their king"). Text style: warm, concrete pieces and squares, one idea per sentence. `coach.mistakes[id].cause` stores the cause, so the coach can name habits that repeat.
 
 ### `/js/store.js` (Infra) — local-first progress with cloud sync
 ```js
@@ -217,13 +229,14 @@ Data files: `/data/puzzles/manifest.json`, `/data/puzzles/rated/r{band}.json`, `
 { "categories": [{"id":"beginner","name":"Beginner","range":[250,800],"description":"..."}],
   "bots": [{ "id":"martin","name":"...","category":"beginner","elo":250,"country":"GB","avatar":"/img/bots/martin.svg",
     "bio":"...","style":"...",
-    "engine": {"depth":1,"multipv":8,"temperature":500,"blunder":0.35,"thinkMs":[600,1800]},
+    "engine": {"human":true,"elo":450,"traits":{"queen":1.5},"speed":0.7},  // or {"uciElo":2100,"movetime":1200,"thinkMs":[..]} / {"full":true,"movetime":1500,"thinkMs":[..]}
+    "repertoire": {"white":["e4 e5 Qh5"],"black":["e4 e5 Nf3 Qf6"]},  // optional
     "book": {"type":"explorer","depth":4,"minGames":50},
     "chat": {"intro":["..."],"goodMovePlayer":["..."],"blunderPlayer":["..."],"capture":["..."],"check":["..."],"winning":["..."],"losing":["..."],"win":["..."],"loss":["..."],"draw":["..."]}
   }],
   "coach": {"id":"coach","name":"Coach Elias","avatar":"/img/coach.svg","bio":"..."} }
 ```
-Categories (ids fixed): `beginner` 250–800, `intermediate` 850–1350, `advanced` 1400–1900, `expert` 2000–2350, `master` 2400–2800, `legends` (style bots playing legend books: `book.type = "legend"`, `book.id` = legend id from `/data/legends/index.json`), `engine` 2900–3200 (full strength levels).
+Categories (ids fixed): `human` 450–2100 (characters with habits and repertoires), `beginner` 250–800, `intermediate` 850–1350, `advanced` 1400–1900, `expert` 2000–2350, `master` 2400–2800, `legends` (style bots playing legend books: `book.type = "legend"`, `book.id` = legend id from `/data/legends/index.json`), `engine` 2900–3200 (full strength levels).
 
 ### Lessons — `/data/lessons/units/<unitId>.json` + `/data/lessons/<lessonId>.json`
 Unit file: `{"id":"u01","title":"...","level":"beginner","order":1,"description":"...","lessons":["u01-l01", ...]}`.

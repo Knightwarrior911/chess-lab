@@ -5,7 +5,8 @@ import './helpers/setup.mjs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-const { see, hanging, motifs, threats, spokenSan, hints, explainMove, describePosition } = await import('/js/explain.js');
+const { threats, spokenSan, hints, explainMove, describePosition, flipPerspective, HABITS } = await import('/js/explain.js');
+const { see, hanging, motifs, readLine } = await import('/js/tactics.js');
 
 const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 
@@ -66,9 +67,12 @@ test('motifs(): a rook pin of a knight to the king', () => {
   assert.ok(motifs(fen, ['a1e1']).includes('pin'));
 });
 
-test('motifs(): a rook skewer of queen through rook', () => {
-  const fen = '3r3k/3q4/8/8/8/8/8/R6K w - - 0 1';
-  assert.ok(motifs(fen, ['a1d1']).includes('skewer'));
+test('motifs(): a rook check that wins the queen behind the king is a skewer', () => {
+  assert.ok(motifs('4q3/8/4k3/8/8/8/8/R6K w - - 0 1', ['a1e1']).includes('skewer'));
+});
+
+test('motifs(): lining up queen and rook with a piece that can just be taken is not a skewer', () => {
+  assert.ok(!motifs('3r3k/3q4/8/8/8/8/8/R6K w - - 0 1', ['a1d1']).includes('skewer')); // Qxd1+
 });
 
 test('motifs(): a back-rank checkmate', () => {
@@ -88,12 +92,11 @@ test('motifs(): a pawn push to the last rank is a promotion', () => {
   assert.ok(motifs(fen, ['e7e8q']).includes('promotion'));
 });
 
-test('motifs(): a capture that leaves a piece hanging is tagged hangingPiece/deflection', () => {
-  // Rxd5 wins the pawn; the rook then also attacks the undefended knight on d8 along the open file.
-  const fen = '3n1k2/8/8/3p4/8/8/8/3RK3 w - - 0 1';
-  const found = motifs(fen, ['d1d5']);
+test('motifs(): a capture that leaves a second piece loose is hangingPiece, not a deflection', () => {
+  // Rxd5 wins the pawn and attacks the undefended knight on d8; nothing was dragged away from a duty.
+  const found = motifs('3n1k2/8/8/3p4/8/8/8/3RK3 w - - 0 1', ['d1d5']);
   assert.ok(found.includes('hangingPiece'));
-  assert.ok(found.includes('deflection'));
+  assert.ok(!found.includes('deflection'));
 });
 
 // --- threats() -----------------------------------------------------------------------------------
@@ -291,4 +294,85 @@ test('human coach persona: never refers to itself as "the engine" in position or
     color: 'w',
   });
   assert.doesNotMatch(mv.text, /\bengine\b/i);
+});
+
+// --- causes: why the mistake happened, not only what it lost -------------------------------------
+
+const slip = (o) => explainMove({ kind: 'blunder', best: null, evalBefore: { cp: 0 }, ...o });
+
+test('cause guard: moving the only defender names the piece it was guarding', () => {
+  // The knight on c3 protects the bishop on d5; once it goes to a4, Rxd5 wins the bishop.
+  const r = slip({ fenBefore: '3r2k1/5ppp/8/3B4/8/2N5/5PPP/6K1 w - - 0 1', uci: 'c3a4', evalAfter: { cp: -330 }, color: 'w', replyPv: ['d8d5'] });
+  assert.equal(r.cause, 'guard');
+  assert.match(r.text, /guarding the bishop on d5/);
+});
+
+test('cause ignored: a threat that was already on the board is called out as such', () => {
+  // The bishop on b5 is attacked by the pawn on a6 before White plays h3.
+  const r = slip({ fenBefore: 'r3k3/1p6/p7/1B6/8/8/6PP/6K1 w - - 0 1', uci: 'h2h3', evalAfter: { cp: -330 }, color: 'w', replyPv: ['a6b5'] });
+  assert.equal(r.cause, 'ignored');
+  assert.match(r.text, /already a threat/);
+  assert.equal(r.lesson, HABITS.ignored.tip);
+});
+
+test('cause backRank: a back-rank mate is explained by the missing escape square', () => {
+  const r = slip({ fenBefore: 'r5k1/5ppp/8/8/8/1N6/5PPP/6K1 w - - 0 1', uci: 'b3d4', evalAfter: { mate: -1 }, color: 'w', replyPv: ['a8a1'] });
+  assert.equal(r.cause, 'backRank');
+  assert.match(r.text, /back rank/);
+});
+
+test('good moves carry no cause or lesson', () => {
+  const r = explainMove({ fenBefore: START_FEN, uci: 'e2e4', kind: 'best', best: { uci: 'e2e4' }, evalBefore: { cp: 30 }, evalAfter: { cp: 30 }, color: 'w' });
+  assert.equal(r.cause, null);
+  assert.equal(r.lesson, null);
+});
+
+test('a two-step tactic is told as setup and payoff', () => {
+  // 1...Qxd4 2.Qxd4 Nc2+ forks king and queen.
+  const line = readLine('r3k1nr/pp3ppp/1q2b3/8/1n1B4/6P1/P2QPPBP/R3K1NR b KQkq - 0 13', ['b6d4', 'd2d4', 'b4c2', 'e1f1', 'c2d4']);
+  assert.ok(line.findings.some((f) => f.tag === 'attraction' && f.ply === 0));
+  assert.ok(line.findings.some((f) => f.tag === 'fork' && f.ply === 2));
+});
+
+test('readLine survives en passant, where the captured pawn is not on the target square', () => {
+  const line = readLine('4k3/8/8/8/3Pp3/8/8/4K2R b K d3 0 1', ['e4d3', 'e1d2', 'e8d7', 'd2d3']);
+  assert.equal(line.steps.length, 4);
+});
+
+test('a recapture is called taking back, not winning a free piece', () => {
+  const r = explainMove({
+    fenBefore: 'rnbqkbnr/ppp2ppp/8/3P4/8/8/PPP2PPP/RNBQKBNR b KQkq - 0 4', uci: 'd8d5', kind: 'best', best: { uci: 'd8d5', pv: ['d8d5'] },
+    evalBefore: { cp: 0 }, evalAfter: { cp: 0 }, color: 'b', prev: { to: 'd5', captured: 'p' },
+  });
+  assert.match(r.text, /takes back/);
+  assert.doesNotMatch(r.text, /wins/);
+});
+
+test('threats(): an engine line turns a two-move idea into a named threat', () => {
+  // White threatens Nc7+ forking king and rook; nothing is hanging yet.
+  const fen = 'r3k3/pp3ppp/8/3N4/8/8/PP3PPP/6K1 b - - 0 1';
+  const t = threats(fen, { pv: ['d5c7', 'e8d7', 'c7a8'], score: { cp: 500 } });
+  assert.equal(t.threatUci, 'd5c7');
+  assert.match(t.text, /forks your king on e8 and rook on a8/);
+});
+
+test('describePosition(): gives the student a plan, addressed to them', () => {
+  const d = describePosition('r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4', { cp: 20 }, { color: 'w', student: true });
+  assert.match(d.text, /Your plan: get your king castled/);
+  assert.ok(d.items.some((it) => it.label === 'Plan'));
+});
+
+test('flipPerspective(): swaps sides without mangling either', () => {
+  assert.equal(flipPerspective('forks their king on e8 and queen on d7'), 'forks your king on e8 and queen on d7');
+  assert.equal(flipPerspective('gives you a passed pawn and hits their rook'), 'gives them a passed pawn and hits your rook');
+});
+
+test('giving a knight for a pawn is named as such even when the long line wins some of it back', () => {
+  // Real engine line at depth 18: Black is +4, yet the material count at its end is nearly level.
+  const r = slip({
+    fenBefore: 'r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/3P1N2/PPP2PPP/RNBQK2R w KQkq - 1 5', uci: 'f3e5', evalAfter: { cp: -400 }, color: 'w',
+    replyPv: ['c6e5', 'c4b3', 'd7d5', 'd3d4', 'c8g4', 'f2f3', 'g4f3', 'g2f3', 'c5d4'],
+  });
+  assert.equal(r.cause, 'landed');
+  assert.match(r.text, /win a pawn, but Nxe5 takes your knight/);
 });

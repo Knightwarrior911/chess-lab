@@ -1,6 +1,7 @@
 // Engine — UCI wrapper around Stockfish for Chess Lab.
 // All scores are from WHITE's perspective: { cp: number } or { mate: number } (mate > 0 = White mates).
 import { Chess, validateFen } from '/js/vendor/chess.js';
+import { humanMove, repertoireMove } from '/js/human.js';
 
 const WORKER_URL = '/js/engine/stockfish-19-lite-single.js';
 const STALL_MS = 20000; // a live search prints something at least every few seconds
@@ -360,26 +361,6 @@ export function formatScore(score) {
 
 // --- bot move selection -------------------------------------------------
 
-const PIECE_VALUES = { p: 100, n: 320, b: 330, r: 500, q: 900, k: 0 };
-
-function approxMoverCp(score, mover) {
-  // Collapse {cp}|{mate} (White-perspective) into one comparable centipawn-ish
-  // scale, then flip to the mover's own point of view.
-  let cp;
-  if (score.mate != null) {
-    const m = score.mate;
-    cp = m > 0 ? 10000 - (m - 1) * 10 : -10000 - (m + 1) * 10;
-  } else {
-    cp = score.cp;
-  }
-  return mover === 'w' ? cp : -cp;
-}
-
-function isMateInOneForMover(score, mover) {
-  if (score.mate == null) return false;
-  return mover === 'w' ? score.mate === 1 : score.mate === -1;
-}
-
 function weightedPick(items, weightFn) {
   const total = items.reduce((s, it) => s + Math.max(0, weightFn(it)), 0);
   if (total <= 0) return items[Math.floor(Math.random() * items.length)];
@@ -391,11 +372,16 @@ function weightedPick(items, weightFn) {
   return items[items.length - 1];
 }
 
-function buildMoveResult(fen, uci, source) {
-  const { from, to, promotion } = splitUci(uci);
-  const chess = new Chess(fen);
-  const mv = chess.move({ from, to, promotion });
-  return { uci, san: mv.san, from: mv.from, to: mv.to, promotion: mv.promotion, source };
+function moveResult(mv, source) {
+  return { uci: mv.from + mv.to + (mv.promotion || ''), san: mv.san, from: mv.from, to: mv.to, promotion: mv.promotion, source };
+}
+
+function tryMove(chess, move) {
+  try {
+    return chess.move(move);
+  } catch {
+    return null; // a book or repertoire entry that does not fit this position
+  }
 }
 
 async function getBookMoves(bot, fen) {
@@ -422,75 +408,41 @@ async function getBookMoves(bot, fen) {
   return null;
 }
 
-// UCI_Elo is calibrated at 120s+1s (several seconds a move); 400 ms is fine for club levels, but
-// master-level play needs more search or it plays well below its label.
+// Below 2000 bots play like people (human.js). From there Stockfish's own UCI_Elo takes over: it is
+// calibrated at 120s+1s, so master levels need about a second a move or they play below their label.
 export function strengthFor(elo) {
   if (elo >= 2900) return { full: true, movetime: 1500 };
   if (elo >= 2000) return { uciElo: Math.min(3190, Math.round(elo)), movetime: 1200 };
-  if (elo >= 1320) return { uciElo: Math.round(elo), movetime: 400 };
-  const lo = 250, hi = 1320;
-  const t = Math.min(1, Math.max(0, (elo - lo) / (hi - lo)));
-  const depth = Math.round(1 + t * 7);
-  const multipv = elo < 600 ? 8 : elo < 1000 ? 6 : 4;
-  const temperature = Math.round(400 + ((elo - 300) * (25 - 400)) / (1300 - 300));
-  const blunder = Math.max(0, Math.min(0.4, 0.4 - ((elo - 250) / 1000) * 0.4));
-  const thinkMs = [500 + Math.round((1 - t) * 1000), 1200 + Math.round((1 - t) * 1800)];
-  return { depth, multipv, temperature: Math.max(15, temperature), blunder, thinkMs, seeMates: true };
+  return { human: true, elo: Math.round(elo) };
 }
 
-export async function botMove(fen, bot, { plyCount = 0, history = [] } = {}) {
+/**
+ * Pick the bot's move. ctx.history: SANs from the standard start (null after a custom start); ctx.last: the player's last move {to, captured};
+ * ctx.clockMs: the bot's remaining time. Human bots also return thinkMs (how long a person would take)
+ * and may return resign: true.
+ */
+export async function botMove(fen, bot, { plyCount = 0, history = [], last = null, clockMs = null } = {}) {
   const params = bot.engine || {};
-  const mover = sideToMove(fen);
 
+  const own = history && repertoireMove(bot.repertoire, history); // null history: the game did not start from move one
+  if (own) {
+    const mv = tryMove(new Chess(fen), own);
+    if (mv) return { ...moveResult(mv, 'repertoire'), thinkMs: 400 + Math.round(Math.random() * 900) };
+  }
   if (bot.book && bot.book.type !== 'none' && plyCount < (bot.book.depth ?? 0)) {
-    const moves = await getBookMoves(bot, fen);
     const minGames = bot.book.minGames || 0;
-    const filtered = (moves || []).filter((m) => (m.n || 0) >= minGames);
-    if (filtered.length) {
-      const picked = weightedPick(filtered, (m) => m.n);
-      try {
-        const result = buildMoveResult(fen, picked.uci, 'book');
-        return result;
-      } catch {
-        // fall through to engine if the book entry turns out illegal
-      }
+    const known = ((await getBookMoves(bot, fen)) || []).filter((m) => (m.n || 0) >= minGames);
+    if (known.length) {
+      const mv = tryMove(new Chess(fen), splitUci(weightedPick(known, (m) => m.n).uci));
+      if (mv) return { ...moveResult(mv, 'book'), thinkMs: params.human ? 500 + Math.round(Math.random() * 1200) : undefined };
     }
   }
 
   const engine = Engine.shared();
-
-  if (params.full) {
-    const res = await engine.analyse(fen, { movetime: params.movetime ?? 1000, multipv: 1 });
-    return buildMoveResult(fen, res.bestmove, 'engine');
+  if (params.human) {
+    const { mv, thinkMs, resign } = await humanMove(engine, fen, params, { last, clockMs, ply: plyCount });
+    return { ...moveResult(mv, 'human'), thinkMs, resign };
   }
-
-  if (params.uciElo) {
-    const res = await engine.analyse(fen, { movetime: params.movetime ?? 400, multipv: 1, uciElo: params.uciElo });
-    return buildMoveResult(fen, res.bestmove, 'engine');
-  }
-
-  // Weak mode: depth-limited multipv search, softmax-sampled by temperature, occasional blunders.
-  const depth = params.depth || 6;
-  const multipv = params.multipv || 6;
-  const temperature = params.temperature ?? 400;
-  const blunderProb = params.blunder ?? 0;
-  const res = await engine.analyse(fen, { depth, multipv });
-  const candidates = res.lines.map((l) => ({ uci: l.pv[0], score: l.score }));
-
-  const hasMateIn1 = candidates.some((c) => isMateInOneForMover(c.score, mover));
-  const allowBlunder = !(hasMateIn1 && params.seeMates !== false);
-
-  if (allowBlunder && Math.random() < blunderProb) {
-    const chess = new Chess(fen);
-    const legal = chess.moves({ verbose: true });
-    if (legal.length) {
-      const m = legal[Math.floor(Math.random() * legal.length)];
-      const uci = `${m.from}${m.to}${m.promotion || ''}`;
-      return buildMoveResult(fen, uci, 'random');
-    }
-  }
-
-  const bestCp = Math.max(...candidates.map((c) => approxMoverCp(c.score, mover)));
-  const picked = weightedPick(candidates, (c) => Math.exp(-(bestCp - approxMoverCp(c.score, mover)) / Math.max(1, temperature)));
-  return buildMoveResult(fen, picked.uci, 'engine');
+  const res = await engine.analyse(fen, { movetime: params.movetime ?? 1000, multipv: 1, uciElo: params.full ? undefined : params.uciElo });
+  return moveResult(new Chess(fen).move(splitUci(res.bestmove)), 'engine');
 }

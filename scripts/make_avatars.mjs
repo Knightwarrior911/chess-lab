@@ -262,27 +262,44 @@ function makeEngineBot(id, rng) {
 </svg>`;
 }
 
+// The human-like bots are characters, so their faces are chosen, not drawn at random.
+const LOOKS = {
+  maya: { skin: 2, hair: 'ponytail', hairColor: '#4b3424', outfit: 'crew', expr: 'big-smile' },
+  jamal: { skin: 5, hair: 'buzzed', hairColor: '#1c1816', outfit: 'crew', expr: 'big-smile' },
+  ellie: { skin: 0, hair: 'bob', hairColor: '#916236', outfit: 'turtleneck', expr: 'neutral', glasses: true },
+  rohan: { skin: 3, hair: 'short', hairColor: '#1c1816', outfit: 'crew', expr: 'smirk' },
+  sofia: { skin: 1, hair: 'long', hairColor: '#2f231b', outfit: 'turtleneck', expr: 'big-smile' },
+  ben: { skin: 0, hair: 'sidepart', hairColor: '#b5884a', outfit: 'crew', expr: 'neutral', beard: true },
+  hana: { skin: 1, hair: 'bob', hairColor: '#1c1816', outfit: 'crew', expr: 'smirk' },
+  luis: { skin: 2, hair: 'short', hairColor: '#5a5b60', outfit: 'blazer', expr: 'neutral', mustache: true },
+  nina: { skin: 0, hair: 'bun', hairColor: '#7a2b22', outfit: 'turtleneck', expr: 'stern' },
+  arjun: { skin: 3, hair: 'sidepart', hairColor: '#1c1816', outfit: 'blazer', expr: 'neutral', glasses: true, beard: true },
+  claire: { skin: 0, hair: 'long', hairColor: '#96989e', outfit: 'blazer', expr: 'smirk', glasses: true },
+  erik: { skin: 0, hair: 'bald', hairColor: '#b5884a', outfit: 'turtleneck', expr: 'stern', beard: true },
+};
+
 function makeAvatar(id, { legend = false, engineBot = false } = {}) {
   const rng = mulberry32(fnv1a(id));
   if (engineBot) return makeEngineBot(id, rng);
 
   const [bg1, bg2] = pick(rng, legend ? BG_LEGEND : BG_STD);
-  const skin = pick(rng, SKINS);
-  const hairColor = pick(rng, HAIRS);
+  const look = LOOKS[id];
+  const skin = look ? SKINS[look.skin] : pick(rng, SKINS);
+  const hairColor = look?.hairColor || pick(rng, HAIRS);
   const hairHi = shade(hairColor, 0.4);
   const outfitColor = pick(rng, OUTFITS);
   const accentColor = legend ? '#d8b25a' : pick(rng, ['#81b64c', '#4ea5f0', '#e08b4f', '#c75b6a', '#6eb8a3']);
-  const outfitStyle = legend ? 'blazer' : pick(rng, ['crew', 'turtleneck', 'blazer']);
+  const outfitStyle = look?.outfit || (legend ? 'blazer' : pick(rng, ['crew', 'turtleneck', 'blazer']));
   const hairKinds = legend
     ? ['short', 'sidepart', 'short', 'bald', 'curly', 'bob']
     : ['short', 'sidepart', 'bob', 'long', 'ponytail', 'bun', 'curly', 'afro', 'buzzed', 'bald', 'headscarf'];
-  const hk = pick(rng, hairKinds);
-  const expr = pick(rng, ['neutral', 'big-smile', 'smirk', 'stern']);
-  const hasGlasses = rng() < (legend ? 0.25 : 0.28);
-  const hasEarrings = !legend && rng() < 0.18;
+  const hk = look?.hair || pick(rng, hairKinds);
+  const expr = look?.expr || pick(rng, ['neutral', 'big-smile', 'smirk', 'stern']);
+  const hasGlasses = look ? !!look.glasses : rng() < (legend ? 0.25 : 0.28);
+  const hasEarrings = !legend && !look && rng() < 0.18;
   const facialRoll = rng();
-  const hasBeard = (hk === 'short' || hk === 'sidepart' || hk === 'buzzed' || hk === 'bald' || hk === 'curly') && facialRoll < 0.28;
-  const hasMustache = !hasBeard && (hk === 'short' || hk === 'sidepart' || hk === 'bald') && facialRoll < 0.38;
+  const hasBeard = look ? !!look.beard : (hk === 'short' || hk === 'sidepart' || hk === 'buzzed' || hk === 'bald' || hk === 'curly') && facialRoll < 0.28;
+  const hasMustache = look ? !!look.mustache : !hasBeard && (hk === 'short' || hk === 'sidepart' || hk === 'bald') && facialRoll < 0.38;
 
   const browColor = hk === 'bald' ? '#4a3d33' : shade(hairColor, -0.1);
   const backHair = drawHairBack(hk, hairColor, hairHi);
