@@ -60,9 +60,9 @@ export function evalBar() {
   let orient = 'white';
   function render() {
     el.classList.toggle('flipped', orient === 'black');
-    if (!last) { fill.style.height = '50%'; label.textContent = ''; return; }
+    if (!last) { fill.style.transform = 'scaleY(.5)'; label.textContent = ''; return; }
     const wp = last.mate != null ? (last.mate > 0 ? 100 : 0) : Math.max(4, Math.min(96, winPct(last, 'w')));
-    fill.style.height = `${wp}%`;
+    fill.style.transform = `scaleY(${wp / 100})`;
     const whiteAhead = last.mate != null ? last.mate > 0 : last.cp >= 0;
     label.textContent = formatScore(last).replace(/^[+-]/, '');
     // label sits at the end of the side that is ahead

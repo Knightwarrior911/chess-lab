@@ -1,5 +1,30 @@
-/* Phone-only layout. Loaded last. Tablets (700px+ wide and 600px+ tall) never match anything here.
-   Sizes subtract the notch and home-bar insets, which take up to 93px of a phone's height. */
+/* Phone layout. Loaded last. Apart from the first block, tablets (700px+ wide and 600px+ tall) never match
+   anything here. Sizes subtract the notch and home-bar insets, which take up to 93px of a phone's height. */
+
+/* ================================================== upright, phone and tablet
+   A demonstrated line plays on the same board. Its controls open below the board, never above it, so
+   the board neither moves nor resizes; in a game they stand in for the move list and the chat. */
+@media (orientation: portrait) {
+  .play-screen.demoing > .play-demo-bar { order: 1; margin: 6px 10px auto; }
+  .play-screen.demoing > .play-bar { order: 2; }
+  .play-screen.demoing > .play-chat,
+  .play-screen.demoing .play-moves { display: none; }
+
+  .an-screen.demoing > .screen-header { order: -2; }
+  .an-screen.demoing > .play-main { order: -1; }
+  .demoing > .op-play > .op-board-wrap { order: -1; }
+
+  .lesson-stage > .lesson-board-wrap,
+  .wk-train-screen > .wk-board-wrap { order: 1; }
+  .lesson-stage > .play-demo-bar,
+  .wk-train-screen > .play-demo-bar { order: 2; margin-top: 6px; }
+  .lesson-stage > .lesson-panel,
+  .wk-train-screen > .wk-actions { order: 3; }
+  .wk-board-wrap { align-items: flex-start; }
+}
+@media (orientation: portrait) and (max-height: 740px) {
+  .wk-train-screen.demoing > .wk-actions { display: none; }
+}
 
 @media (max-width: 699.98px), (max-height: 599.98px) {
   /* ---- Bots: a compact card, so the roster shows without scrolling. */
@@ -32,17 +57,10 @@
   /* ---- Play with Coach: the dock keeps one height, so the board never moves under your finger. */
   .play-screen.is-coach { --coach-dock: clamp(136px, calc(100dvh - 100vw - 224px - env(safe-area-inset-top) - var(--safe-b)), 216px); }
   .play-screen.is-coach .play-coach-dock { height: var(--coach-dock); max-height: none; padding: 6px 10px; overflow: hidden; }
-  .play-screen.is-coach .play-board-row,
-  .play-screen.is-coach.demoing .play-board-row {
+  .play-screen.is-coach .play-board-row {
     width: min(100%, calc(100dvh - 223px - var(--coach-dock) - env(safe-area-inset-top) - var(--safe-b)));
   }
   .play-screen.is-coach > .play-plan-banner { height: var(--coach-dock); overflow-y: auto; }
-  /* A demonstrated line plays on the same board; its controls stand in for the move list and buttons below it. */
-  .play-screen.demoing > .play-demo-bar { order: 1; margin: 6px 10px auto; }
-  .play-screen.demoing > .play-bar { order: 2; }
-  .play-screen.demoing > .play-chat,
-  .play-screen.demoing .play-moves { display: none; }
-  .play-screen.demoing:not(.is-coach) .play-board-row { width: min(100%, calc(100dvh - 400px)); }
   .play-coach-dock .play-bubble-row { height: 100%; gap: 8px; align-items: stretch; }
   .play-coach-dock .play-bubble-avatar .avatar { width: 30px !important; height: 30px !important; }
   .play-coach-dock .play-bubble { display: flex; flex-direction: column; padding: 6px 10px; }
@@ -67,7 +85,6 @@
 
   /* ---- Weakness drill: same idea, steady dock and board. */
   .wk-coach-dock { height: 132px; }
-  .wk-board-wrap { align-items: flex-start; }
   .wk-actions .btn { flex: 1 1 0; min-width: 0; padding: 10px 4px; }
 
   /* ---- Opening explorer */

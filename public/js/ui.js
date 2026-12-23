@@ -80,6 +80,13 @@ export function toast(text, { kind = 'info', ms = 2200 } = {}) {
 
 // ---------------------------------------------------------------- sheet ----
 
+const openSheets = new Set();
+
+/** Closes every open sheet. The router calls this: a sheet must never outlive its screen, it would keep covering the app. */
+export function closeSheets() {
+  for (const s of [...openSheets]) s.close();
+}
+
 export function sheet({ title, body, actions = [] }) {
   const scrim = h('div', { class: 'sheet-scrim' });
   const closeBtn = icon('close');
@@ -98,15 +105,24 @@ export function sheet({ title, body, actions = [] }) {
     ) : null,
   );
   function close() {
-    scrim.classList.remove('show');
-    panel.classList.remove('show');
+    if (!openSheets.delete(handle)) return;
+    for (const el of [scrim, panel]) {
+      el.classList.remove('show');
+      el.style.pointerEvents = 'none'; // the screen underneath takes taps again at once
+    }
     setTimeout(() => { scrim.remove(); panel.remove(); }, 220);
   }
+  const handle = { close };
+  openSheets.add(handle);
   scrim.addEventListener('click', close);
   document.body.appendChild(scrim);
   document.body.appendChild(panel);
-  requestAnimationFrame(() => { scrim.classList.add('show'); panel.classList.add('show'); });
-  return { close };
+  requestAnimationFrame(() => {
+    if (!openSheets.has(handle)) return;
+    scrim.classList.add('show');
+    panel.classList.add('show');
+  });
+  return handle;
 }
 
 // ------------------------------------------------------------- confirm -----

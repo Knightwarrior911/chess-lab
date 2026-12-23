@@ -1,5 +1,5 @@
 // App entry: loads screen modules, routes the hash, renders the tab bar, applies settings.
-import { h, icon, avatar, toast, formatCoachText, voiceWave } from '/js/ui.js';
+import { h, icon, avatar, toast, formatCoachText, voiceWave, closeSheets } from '/js/ui.js';
 import { store } from '/js/store.js';
 import { sound } from '/js/sound.js';
 import { voice } from '/js/voice.js';
@@ -57,6 +57,7 @@ async function render(fullPath) {
     try { cleanup(); } catch (e) { console.error(e); }
   }
   cleanup = null;
+  closeSheets();
   voice.stop();
   voice.dismissCaption();
   view.replaceChildren();
@@ -207,7 +208,25 @@ function unlockOnce() {
   }
 }
 
+/**
+ * The taller root in app.css only helps when iOS answers by growing the app to the full screen. When it
+ * does not, the page stays taller than the screen and can slide under the finger: go back to a root that fits.
+ */
+function settleHeight() {
+  const root = document.documentElement;
+  let timer = 0;
+  const arm = () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      if (root.offsetHeight > window.innerHeight + 1) root.classList.add('fit-screen');
+    }, 1500);
+  };
+  window.addEventListener('resize', arm);
+  arm();
+}
+
 async function boot() {
+  settleHeight();
   applySettings();
   store.subscribe(applySettings);
   unlockOnce();

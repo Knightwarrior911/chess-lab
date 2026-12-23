@@ -12,7 +12,7 @@
 /* eval bar (vertical) — extends app.css .eval-bar */
 .play-eval-bar { width: 16px; flex-shrink: 0; border-radius: 4px; }
 .play-eval-bar[hidden] { display: none; }
-.play-eval-bar.flipped { justify-content: flex-start; }
+.play-eval-bar.flipped .eval-bar-fill { transform-origin: top; }
 .play-eval-bar .eval-bar-score { bottom: auto; top: auto; font-size: 8.5px; letter-spacing: -.02em; }
 .play-eval-bar .eval-bar-score.at-bottom { bottom: 3px; }
 .play-eval-bar .eval-bar-score.at-top { top: 3px; }
@@ -190,8 +190,6 @@
   display: flex;
   gap: 1px;
   background: var(--chrome-bg);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
   border-top: 1px solid var(--line);
   padding: 4px 4px calc(4px + var(--safe-b));
   flex-shrink: 0;
@@ -536,9 +534,7 @@
   border-radius: 50%;
   background: currentColor;
   flex-shrink: 0;
-  animation: demo-pulse .9s ease-in-out infinite alternate;
 }
-@keyframes demo-pulse { from { opacity: .35; transform: scale(.85); } to { opacity: 1; transform: scale(1.1); } }
 .play-demo-chips { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; width: 100%; min-width: 0; }
 .play-demo-chip {
   font-size: 12px;
@@ -586,12 +582,6 @@
   max-width: calc(100% - 20px);
   flex-shrink: 0;
 }
-.play-screen.demoing .play-board-row {
-  width: min(100%, calc(100dvh - 465px));
-}
-.play-screen.is-coach.demoing .play-board-row {
-  width: min(100%, calc(100dvh - 510px));
-}
 .play-screen.demoing .board {
   box-shadow: 0 0 0 2.5px var(--green), 0 8px 20px rgba(95, 154, 62, .22);
   border-radius: 4px;
@@ -602,7 +592,6 @@
 
 /* ---------------------------------------------------------- analysis */
 .an-screen .play-board-row { padding-top: 4px; width: min(100%, calc(100dvh - 385px)); }
-.an-screen.demoing .play-board-row { width: min(100%, calc(100dvh - 455px)); }
 .an-screen > .play-demo-bar { margin: 4px 10px 0; max-width: calc(100% - 20px); flex-shrink: 0; }
 .an-verdict {
   display: flex;
@@ -802,7 +791,6 @@
   /* The coach dock (or planning banner), tools, move list and bottom bar need about 470px around the board. */
   .play-screen.is-coach .play-board-row,
   .play-screen.planning .play-board-row { width: min(100%, calc(100dvh - 470px)); }
-  .play-screen.is-coach.demoing .play-board-row { width: min(100%, calc(100dvh - 560px)); }
 }
 
 @media (orientation: landscape) and (min-width: 560px) {
@@ -837,11 +825,8 @@
   }
   .play-screen > .play-bar { grid-column: 2; grid-row: 6; }
 
-  /* Planning Mode / Show-better demo no longer need to shrink the board:
-     their banners now live in the scrolling side column, not above the board. */
-  .play-screen.planning > .play-main .play-board-row,
-  .play-screen.demoing > .play-main .play-board-row,
-  .play-screen.is-coach.demoing > .play-main .play-board-row {
+  /* Planning Mode does not need to shrink the board here: its banner lives in the side column. */
+  .play-screen.planning > .play-main .play-board-row {
     width: 100%;
   }
 

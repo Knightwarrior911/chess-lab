@@ -52,8 +52,6 @@
   gap: 8px;
   padding: calc(12px + env(safe-area-inset-top)) 14px 10px;
   background: var(--chrome-bg);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
   border-bottom: 1px solid var(--line);
 }
 .home-wordmark {

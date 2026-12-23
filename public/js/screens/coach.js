@@ -236,15 +236,18 @@ function categorize(step, fen) {
   return 'middlegame';
 }
 
-let drillsCachePromise = null;
-async function loadDrills() {
-  if (drillsCachePromise) return drillsCachePromise;
-  drillsCachePromise = (async () => {
-    const [classic, units] = await Promise.all([getJSON('/data/drills.json'), loadIndex()]);
+async function loadClassicDrills() {
+  const classic = await getJSON('/data/drills.json');
+  return (classic?.drills || []).map((d) => ({ ...d, key: d.id, source: 'classic', category: d.category || categorize(d, d.fen) }));
+}
+
+// Reads every lesson file (about 180), so only the "From lessons" tab and its drills wait for it.
+let lessonDrillsPromise = null;
+async function loadLessonDrills() {
+  if (lessonDrillsPromise) return lessonDrillsPromise;
+  lessonDrillsPromise = (async () => {
+    const units = await loadIndex();
     const list = [];
-    for (const d of classic?.drills || []) {
-      list.push({ ...d, key: d.id, source: 'classic', category: d.category || categorize(d, d.fen) });
-    }
     const candidates = flatLessons(units).filter((meta) => meta.hasPlay !== false);
     const lessons = await Promise.all(candidates.map(async (meta) => ({ meta, lesson: await getJSON(`/data/lessons/${meta.id}.json`) })));
     for (const { meta, lesson } of lessons) {
@@ -265,10 +268,10 @@ async function loadDrills() {
     }
     return list;
   })().catch((err) => {
-    drillsCachePromise = null;
+    lessonDrillsPromise = null;
     throw err;
   });
-  return drillsCachePromise;
+  return lessonDrillsPromise;
 }
 
 function drillResult(key) { return (store.get('coach.drills') || {})[key] || null; }
@@ -300,8 +303,9 @@ let drillsCat = 'all';
 let drillsUnsolved = false;
 
 async function renderDrills(root, params, query) {
-  const drills = await loadDrills();
-  if (query.play) return renderDrillPlay(root, drills, query.play);
+  if (query.play) return renderDrillPlay(root, await (query.play.includes('~') ? loadLessonDrills() : loadClassicDrills()), query.play);
+  const classicDrills = await loadClassicDrills();
+  let lessonDrills = null;
   if (query.cat && CATEGORIES.some((c) => c.id === query.cat)) {
     drillsTab = 'classic';
     drillsCat = query.cat;
@@ -309,7 +313,7 @@ async function renderDrills(root, params, query) {
 
   const f = frame(root, { title: 'Drills', back: '/coach', bodyClass: 'coach-drills' });
   const res = store.get('coach.drills') || {};
-  const solved = drills.filter((d) => res[d.key]?.ok).length;
+  const ring = h('div');
   const filterRow = h('div', { class: 'chip-row coach-drill-filters' });
   const content = h('div');
   f.body.append(
@@ -317,7 +321,7 @@ async function renderDrills(root, params, query) {
       h('div', { class: 'coach-drills-hero-text' },
         h('div', { class: 'home-card-title' }, 'Practical drills'),
         h('div', { class: 'home-card-sub' }, 'Play opening, middlegame & endgame positions out against Stockfish until you reach the goal.')),
-      progressRing(drills.length ? (solved / drills.length) * 100 : 0, 56)),
+      ring),
     h('div', { class: 'coach-drills-tabs' }, segmented([{ value: 'classic', label: 'Classic positions' }, { value: 'lessons', label: 'From lessons' }], drillsTab, (v) => { drillsTab = v; draw(); })),
     filterRow,
     content);
@@ -351,11 +355,13 @@ async function renderDrills(root, params, query) {
   function draw() {
     renderFilters();
     content.replaceChildren();
+    const drills = (drillsTab === 'classic' ? classicDrills : lessonDrills) || [];
+    ring.replaceChildren(progressRing(drills.length ? (drills.filter((d) => res[d.key]?.ok).length / drills.length) * 100 : 0, 56));
     if (drillsTab === 'classic') {
       const cats = drillsCat === 'all' ? CATEGORIES : CATEGORIES.filter((c) => c.id === drillsCat);
       let shownAny = false;
       for (const cat of cats) {
-        const allCat = drills.filter((d) => d.source === 'classic' && d.category === cat.id);
+        const allCat = drills.filter((d) => d.category === cat.id);
         const ds = drillsUnsolved ? allCat.filter((d) => !res[d.key]?.ok) : allCat;
         if (!ds.length && !(cat.id === 'middlegame' && drillsCat === 'middlegame')) continue;
         shownAny = true;
@@ -369,8 +375,13 @@ async function renderDrills(root, params, query) {
           h('div', { class: 'muted' }, 'Every drill in this filter is already solved!'),
           h('button', { class: 'btn btn-secondary', onclick: () => { drillsUnsolved = false; draw(); } }, 'Show solved drills')));
       }
+    } else if (!lessonDrills) {
+      content.append(h('div', { class: 'card muted' }, 'Loading lesson drills…'));
+      loadLessonDrills().then((list) => {
+        lessonDrills = list;
+        if (drillsTab === 'lessons') draw();
+      }).catch(() => content.replaceChildren(h('div', { class: 'card muted' }, 'Could not load the lesson drills. Check your connection and try again.')));
     } else {
-      const lessonDrills = drills.filter((d) => d.source === 'lesson');
       if (!lessonDrills.length) content.append(h('div', { class: 'card muted' }, 'Play-it-out exercises from lessons will appear here as lessons are added.'));
       const byUnit = new Map();
       for (const d of lessonDrills) { if (!byUnit.has(d.unit.id)) byUnit.set(d.unit.id, []); byUnit.get(d.unit.id).push(d); }

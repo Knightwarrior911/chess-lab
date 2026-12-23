@@ -1,5 +1,5 @@
 // Bot selection (/bots): hero of the selected bot, category rows, and the game setup sheet.
-import { h, icon, avatar, sheet, segmented, toggle, toast, ARROW_PREFS, ARROW_LEGEND } from '/js/ui.js';
+import { h, icon, avatar, sheet, closeSheets, segmented, toggle, toast, ARROW_PREFS, ARROW_LEGEND } from '/js/ui.js';
 import { store } from '/js/store.js';
 import { frame, navigate, buildPath } from '/js/router.js';
 import { fenProblem } from '/js/engine.js';
@@ -119,6 +119,7 @@ function openSetup(bot) {
     h('div', { class: 'setup-start' }, h('div', { class: 'setup-label' }, 'Start from'), startSeg, courseWrap, fenWrap),
   );
 
+  closeSheets(); // a second tap on Play must not stack another one
   const s = sheet({
     title: 'Game setup', body,
     actions: [{
