@@ -220,7 +220,7 @@
 
 /* ---- Tablet landscape: board column (left, sized by height) + scrolling
    status/feedback/controls column (right). */
-@media (min-width: 700px) and (min-height: 600px) and (orientation: landscape) {
+@media (orientation: landscape) and (min-width: 560px) {
   .pz-screen {
     display: grid;
     grid-template-columns: max(280px, min(56vw, calc(100dvh - 130px))) minmax(0, 1fr);

@@ -401,7 +401,7 @@ async function renderHome(root) {
       courses.length ? h('div', { class: 'op-courses' }, courses.map(courseCard)) : h('div', { class: 'muted op-none' }, 'No course matches — try the catalog results below.'),
       h('div', { class: 'section-title' }, `All named openings (${total})`),
       total ? h('div', { class: 'list' }, shown.map(catalogRow)) : h('div', { class: 'muted op-none' }, 'No named opening matches.'),
-      total > shown.length ? h('a', { class: 'btn btn-ghost btn-block', href: `#${buildPath('/openings/catalog', { q })}` }, `See all ${total} in the catalog`) : null);
+      ...(total > shown.length ? [h('a', { class: 'btn btn-ghost btn-block', href: `#${buildPath('/openings/catalog', { q })}` }, `See all ${total} in the catalog`)] : []));
   }
   let deb = 0;
   input.addEventListener('input', () => { clearTimeout(deb); deb = setTimeout(runSearch, 160); });
@@ -1543,7 +1543,7 @@ async function renderExplorer(root, params, query) {
             h('span', { class: 'home-card-kicker', style: { margin: 0 } }, 'Coach Elias'),
             evalTag),
           h('div', { class: 'op-ex-coach-txt' }, formatCoachText(insightText)))),
-      coachLinks.length ? h('div', { class: 'op-ex-coach-links' }, coachLinks) : null);
+      ...(coachLinks.length ? [h('div', { class: 'op-ex-coach-links' }, coachLinks)] : []));
 
     if (!rows || !rows.length) {
       table.replaceChildren(h('div', { class: 'op-ex-empty' },

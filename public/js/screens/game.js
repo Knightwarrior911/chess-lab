@@ -4,6 +4,7 @@
 import { Chess } from '/js/vendor/chess.js';
 import { Board, START_FEN } from '/js/board.js';
 import { h, icon, toast, sheet, confirmDialog, avatar, badge, toggle, CLASSIFICATIONS, ARROW_PREFS, formatCoachText, coachVoicePill, openCoachTranscript } from '/js/ui.js';
+import { onFeel } from '/js/human.js';
 import { Engine, botMove, strengthFor, formatScore, fenProblem, searchBudget } from '/js/engine.js';
 import { classify, winPct, reviewGame } from '/js/analysis.js';
 import { explainMove, threats as threatsOf, describePosition, hints as hintsFor, HABITS } from '/js/explain.js';
@@ -706,17 +707,30 @@ function createGame(root, rawOpts, { rematch }) {
 
   // ---- bubble helpers
   let hintBubble = false;
+  const bubbleEl = bubbleRow.querySelector('.play-bubble');
+  const uprightPhone = window.matchMedia('(max-width: 699.98px) and (orientation: portrait)');
+  // On an upright phone a choice of buttons sits under the board, within thumb reach, and leaves the dock to the text.
+  function placeBubbleActions() {
+    if (coachDock && uprightPhone.matches && bubbleActions.children.length > 1) chatArea.prepend(bubbleActions);
+    else bubbleEl.append(bubbleActions);
+  }
+  uprightPhone.addEventListener('change', placeBubbleActions);
+  function hideBubble() {
+    bubbleRow.hidden = true;
+    bubbleActions.replaceChildren();
+    placeBubbleActions();
+  }
   function resetHint() {
     hintState = null;
     btnHint.querySelector('span').textContent = 'Hint';
-    if (hintBubble) { bubbleRow.hidden = true; hintBubble = false; }
+    if (hintBubble) { hideBubble(); hintBubble = false; }
   }
   function setBubble({ who = 'bot', text = '', kind = null, actions = [], items = null, speak = false } = {}) {
     if (destroyed) return;
     stopCoachDemo({ restore: false });
     hintBubble = false;
-    bubbleRow.hidden = !text;
-    if (!text) return;
+    if (!text) { hideBubble(); return; }
+    bubbleRow.hidden = false;
     currentBubbleText = text;
     const isCoachSpeaker = who === 'coach' || o.coach || who === 'hint';
     bubblePill.el.hidden = !isCoachSpeaker;
@@ -731,6 +745,7 @@ function createGame(root, rawOpts, { rematch }) {
       items ? h('div', { class: 'play-bubble-items' }, items.map((it) => h('div', { class: 'play-bubble-item' }, h('span', { class: 'muted' }, it.label), h('span', it.value)))) : null,
     );
     bubbleActions.replaceChildren(...actions.map((a) => h('button', { class: `btn btn-${a.kind || 'secondary'} btn-sm`, onclick: a.onClick }, a.label)));
+    placeBubbleActions();
     bubbleRow.classList.remove('pop');
     void bubbleRow.offsetWidth;
     bubbleRow.classList.add('pop');
@@ -1628,9 +1643,8 @@ function createGame(root, rawOpts, { rematch }) {
     } catch (e) {
       if (e?.cancelled || destroyed || epoch !== q.epoch) return;
       console.error(e);
-      // fall back to a random legal move so the game never stalls
-      const legal = chess.moves({ verbose: true });
-      const m = pick(legal);
+      // The engine died: play something sensible so the game never stalls.
+      const m = onFeel(fen, chess.moves({ verbose: true }));
       res = { from: m.from, to: m.to, promotion: m.promotion };
     }
     if (destroyed || epoch !== q.epoch || chess.fen() !== fen || phase === 'over') return;
@@ -1855,13 +1869,13 @@ function createGame(root, rawOpts, { rematch }) {
       if (o.coach) {
         setBubble({ who: 'coach', text: "Checkmate taken back — let's rewind and see how you can defend that threat!", speak: true });
       } else {
-        bubbleRow.hidden = true;
+        hideBubble();
         toast('Checkmate taken back — your move', { kind: 'info' });
       }
     } else if (coach) {
       justTookBack = true;
       setBubble({ who: 'coach', text: pickFresh('retry', COACH_CHAT.retryPrompt), speak: true });
-    } else bubbleRow.hidden = true;
+    } else hideBubble();
     renderAll();
     refreshAnnotations();
     startLive();
@@ -2297,6 +2311,7 @@ function createGame(root, rawOpts, { rematch }) {
       timers.clear();
       clearInterval(clockTimer);
       document.removeEventListener('visibilitychange', onVis);
+      uprightPhone.removeEventListener('change', placeBubbleActions);
       bubblePill.destroy();
       unsubBubble();
       voice.stop();

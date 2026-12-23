@@ -831,7 +831,7 @@ async function renderLesson(root, { id }, query = {}) {
             info.replaceChildren(
               h('span', { class: 'pill lesson-goal' }, GOAL_LABEL[goal] || goal),
               h('span', { class: 'muted' }, `Move ${Math.min(moves + 1, maxMoves)} of ${maxMoves}`),
-              thinking ? h('span', { class: 'lesson-thinking' }, 'Thinking…') : null);
+              ...(thinking ? [h('span', { class: 'lesson-thinking' }, 'Thinking…')] : []));
           },
           onEnd: ({ ok, reason }) => {
             if (tk !== token) return;

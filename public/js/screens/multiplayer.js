@@ -294,7 +294,7 @@ async function renderLobby(root, params, query = {}) {
   const codeInput = h('input', {
     class: 'text-input mp-code-input',
     type: 'text',
-    placeholder: 'Enter 6-letter code (e.g. K7M4QP)',
+    placeholder: 'e.g. K7M4QP',
     maxlength: 9,
     autocapitalize: 'characters',
     autocomplete: 'off',

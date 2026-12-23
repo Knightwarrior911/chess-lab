@@ -280,7 +280,7 @@
    strip/panel/controls column (right). Shared by Learn, Practice and the
    off-book Sparring board screens (boardScreen() builds the same shape:
    plan slot, board wrap, move strip, coach panel, controls). */
-@media (min-width: 700px) and (min-height: 600px) and (orientation: landscape) {
+@media (orientation: landscape) and (min-width: 560px) {
   .screen-body.op-play {
     display: grid;
     grid-template-columns: max(280px, min(56vw, calc(100dvh - 110px))) minmax(0, 1fr);

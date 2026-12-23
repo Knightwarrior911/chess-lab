@@ -1,22 +1,26 @@
 // human.js — bots that play like people. One engine search records how every candidate looks at each
 // depth; the bot then plays what somebody of its rating would have *seen*: it calculates only so far,
-// misjudges a little, overlooks things now and then, and leans towards its own habits.
+// misjudges a little, overlooks things now and then, and leans towards its own habits. What it never
+// does is skip the check a player of that rating makes on every move (`safe`): strong players lose
+// games to deep or quiet mistakes, not to pieces left hanging.
 import { Chess } from '/js/vendor/chess.js';
 import {
   PIECE_VALUES, at, attackers, controls, fileOf, gridOf, kingSquare, materialBalance, opponentOf, rankOf, see, uciOf,
 } from '/js/tactics.js';
 
-// How a rating shows up in play. Anchors are interpolated; tuned by matches against Stockfish's UCI_Elo.
-// vision: plies calculated reliably · noise: misjudgement in centipawns · lapse: chance per move of
-// playing on feel without checking the reply · mate: longest mate noticed.
+// How a rating shows up in play. Anchors are interpolated; tuned against moves real players of that
+// rating chose in the same positions (Lichess rapid), and by matches against Stockfish's UCI_Elo.
+// vision: plies calculated on average · safe: plies every candidate gets, however distracted ·
+// noise: misjudgement in centipawns · lapse: chance per move of looking no further than `safe` ·
+// mate: longest mate noticed.
 const LEVELS = [
-  { elo: 250, vision: 1, noise: 190, lapse: 0.42, mate: 1 },
-  { elo: 600, vision: 1.6, noise: 135, lapse: 0.26, mate: 1 },
-  { elo: 1000, vision: 2.8, noise: 90, lapse: 0.13, mate: 2 },
-  { elo: 1400, vision: 4.5, noise: 58, lapse: 0.06, mate: 2 },
-  { elo: 1800, vision: 6.5, noise: 36, lapse: 0.025, mate: 3 },
-  { elo: 2200, vision: 9, noise: 20, lapse: 0.008, mate: 4 },
-  { elo: 2700, vision: 13, noise: 9, lapse: 0, mate: 8 },
+  { elo: 250, vision: 1, safe: 0, noise: 190, lapse: 0.42, mate: 1 },
+  { elo: 600, vision: 1.6, safe: 0, noise: 135, lapse: 0.26, mate: 1 },
+  { elo: 1000, vision: 2.8, safe: 1, noise: 90, lapse: 0.13, mate: 2 },
+  { elo: 1400, vision: 4, safe: 2, noise: 78, lapse: 0.1, mate: 2 },
+  { elo: 1800, vision: 6, safe: 4, noise: 58, lapse: 0.06, mate: 3 },
+  { elo: 2200, vision: 8.5, safe: 7, noise: 38, lapse: 0.03, mate: 4 },
+  { elo: 2700, vision: 13, safe: 11, noise: 12, lapse: 0, mate: 8 },
 ];
 
 export function humanLevel(elo) {
@@ -25,7 +29,7 @@ export function humanLevel(elo) {
   const [a, b] = [LEVELS[i - 1], LEVELS[i]];
   const t = (e - a.elo) / (b.elo - a.elo);
   const mix = (k) => a[k] + (b[k] - a[k]) * t;
-  return { vision: mix('vision'), noise: mix('noise'), lapse: mix('lapse'), mate: Math.round(mix('mate')) };
+  return { vision: mix('vision'), safe: mix('safe'), noise: mix('noise'), lapse: mix('lapse'), mate: Math.round(mix('mate')) };
 }
 
 function gaussian() {
@@ -83,8 +87,8 @@ const pickBy = (items, weight) => {
   return items.at(-1);
 };
 
-// A lapse: an ordinary-looking move played without asking what the reply is. Never a self-evident giveaway.
-function onFeel(fen, moves, ctx) {
+/** An ordinary-looking move played without asking what the reply is. Never a self-evident giveaway. */
+export function onFeel(fen, moves, ctx = {}) {
   const me = moves[0].color;
   const start = materialBalance(gridOf(fen), me);
   const plausible = moves.filter((mv) => {
@@ -116,43 +120,63 @@ export async function humanMove(engine, fen, params, { last = null, clockMs = nu
   // Short of time, people see less and slip more.
   const hurry = clockMs != null && clockMs < 20000 ? (clockMs < 8000 ? 2 : 1) : 0;
   const vision = Math.max(1, level.vision - hurry);
-  const lapse = Math.min(0.5, level.lapse * (1 + hurry * 0.7));
+  const safe = Math.max(0, Math.floor(level.safe - hurry + Math.random())); // 1.5 = one ply half the time, two the other half
 
   const mate1 = moves.find((m) => m.san.endsWith('#'));
   if (moves.length === 1 || mate1) return { mv: mate1 || moves[0], thinkMs: thinkTime({ gap: 200, legal: moves.length, speed, clockMs }), resign: false };
 
-  // seen: uci → value at each depth, from one multi-line search.
-  const seen = new Map();
-  const depth = Math.min(16, Math.ceil(vision) + 3);
+  // rows: uci → what the move is worth at each depth, from one multi-line search.
+  const rows = new Map();
+  const width = Math.min(moves.length, params.elo < 1200 ? 16 : 10);
   const res = await engine.analyse(fen, {
-    depth, movetime: params.elo >= 2000 ? 1000 : 600, multipv: Math.min(moves.length, params.elo < 1200 ? 16 : 10),
-    onInfo: (info) => {
-      const row = seen.get(info.pv[0]) || [];
-      row[info.depth] = info.score;
-      seen.set(info.pv[0], row);
+    depth: Math.min(16, Math.ceil(vision) + 3), movetime: params.elo >= 2000 ? 1200 : 700, multipv: width,
+    onInfo: ({ bound, depth, score, pv }) => {
+      if (bound) return;
+      const row = rows.get(pv[0]) || [];
+      row[depth] = valueOf(score, me, level.mate);
+      rows.set(pv[0], row);
     },
   });
   const best = valueOf(res.lines[0].score, me, 99);
   const resign = !!params.resigns && ply > 40 && best <= -700 && Math.random() < 0.4; // about a queen down
-
   const recapture = !!last?.captured && moves.some((m) => m.to === last.to && m.captured);
-  if (Math.random() < lapse) {
+
+  const lapse = Math.random() < Math.min(0.5, level.lapse * (1 + hurry * 0.7));
+  if (lapse && safe < 2) {
     return { mv: onFeel(fen, moves, { traits, last }), thinkMs: thinkTime({ gap: 60, legal: moves.length, recapture, speed, clockMs }), resign };
   }
 
-  // Careless when it is already decided, sharp when it matters.
-  const noise = level.noise * (1 + Math.min(1, Math.abs(best) / 700)) * (1 + hurry * 0.4);
+  // A move that is refuted drops out of the listed lines and keeps the flattering score it had before.
+  // At every depth it is worth at most the worst move still listed there; how much less is unknown, so
+  // one that drops out within the depth this player always checks is not played at all.
+  const floor = [];
+  for (let d = 1; d <= 16; d++) {
+    const listed = [...rows.values()].map((row) => row[d]).filter((v) => v != null);
+    if (listed.length >= width) floor[d] = Math.min(...listed);
+  }
+  const worth = (row, reach) => {
+    let v = null;
+    for (let d = 1; d <= reach || v == null; d++) {
+      if (row[d] != null) v = row[d];
+      else if (d <= reach && floor[d] != null) v = v == null ? floor[d] : Math.min(v, floor[d]);
+    }
+    return v;
+  };
+
   const swayed = Math.min(1, level.noise / 45); // strong players do not play a move because it looks nice
+  // Careless when it is already decided, sharp when it matters.
+  const noise = level.noise * (1 + swayed * Math.min(1, Math.abs(best) / 700)) * (1 + hurry * 0.4);
+  // Misjudging a position is human; choosing a move already seen to lose material is not.
+  const dropped = (row) => row[safe] == null && floor[safe] != null && row.slice(0, safe).some((v) => v != null);
+  const glance = new Map([...rows].map(([uci, row]) => [uci, dropped(row) ? -Infinity : worth(row, safe)]));
+  const refuted = !safe ? -Infinity : Math.max(...glance.values()) - 130;
   const scored = [];
   for (const mv of moves) {
-    const row = seen.get(uciOf(mv));
-    if (!row) continue;
+    const row = rows.get(uciOf(mv));
+    if (!row || glance.get(uciOf(mv)) < refuted) continue;
     // This move got looked at this deeply, and no deeper.
-    const reach = Math.max(1, Math.round(vision + gaussian() * Math.min(2, 0.35 * vision)));
-    let score = null;
-    for (let d = Math.min(reach, row.length - 1); d >= 0 && !score; d--) score = row[d];
-    score ||= row.find(Boolean);
-    scored.push({ mv, value: valueOf(score, me, level.mate) + gaussian() * noise + appeal(fen, mv, { traits, last }) * Math.max(0.25, swayed) });
+    const reach = Math.max(1, safe, lapse ? 0 : Math.round(vision + gaussian() * Math.min(2, 0.35 * vision)));
+    scored.push({ mv, value: worth(row, reach) + gaussian() * noise + appeal(fen, mv, { traits, last }) * Math.max(0.25, swayed) });
   }
   scored.sort((a, b) => b.value - a.value);
   const gap = scored.length > 1 ? scored[0].value - scored[1].value : 200;

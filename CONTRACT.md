@@ -35,7 +35,7 @@ Classification badge glyphs: brilliant `!!`, great `!`, best `★`, excellent `�
 | Bots content | `public/data/bots.json`, `public/img/bots/*.svg`, `public/img/coach.svg` |
 | Lessons content (4 owners by unit range) | `public/data/lessons/<lessonId>.json`, `public/data/lessons/units/<unitId>.json` |
 | Openings content (2 owners) | `public/data/openings/courses/<courseId>.json` |
-| Shell (wave 2) | `public/index.html`, `public/js/main.js`, `public/js/router.js`, `public/js/screens/home.js`, `public/js/screens/me.js`, `public/css/screens/shell.css`, `public/data/tips.json` |
+| Shell (wave 2) | `public/index.html`, `public/js/main.js`, `public/js/router.js`, `public/js/screens/home.js`, `public/js/screens/me.js`, `public/css/screens/shell.css`, `public/css/screens/phone.css` (phones only, loaded last), `public/data/tips.json` |
 | Play (wave 2) | `public/js/screens/bots.js`, `public/js/screens/game.js`, `public/js/screens/review.js`, `public/js/screens/analysis.js`, `public/css/screens/play.css` |
 | Coach (wave 2) | `public/js/screens/coach.js`, `public/js/screens/lesson.js`, `public/js/screens/masters.js`, `public/css/screens/coach.css`, `public/data/drills.json` |
 | Puzzles (wave 2) | `public/js/screens/puzzles.js`, `public/js/glicko.js`, `public/css/screens/puzzles.css` |
@@ -111,7 +111,7 @@ export function searchBudget(kind /* 'live'|'move'|'review'|'hint'|'analysis' */
 ```
 `bot` is a bots.json bot object. `bot.engine` params semantics:
 - `uciElo` (1320–3190): use `UCI_LimitStrength true` + `UCI_Elo`, search `movetime` (default 400 ms).
-- `human: true, elo` (every bot below 2000, the coach below 2000, all `human` category bots): `/js/human.js` `humanMove()`. One multi-line search records each root move's score per depth; the bot plays what a player of that `elo` would have seen (calculation depth, misjudgement, occasional lapse on a plausible move) plus its `traits` (`attack`, `trade`, `quiet`, `pawns`, `queen`, about -1.5…1.5). `speed` scales thinking time. `resigns: true` lets it resign when about a queen down after move 20. A mate in one is always played.
+- `human: true, elo` (every bot below 2000, the coach below 2000, all `human` category bots): `/js/human.js` `humanMove()`. One multi-line search records each root move's score per depth; the bot plays what a player of that `elo` would have seen (calculation depth, misjudgement, occasional lapse). `safe` in `LEVELS` is the depth every candidate is always checked to: a move seen to lose more than 1.3 pawns there is never played (fractions blend two depths; 0 = no check). A root move that leaves the listed lines is worth at most the worst line still listed, never its earlier score. Judge changes by blunder rate next to real players of the same rating, not by match results alone plus its `traits` (`attack`, `trade`, `quiet`, `pawns`, `queen`, about -1.5…1.5). `speed` scales thinking time. `resigns: true` lets it resign when about a queen down after move 20. A mate in one is always played.
 - `bot.repertoire` (`{white: ["d4 d5 Bf4"], black: [...]}`, canonical SAN) is followed before the book while the game matches a line. `botMove` returns `{uci, san, from, to, promotion, source, thinkMs?, resign?}`.
 - `full: true` → full strength, `movetime` (default 1000).
 - `thinkMs: [min, max]` artificial delay range (applied by caller UI, not engine.js).

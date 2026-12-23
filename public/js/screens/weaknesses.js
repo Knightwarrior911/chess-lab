@@ -1010,7 +1010,7 @@ async function buildSessionItems(query, man) {
 
   const mainCat = isFocus ? (diag.topFocus[0] || WEAKNESS_CATEGORIES[0]) : (CAT_BY_ID[normalizeCatId(query.cat)] || WEAKNESS_CATEGORIES[0]);
   return {
-    title: isFocus ? 'Personalized Weakness Drill' : mainCat.title,
+    title: isFocus ? 'Weakness Drill' : mainCat.title,
     subtitle: isFocus ? 'Fresh similar situations matched to your patterns' : mainCat.goal,
     cat: mainCat,
     items,

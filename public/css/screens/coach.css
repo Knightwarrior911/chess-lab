@@ -46,7 +46,6 @@
 .coach-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 @media (min-width: 700px) and (min-height: 600px) {
   .coach-actions { grid-template-columns: repeat(4, 1fr); }
-  .wk-train-screen > .wk-actions { padding: 8px 12px calc(10px + env(safe-area-inset-bottom)); }
 }
 .coach-action {
   display: flex;
@@ -577,7 +576,7 @@
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
-  padding: 8px 12px calc(10px + var(--safe-bottom));
+  padding: 8px 12px calc(10px + env(safe-area-inset-bottom));
   background: var(--panel);
   border-top: 1px solid var(--line);
   flex-shrink: 0;
@@ -604,7 +603,7 @@
    panel column (right). Shared by the Lesson player, Drills (PlaySession)
    and Master Games guess/replay — all three build the same .lesson-stage
    shape (top info row, demo bar, plan bar, board wrap, panel). */
-@media (min-width: 700px) and (min-height: 600px) and (orientation: landscape) {
+@media (orientation: landscape) and (min-width: 560px) {
   .lesson-stage {
     display: grid;
     grid-template-columns: max(280px, min(56vw, calc(100dvh - 110px))) minmax(0, 1fr);

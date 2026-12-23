@@ -229,7 +229,7 @@ export class Engine {
       state.linesByIdx.set(info.multipv, { depth: info.depth, score: normalized, pv: info.pv });
     }
     if (state.onInfo) {
-      state.onInfo({ multipv: info.multipv, depth: info.depth, score: normalized, pv: info.pv, san: pvToSan(state.fen, info.pv) });
+      state.onInfo({ multipv: info.multipv, depth: info.depth, score: normalized, bound: info.bound, pv: info.pv, san: pvToSan(state.fen, info.pv) });
     }
   }
 

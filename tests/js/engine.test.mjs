@@ -8,7 +8,7 @@ import { test, after } from 'node:test';
 import { createNodeTransport } from './helpers/engineTransport.mjs';
 
 const { Engine, scoreToWin, formatScore, strengthFor, botMove, fenProblem } = await import('/js/engine.js');
-const { humanLevel } = await import('/js/human.js');
+const { humanLevel, humanMove } = await import('/js/human.js');
 const { Chess } = await import('/js/vendor/chess.js');
 
 const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
@@ -107,6 +107,37 @@ test('botMove: even a 250 bot does not just give its queen away for nothing', as
   }
 });
 
+test('humanMove: a move that drops out of the lines once refuted is not played on its old, flattering score', async () => {
+  const quiet = ['e2e4', 'd2d4', 'g1f3', 'c2c4', 'b1c3', 'e2e3', 'd2d3', 'c2c3', 'g2g3'];
+  // g2g4 looks winning for two plies; from the third it is refuted and an eleventh move takes its slot.
+  const search = {
+    async analyse(fen, { onInfo }) {
+      for (let depth = 1; depth <= 12; depth++) {
+        const listed = depth < 3 ? ['g2g4', ...quiet] : [...quiet, 'h2h3'];
+        listed.forEach((uci, i) => onInfo({ multipv: i + 1, depth, bound: false, score: { cp: uci === 'g2g4' ? 400 : 30 - i }, pv: [uci] }));
+      }
+      return { lines: [{ score: { cp: 30 } }] };
+    },
+  };
+  for (const elo of [1800, 2100]) {
+    for (let i = 0; i < 60; i++) {
+      const { mv } = await humanMove(search, START_FEN, { human: true, elo }, { ply: 0 });
+      assert.notEqual(mv.san, 'g4', `elo ${elo}`);
+    }
+  }
+});
+
+test('humanMove: a strong player never picks a move it can see losing a piece, however it misjudges', async () => {
+  const listed = ['e2e4', 'd2d4', 'g1f3', 'c2c4', 'b1c3', 'e2e3', 'd2d3', 'c2c3', 'g2g3', 'g2g4'];
+  const search = {
+    async analyse(fen, { onInfo }) {
+      for (let depth = 1; depth <= 12; depth++) listed.forEach((uci, i) => onInfo({ multipv: i + 1, depth, bound: false, score: { cp: i < 9 ? 10 : -160 }, pv: [uci] }));
+      return { lines: [{ score: { cp: 10 } }] };
+    },
+  };
+  for (let i = 0; i < 400; i++) assert.notEqual((await humanMove(search, START_FEN, { human: true, elo: 1500 }, {})).mv.san, 'g4');
+});
+
 test('botMove: a personal repertoire is followed while the game matches it, and dropped when it does not', async () => {
   const bot = { id: 'h', engine: { human: true, elo: 1200 }, repertoire: { white: ['d4 d5 Bf4'], black: [] } };
   const c = new Chess();
@@ -120,7 +151,7 @@ test('botMove: a personal repertoire is followed while the game matches it, and 
 test('botMove: a human bot that resigns only does so in a lost position', async () => {
   const bot = { id: 'h', engine: { human: true, elo: 1800, resigns: true } };
   let gaveUp = false;
-  for (let i = 0; i < 12 && !gaveUp; i++) gaveUp = (await botMove('6k1/5ppp/8/8/8/8/1q3PPP/6K1 w - - 0 40', bot, { plyCount: 78 })).resign;
+  for (let i = 0; i < 12 && !gaveUp; i++) gaveUp = (await botMove('1r4k1/5ppp/8/8/8/8/1q3PPP/6K1 w - - 0 40', bot, { plyCount: 78 })).resign;
   assert.ok(gaveUp);
   for (let i = 0; i < 4; i++) assert.ok(!(await botMove(START_FEN, bot, { plyCount: 78 })).resign);
 });

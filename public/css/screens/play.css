@@ -788,8 +788,8 @@
 }
 
 /* ============================================================ */
-/* Tablet (iPad-class: real width AND height — excludes a phone  */
-/* rotated to landscape) board-screen layouts.                   */
+/* Board-screen layouts for tablets. Phones on their side share  */
+/* the landscape grids; phone.css tightens those.                */
 /* ============================================================ */
 
 /* Portrait tablet: board screens already self-limit their width to
@@ -805,7 +805,7 @@
   .play-screen.is-coach.demoing .play-board-row { width: min(100%, calc(100dvh - 560px)); }
 }
 
-@media (min-width: 700px) and (min-height: 600px) and (orientation: landscape) {
+@media (orientation: landscape) and (min-width: 560px) {
   /* ---- Play (bot game / Play with Coach): board column (left, sized by
      available height) + scrolling panel column (right: banners, coach dock,
      demo bar, chat/feedback, bottom bar). */
