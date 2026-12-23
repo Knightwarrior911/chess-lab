@@ -2,6 +2,8 @@
 
 :root {
   color-scheme: light;
+  /* Clears the home indicator (about 13px) without giving away the whole 34px zone. */
+  --safe-b: min(env(safe-area-inset-bottom, 0px), 20px);
   --bg: #f4f3ef;
   --bg-deep: #eae8e1;
   --body-backdrop: #e4e2da;
@@ -115,6 +117,13 @@
 
 *, *::before, *::after { box-sizing: border-box; }
 html, body { height: 100%; }
+/* From the Home Screen, iOS opens the app one status bar short and leaves a dead strip at the bottom
+   that no element can paint. A root taller than that viewport makes iOS grow it to the full screen
+   (100dvh and fixed elements follow). Only the root: icons added with an opaque status bar really are
+   shorter than 100vh, and #app must keep fitting them. */
+@media (display-mode: standalone), (display-mode: fullscreen) {
+  html, body { height: 100vh; }
+}
 html { -webkit-text-size-adjust: 100%; overscroll-behavior: none; }
 body {
   margin: 0;
@@ -203,7 +212,7 @@ img { max-width: 100%; display: block; }
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
   overscroll-behavior: contain;
-  padding: 14px 16px calc(24px + env(safe-area-inset-bottom));
+  padding: 14px 16px calc(24px + var(--safe-b));
   scrollbar-width: thin;
   scrollbar-color: var(--scroll-thumb) transparent;
 }
@@ -247,6 +256,8 @@ img { max-width: 100%; display: block; }
   text-overflow: ellipsis;
 }
 
+/* The tab bar already clears the home indicator for whatever is above it. */
+.view:has(+ .tabbar:not([hidden])) { --safe-b: 0px; }
 .tabbar {
   display: grid;
   grid-auto-flow: column;
@@ -255,7 +266,7 @@ img { max-width: 100%; display: block; }
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
   border-top: 1px solid var(--line);
-  padding: 6px 6px calc(7px + env(safe-area-inset-bottom));
+  padding: 6px 6px calc(7px + var(--safe-b));
   flex-shrink: 0;
   z-index: 30;
 }
@@ -504,7 +515,7 @@ a.card:active, button.card:active, .card.tap:active {
   display: flex;
   align-items: flex-end;
   gap: 10px;
-  padding: 10px 14px calc(10px + env(safe-area-inset-bottom));
+  padding: 10px 14px calc(10px + var(--safe-b));
   background: var(--panel);
   border-top: 1px solid var(--line);
 }
@@ -519,7 +530,7 @@ a.card:active, button.card:active, .card.tap:active {
   line-height: 1.48;
   max-width: 82%;
 }
-.coach-bubble-actions { display: flex; gap: 8px; margin-top: 8px; padding: 0 14px calc(6px + env(safe-area-inset-bottom)); }
+.coach-bubble-actions { display: flex; gap: 8px; margin-top: 8px; padding: 0 14px calc(6px + var(--safe-b)); }
 
 .coach-move-chip {
   display: inline-block;
@@ -614,7 +625,7 @@ a.card:active, button.card:active, .card.tap:active {
   position: fixed;
   left: 12px;
   right: 12px;
-  bottom: calc(14px + env(safe-area-inset-bottom));
+  bottom: calc(14px + var(--safe-b));
   z-index: 420;
   display: flex;
   align-items: flex-start;
@@ -631,7 +642,7 @@ a.card:active, button.card:active, .card.tap:active {
   pointer-events: none;
   transition: opacity .22s var(--ease), transform .24s var(--ease);
 }
-.coach-caption.has-tabbar { bottom: calc(74px + env(safe-area-inset-bottom)); }
+.coach-caption.has-tabbar { bottom: calc(74px + var(--safe-b)); }
 .coach-caption.show { opacity: 1; transform: translateY(0) scale(1); pointer-events: auto; }
 .coach-caption .avatar { border: 2px solid var(--green); flex-shrink: 0; margin-top: 2px; }
 .cc-body { flex: 1; min-width: 0; }
@@ -684,7 +695,7 @@ a.card:active, button.card:active, .card.tap:active {
   position: fixed;
   left: 0;
   right: 0;
-  bottom: calc(92px + env(safe-area-inset-bottom));
+  bottom: calc(92px + var(--safe-b));
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -729,7 +740,7 @@ a.card:active, button.card:active, .card.tap:active {
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  padding-bottom: env(safe-area-inset-bottom);
+  padding-bottom: var(--safe-b);
   box-shadow: 0 -10px 36px rgba(0, 0, 0, .22);
 }
 .sheet.show { transform: translateY(0); }
@@ -766,7 +777,7 @@ a.card:active, button.card:active, .card.tap:active {
 .sheet-title { font-size: 17px; font-weight: 800; letter-spacing: -.015em; }
 .sheet-close { display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 50%; background: var(--surface); color: var(--text-2); margin-left: auto; }
 .sheet-body { padding: 4px 18px 16px; overflow-y: auto; }
-.sheet-actions { display: flex; gap: 10px; padding: 10px 18px calc(14px + env(safe-area-inset-bottom)); flex-shrink: 0; border-top: 1px solid var(--line); }
+.sheet-actions { display: flex; gap: 10px; padding: 10px 18px 14px; flex-shrink: 0; border-top: 1px solid var(--line); }
 .sheet-actions .btn { flex: 1; }
 .confirm-text { font-size: 15px; color: var(--text-2); padding: 6px 0 2px; line-height: 1.48; }
 

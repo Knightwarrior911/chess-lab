@@ -155,7 +155,7 @@
   justify-content: space-around;
   align-items: center;
   gap: 6px;
-  padding: 8px 10px calc(8px + env(safe-area-inset-bottom));
+  padding: 8px 10px calc(8px + var(--safe-b));
   background: var(--chrome-bg);
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
@@ -183,7 +183,7 @@
 .op-dots i.on { background: var(--green); }
 .op-errs { font-size: 12px; font-weight: 800; color: var(--muted); min-height: 14px; }
 .op-errs.bad { color: var(--c-miss); }
-.op-summary { position: absolute; inset: 0; z-index: 30; background: var(--bg); overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 14px 14px calc(16px + env(safe-area-inset-bottom)); }
+.op-summary { position: absolute; inset: 0; z-index: 30; background: var(--bg); overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 14px 14px calc(16px + var(--safe-b)); }
 .op-sum-hero { display: flex; align-items: center; gap: 16px; }
 .op-sum-title { font-size: 19px; font-weight: 900; margin-top: 2px; }
 .op-sum-actions { margin-top: 18px; }
@@ -200,7 +200,7 @@
 .op-ex-title { line-height: 1.25; }
 .op-explorer .op-strip { border-top: 1px solid var(--line); }
 .op-ex-controls { border-top: none; border-bottom: 1px solid var(--line); padding-bottom: 8px; }
-.op-ex-table { padding: 6px 10px calc(14px + env(safe-area-inset-bottom)); }
+.op-ex-table { padding: 6px 10px calc(14px + var(--safe-b)); }
 .op-ex-head, .op-ex-row { display: grid; grid-template-columns: 62px 64px 1fr; align-items: center; gap: 8px; }
 .op-ex-head { font-size: 11.5px; font-weight: 800; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; padding: 6px 6px; }
 .op-ex-row { width: 100%; text-align: left; padding: 9px 6px; border-radius: 8px; color: var(--text); border-bottom: 1px solid var(--line); }

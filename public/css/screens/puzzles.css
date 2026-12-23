@@ -58,7 +58,7 @@
 .pz-themes .chip { padding: 5px 10px; font-size: 12.5px; }
 @keyframes pz-pop { from { transform: translateY(6px); opacity: 0; } to { transform: none; opacity: 1; } }
 
-.pz-controls { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 14px calc(10px + env(safe-area-inset-bottom)); flex-shrink: 0; }
+.pz-controls { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 14px calc(10px + var(--safe-b)); flex-shrink: 0; }
 .pz-controls:empty { padding-top: 0; }
 .pz-controls .btn {
   flex: 1 1 calc(33.33% - 8px);
