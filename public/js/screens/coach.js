@@ -1,17 +1,13 @@
 // Coach section: coach home (/coach), unit detail (/coach/unit/:id) and drills (/coach/drills).
 import { h, icon, avatar, progressRing, segmented, toast, formatCoachText, coachVoicePill } from '/js/ui.js';
-import { Board } from '/js/board.js';
-import { Chess } from '/js/vendor/chess.js';
 import { store } from '/js/store.js';
 import { voice } from '/js/voice.js';
-import { navigate, frame, headerButton, back, buildPath } from '/js/router.js';
+import { navigate, frame, buildPath } from '/js/router.js';
 import { miniBoard } from '/js/mini.js';
+import { GOAL_LABEL } from '/js/goal.js';
 import { getJSON } from '/js/screens/home.js';
-import {
-  LEVELS, levelName, loadIndex, flatLessons, lessonProgress, nextLesson, getCoach, boardSettings,
-  PlaySession, GOAL_LABEL, starRow, sleep, moveSound,
-} from '/js/screens/lesson.js';
-import { createPlanMode, createCoachLinePlayer } from '/js/plan.js';
+import { LEVELS, levelName, loadIndex, flatLessons, nextLesson, getCoach, starRow } from '/js/screens/lesson.js';
+import { mountGame } from '/js/screens/game.js';
 
 // ----------------------------------------------------------------------- helpers ---
 
@@ -407,181 +403,28 @@ function renderDrillPlay(root, drills, key) {
   const list = drills.filter((x) => x.source === d.source && (d.source === 'lesson' || x.category === d.category));
   const nextDrill = list[list.indexOf(d) + 1] || null;
 
-  let currentText = '';
-  let hintBusy = false;
-  let demoToken = 0;
-  let dead = false;
-
-  const planHeaderBtn = h('button', { class: 'screen-header-btn', 'aria-label': 'Plan moves', title: 'Plan mode' }, icon('compass', 20));
-  const header = h('header', { class: 'screen-header' },
-    h('button', { class: 'screen-header-back', 'aria-label': 'Back', onclick: () => back('/coach/drills') }, icon('back')),
-    h('div', { class: 'screen-header-title' }, d.title),
-    h('div', { class: 'screen-header-right' },
-      planHeaderBtn,
-      headerButton('flip', () => board.flip(), 'Flip board'),
-      headerButton('volume', () => currentText && voice.speak(currentText, { inline: true }), 'Replay voice')));
-  const info = h('div', { class: 'lesson-play-info' });
-  const boardEl = h('div', { class: 'lesson-board' });
-  const bubbleText = h('div', { class: 'lesson-bubble-text' });
-  const drillPill = coachVoicePill({ voice, store, getText: () => currentText, label: 'Coach Elias' });
-  const bubble = h('div', { class: 'lesson-bubble' }, drillPill.el, bubbleText);
-  const actions = h('div', { class: 'lesson-actions' });
-  const drillAv = avatar('/img/coach.svg', 44);
-  const coachRow = h('div', { class: 'lesson-coach', dataset: { coachInline: '1' } }, drillAv, bubble);
-  const unsubDrill = voice.subscribe((st) => drillAv.classList.toggle('speaking', st.speaking && st.text === currentText));
-  const screenEl = h('div', { class: 'screen lesson-screen drill-screen' });
-  const board = new Board(boardEl, { fen: d.fen, interactive: 'none', ...boardSettings() });
-  const demoBarEl = h('div', { class: 'play-demo-bar', hidden: true });
-  const demo = createCoachLinePlayer({
-    board,
-    screenEl,
-    barEl: demoBarEl,
-    backLabel: 'Back to drill',
-    onStart: () => {
-      if (plan.active) plan.exit({ restoreBoard: false });
-    },
-    getRestoreState: () => {
-      if (!session?.chess) return null;
-      return {
-        fen: session.chess.fen(),
-        lastMove: board._lastMove ? [...board._lastMove] : null,
-        interactive: (!session.ended && !session.busy) ? (session.student === 'w' ? 'white' : 'black') : 'none',
-      };
+  return mountGame(root, {
+    fen: d.fen,
+    backTo: '/coach/drills',
+    goal: {
+      type: d.goal,
+      maxMoves: d.maxMoves || 40,
+      engine: d.engine,
+      title: d.title,
+      description: d.source === 'classic' ? d.description : `${levelName(d.level)} · ${d.unit.title}`,
+      intro: d.tip || d.description || `${GOAL_LABEL[d.goal]}.`,
+      onEnd: ({ ok, moves }) => {
+        const prev = drillResult(d.key) || { ok: false, best: null, tries: 0 };
+        const timed = ok && d.goal !== 'draw';
+        const best = timed ? Math.min(prev.best || Infinity, moves) : prev.best;
+        store.set(`coach.drills.${d.key}`, { ok: prev.ok || ok, best, tries: (prev.tries || 0) + 1, ms: Date.now() });
+        return timed && prev.best && moves < prev.best ? 'A new personal best!' : '';
+      },
+      next: nextDrill
+        ? { label: 'Next drill', run: () => navigate(buildPath('/coach/drills', { play: nextDrill.key }), { replace: true }) }
+        : { label: 'All drills', run: () => navigate('/coach/drills') },
     },
   });
-  const plan = createPlanMode({
-    board,
-    screenEl,
-    onEnter: () => { demoToken++; demo.stop({ restore: false }); },
-    onChange: (on) => {
-      planHeaderBtn.classList.toggle('plan-active', on);
-      if (on) {
-        actions.replaceChildren(btn([icon('compass', 18), 'Back to drill'], () => plan.exit(), 'secondary'));
-      } else if (!session.ended) {
-        playing();
-      }
-    },
-    getState: () => {
-      if (!session?.chess || session.busy) return null;
-      return {
-        fen: session.chess.fen(),
-        lastMove: board._lastMove ? [...board._lastMove] : null,
-        interactive: session.ended ? 'none' : (session.student === 'w' ? 'white' : 'black'),
-        onMove: (m) => session._onStudentMove(m),
-        canCommit: !session.ended && !session.busy,
-        commitColor: session.student,
-        onCommit: (mv) => {
-          const played = board.playMove({ from: mv.from, to: mv.to, promotion: mv.promotion }, { animate: true });
-          if (played) session._onStudentMove(mv);
-        },
-      };
-    },
-  });
-  planHeaderBtn.onclick = () => plan.toggle();
-  screenEl.append(header,
-    h('div', { class: 'lesson-stage' },
-      h('div', { class: 'drill-goal' }, h('span', { class: `pill goal-${d.goal}` }, GOAL_LABEL[d.goal] || d.goal), h('span', { class: 'drill-goal-text' }, d.description || '')),
-      demoBarEl,
-      plan.barEl,
-      h('div', { class: 'lesson-board-wrap' }, boardEl),
-      h('div', { class: 'lesson-panel' }, coachRow, info, actions)));
-  root.append(screenEl);
-  const say = (text, kind = '', speak = true) => {
-    currentText = text || '';
-    bubbleText.replaceChildren(formatCoachText(currentText));
-    bubble.className = `lesson-bubble${kind ? ' ' + kind : ''}`;
-    if (speak) voice.speak(currentText, { inline: true });
-  };
-  const btn = (label, onclick, kind = 'secondary') => h('button', { class: `btn btn-${kind}`, onclick }, label);
-  const intro = d.tip || (d.source === 'classic' ? `${GOAL_LABEL[d.goal]} — ${d.description}` : d.description) || `${GOAL_LABEL[d.goal]}.`;
-
-  async function watchBestLine(fen, pv) {
-    if (!fen || !pv?.length || dead) return;
-    demo.play({
-      startFen: fen,
-      ucis: pv,
-      title: 'Suggested line',
-      tone: 'good',
-      maxPlies: 4,
-      autoRestore: false,
-    });
-  }
-
-  let undoBtn = null;
-  let hintBtn = null;
-
-  const session = new PlaySession({
-    board, fen: d.fen, goal: d.goal, maxMoves: d.maxMoves, engine: d.engine,
-    onStatus: ({ moves, maxMoves, thinking, canUndo }) => {
-      info.replaceChildren(...[
-        h('span', { class: 'muted' }, `Move ${Math.min(moves + 1, maxMoves)} of ${maxMoves}`),
-        thinking ? h('span', { class: 'lesson-thinking' }, 'Thinking…') : null,
-      ].filter(Boolean));
-      if (undoBtn) undoBtn.disabled = !canUndo;
-      if (hintBtn) hintBtn.disabled = thinking || hintBusy;
-    },
-    onEnd: ({ ok, reason, moves }) => {
-      demoToken++;
-      demo.stop({ restore: false });
-      const prev = drillResult(d.key) || { ok: false, best: null, tries: 0 };
-      const best = ok && d.goal !== 'draw' ? (prev.best ? Math.min(prev.best, moves) : moves) : prev.best;
-      store.set(`coach.drills.${d.key}`, { ok: prev.ok || ok, best, tries: (prev.tries || 0) + 1, ms: Date.now() });
-      const record = ok && d.goal !== 'draw' && (!prev.best || moves < prev.best) && prev.ok ? ' A new personal best!' : '';
-      say(`${reason}${ok ? record : ' Have another go — you will get it.'}`, ok ? 'good' : 'bad');
-      const watchBtn = !ok ? btn([icon('play', 16), 'Watch line'], async () => {
-        watchBtn.disabled = true;
-        const line = await session.bestLine(true);
-        watchBtn.disabled = false;
-        if (line && !dead) watchBestLine(line.fen, line.pv, false);
-      }) : null;
-      actions.replaceChildren(...[
-        watchBtn,
-        btn([icon('refresh', 18), ok ? 'Again' : 'Try again'], () => begin(), ok ? 'secondary' : 'primary'),
-        nextDrill ? btn(['Next drill', icon('chevron', 18)], () => navigate(buildPath('/coach/drills', { play: nextDrill.key }), { replace: true }), ok ? 'primary' : 'secondary') : btn('All drills', () => navigate('/coach/drills'), ok ? 'primary' : 'secondary'),
-      ].filter(Boolean));
-    },
-  });
-  const playing = () => {
-    hintBtn = btn([icon('lightbulb', 18), 'Hint'], async () => {
-      if (hintBusy || session.busy || session.ended) return;
-      hintBusy = true;
-      hintBtn.disabled = true;
-      const x = await session.hint();
-      hintBusy = false;
-      if (dead) return;
-      hintBtn.disabled = session.busy || session.ended;
-      if (x) {
-        say(x.text);
-        if (x.level >= 2 && x.pv?.length) watchBestLine(x.fen, x.pv, true);
-      }
-    });
-    undoBtn = btn([icon('undo', 18), 'Undo'], () => {
-      demoToken++;
-      demo.stop({ restore: false });
-      if (session.undo()) say('Move taken back — try a stronger plan.', '', false);
-    });
-    undoBtn.disabled = !session.canUndo();
-    actions.replaceChildren(
-      hintBtn,
-      btn([icon('compass', 18), 'Plan'], () => plan.toggle()),
-      undoBtn,
-      btn([icon('refresh', 18), 'Restart'], () => begin()),
-      btn([icon('flag', 18), 'Give up'], () => { demoToken++; demo.stop({ restore: false }); if (plan.active) plan.exit({ restoreBoard: false }); session.giveUp(); }, 'ghost'));
-  };
-  function begin() { demoToken++; demo.stop({ restore: false }); if (plan.active) plan.exit({ restoreBoard: false }); hintBusy = false; say(intro); session.start(); playing(); }
-  begin();
-
-  return () => {
-    dead = true;
-    demoToken++;
-    demo.destroy();
-    plan.destroy();
-    drillPill.destroy();
-    unsubDrill();
-    session.destroy();
-    board.destroy();
-    voice.stop();
-  };
 }
 
 export const routes = [

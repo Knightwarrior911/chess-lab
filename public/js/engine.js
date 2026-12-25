@@ -443,6 +443,8 @@ export async function botMove(fen, bot, { plyCount = 0, history = [], last = nul
     const { mv, thinkMs, resign } = await humanMove(engine, fen, params, { last, clockMs, ply: plyCount });
     return { ...moveResult(mv, 'human'), thinkMs, resign };
   }
-  const res = await engine.analyse(fen, { movetime: params.movetime ?? 1000, multipv: 1, uciElo: params.full ? undefined : params.uciElo });
+  const res = await engine.analyse(fen, params.depth
+    ? { depth: params.depth, multipv: 1 }
+    : { movetime: params.movetime ?? 1000, multipv: 1, uciElo: params.full ? undefined : params.uciElo });
   return moveResult(new Chess(fen).move(splitUci(res.bestmove)), 'engine');
 }

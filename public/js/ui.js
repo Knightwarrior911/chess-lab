@@ -185,6 +185,17 @@ export function avatar(src, size = 40) {
   );
 }
 
+// -------------------------------------------------------------- pieces ----
+
+/** The one piece set (cburnett, the Lichess standard) every board, thumbnail and captured row draws from. code: 'wK' … 'bP'. */
+export const pieceUrl = (code) => `/img/pieces/cburnett/${code}.svg`;
+
+/** King for a side picker; 'random' shows both kings. */
+export function sideKing(side) {
+  const kings = side === 'random' ? ['wK', 'bK'] : [side === 'white' ? 'wK' : 'bK'];
+  return h('span', { class: 'setup-king' }, kings.map((k) => h('img', { src: pieceUrl(k), alt: '' })));
+}
+
 // --------------------------------------------------------- classifications --
 
 export const CLASSIFICATIONS = {

@@ -21,6 +21,7 @@ import { getJSON, estimateStrength } from '/js/screens/home.js';
 import {
   boardSettings, engineQueue, evaluateWith, plyOfFen, splitUci, colorCode, budget,
 } from '/js/screens/game.js';
+import { playBar, optionsSheet, moveTrail } from '/js/controls.js';
 import { createPlanMode, createCoachLinePlayer } from '/js/plan.js';
 
 // ------------------------------------------------------------------ skill areas
@@ -1058,12 +1059,11 @@ async function renderTrainer(root, params, query = {}) {
 
   const titleEl = h('div', { class: 'screen-header-title' }, session.title);
   const progPill = h('span', { class: 'pill' }, `1/${session.items.length}`);
-  const planBtn = h('button', { class: 'screen-header-btn', 'aria-label': 'Plan moves', title: 'Plan mode' }, icon('compass', 20));
   const flipBtn = h('button', { class: 'screen-header-btn', 'aria-label': 'Flip board' }, icon('flip', 20));
   const header = h('header', { class: 'screen-header' },
     h('button', { class: 'screen-header-back', 'aria-label': 'Back', onclick: () => back('/coach/weaknesses') }, icon('back')),
     titleEl,
-    h('div', { class: 'screen-header-right' }, progPill, planBtn, flipBtn));
+    h('div', { class: 'screen-header-right' }, progPill, flipBtn));
 
   const focusBanner = h('div', { class: 'wk-focus-banner' });
   const checklistEl = h('div', { class: 'wk-checklist-bar' });
@@ -1071,7 +1071,6 @@ async function renderTrainer(root, params, query = {}) {
   const voicePill = coachVoicePill({ voice, store, getText: () => coachText, label: 'Coach Elias' });
   const bubbleText = h('div', { class: 'play-bubble-text' });
   const bubbleBadges = h('div', { class: 'wk-bubble-badges' });
-  const demoBarEl = h('div', { class: 'play-demo-bar', hidden: true });
   const coachDock = h('div', { class: 'wk-coach-dock', dataset: { coachInline: '1' } },
     coachAv,
     h('div', { class: 'wk-coach-main' },
@@ -1089,44 +1088,34 @@ async function renderTrainer(root, params, query = {}) {
     autoQueen: false,
     onMove: (m) => { handleUserMove(m); return false; },
   });
+  const flip = () => board.flip();
+  flipBtn.onclick = flip;
+
+  const trail = moveTrail({
+    board,
+    canBrowse: () => ['play', 'wrong', 'done'].includes(phase),
+    onView: () => { syncInteractive(); renderControls(); },
+  });
 
   const demo = createCoachLinePlayer({
     board,
     screenEl,
-    barEl: demoBarEl,
     backLabel: 'Back to board',
-    onStart: () => {
-      if (plan.active) plan.exit({ restoreBoard: false });
-      renderControls();
-    },
-    getRestoreState: () => {
-      if (!chess) return null;
-      return {
-        fen: wrongAttempt ? wrongAttempt.fenAfter : chess.fen(),
-        lastMove: wrongAttempt ? [wrongAttempt.mv.from, wrongAttempt.mv.to] : currentLastMove,
-        interactive: phase === 'play' ? (userColor === 'w' ? 'white' : 'black') : 'none',
-      };
-    },
-    onStop: () => renderControls(),
+    getRestoreState: () => ({ fen: trail.fen, lastMove: trail.last }),
+    onStop: () => { syncInteractive(); renderControls(); },
   });
 
   const plan = createPlanMode({
     board,
     screenEl,
-    onEnter: () => { demo.stop({ restore: false }); },
-    onChange: (on) => {
-      planBtn.classList.toggle('plan-active', on);
-      renderControls();
-    },
+    onEnter: () => demo.stop({ restore: true }),
+    onChange: () => renderControls(),
     getState: () => {
-      if (!chess || phase === 'loading' || phase === 'checking') return null;
-      const baseFen = wrongAttempt ? wrongAttempt.fenBefore : chess.fen();
+      if (!chess) return null;
       return {
-        fen: baseFen,
-        lastMove: currentLastMove,
-        interactive: phase === 'play' ? (userColor === 'w' ? 'white' : 'black') : 'none',
-        onMove: (m) => { handleUserMove(m); return false; },
-        canCommit: phase === 'play' || phase === 'wrong',
+        fen: !trail.live ? trail.fen : wrongAttempt ? wrongAttempt.fenBefore : chess.fen(),
+        lastMove: trail.live ? currentLastMove : trail.last,
+        canCommit: trail.live && (phase === 'play' || phase === 'wrong'),
         commitColor: userColor,
         onCommit: (mv) => {
           if (phase === 'wrong') revertWrong({ speak: false });
@@ -1136,23 +1125,37 @@ async function renderTrainer(root, params, query = {}) {
     },
   });
 
-  planBtn.onclick = () => {
-    if (phase === 'loading' || phase === 'checking') return;
-    plan.toggle();
-  };
-  flipBtn.onclick = () => board.flip();
+  const bar = playBar({
+    plan,
+    options: () => optionsSheet({ flip, meta: [session.title, `Situation ${idx + 1} of ${session.items.length}`].join(' · ') }),
+    hint: () => doHint(),
+    takeback: () => revertWrong(),
+    back: () => { demo.stop({ restore: true }); trail.view(trail.cur - 1); },
+    forward: () => { demo.stop({ restore: true }); trail.view(trail.cur + 1); },
+  });
 
   screenEl.append(
     header,
     focusBanner,
     checklistEl,
     coachDock,
-    demoBarEl,
-    plan.barEl,
     h('div', { class: 'wk-board-wrap' }, boardEl),
+    demo.el,
+    trail.el,
     actionsEl,
+    plan.el,
+    bar.el,
   );
   root.append(screenEl);
+
+  function syncInteractive() {
+    board.setInteractive(phase === 'play' && trail.live ? (userColor === 'w' ? 'white' : 'black') : 'none');
+  }
+  /** Classify the move just made, on the board and in the move list. */
+  function verdict(square, kind) {
+    board.setBadge(square, kind);
+    trail.mark(kind);
+  }
 
   function setCoach(text, { speak = true, kind = null, tag = null } = {}) {
     coachText = text || '';
@@ -1190,7 +1193,7 @@ async function renderTrainer(root, params, query = {}) {
     idx = i;
     q.cancel();
     demo.stop({ restore: false });
-    if (plan.active) plan.exit({ restoreBoard: false });
+    if (plan.active) plan.exit();
     for (const id of timers) clearTimeout(id);
     timers.clear();
 
@@ -1210,8 +1213,10 @@ async function renderTrainer(root, params, query = {}) {
       currentLastMove = m.lastMove;
       board.setOrientation(userColor === 'w' ? 'white' : 'black');
       board.setPosition(m.fenBefore, { animate: false, lastMove: currentLastMove });
+      trail.reset(m.fenBefore, currentLastMove);
       phase = 'play';
-      board.setInteractive(userColor === 'w' ? 'white' : 'black');
+      syncInteractive();
+      q.warm(m.fenBefore);
       const kLabel = CLASSIFICATIONS[m.kind]?.label?.toLowerCase() || m.kind;
       setCoach(
         `Let's revisit move ${m.moveNum} vs ${m.oppName} — you played ${m.playedSan} (${kLabel}). ${currentItem.cat.coachFocus} Can you spot the stronger move now?`,
@@ -1226,6 +1231,7 @@ async function renderTrainer(root, params, query = {}) {
       currentLastMove = null;
       board.setOrientation(userColor === 'w' ? 'white' : 'black');
       board.setPosition(pz.fen, { animate: false });
+      trail.reset(pz.fen);
       board.setInteractive('none');
       phase = 'intro';
       const sitName = currentItem.sit?.title || currentItem.themeInfo?.name || currentItem.cat.short;
@@ -1249,19 +1255,21 @@ async function renderTrainer(root, params, query = {}) {
     let mv = null;
     try { mv = chess.move(m); } catch { mv = null; }
     if (!mv) { loadItem(idx + 1); return; }
+    trail.toLive();
     board.playMove(m, { animate: true });
+    trail.push(mv, chess.fen());
     currentLastMove = [m.from, m.to];
     sound.play(soundForMove(mv, chess.inCheck()));
     puzzleMoveIdx++;
     phase = 'play';
-    board.setInteractive(userColor === 'w' ? 'white' : 'black');
+    syncInteractive();
     renderControls();
   }
 
   function finishSituationSuccess(mv, customMsg = null) {
     phase = 'done';
     board.setInteractive('none');
-    board.setBadge(mv.to, 'best');
+    verdict(mv.to, 'best');
     sound.play('correct');
     const clean = !hadMistakeOnItem && hintLevel === 0;
     if (clean) solvedCount++;
@@ -1287,6 +1295,7 @@ async function renderTrainer(root, params, query = {}) {
 
     board.clearAnnotations();
     board.playMove({ from, to, promotion }, { animate: true });
+    trail.push(mv, test.fen());
     sound.play(soundForMove(mv, test.inCheck()));
 
     if (currentItem.type === 'mistake') {
@@ -1301,7 +1310,7 @@ async function renderTrainer(root, params, query = {}) {
         hadMistakeOnItem = true;
         phase = 'wrong';
         board.setInteractive('none');
-        board.setBadge(to, m.kind);
+        verdict(to, m.kind);
         sound.play('wrong');
         wrongAttempt = { fenBefore, fenAfter: test.fen(), mv, replyPv: m.replyPv || [], explanation: m.explanation };
         setCoach(`Aha — ${m.playedSan} is the exact slip from your game! ${m.explanation || `Look for a cleaner plan — ${m.bestSan} was much stronger.`}`, { speak: true, kind: m.kind });
@@ -1323,17 +1332,18 @@ async function renderTrainer(root, params, query = {}) {
         } else {
           hadMistakeOnItem = true;
           phase = 'wrong';
-          board.setBadge(to, ev.kind);
+          verdict(to, ev.kind);
           sound.play('wrong');
           wrongAttempt = { fenBefore, fenAfter: test.fen(), mv, replyPv: ev.replyPv || [], explanation: ev.explanation?.text || '' };
-          setCoach(`Not quite — ${mv.san} still leaves trouble: ${ev.explanation?.text || 'Give it another look, or tap Show why / Show better.'}`, { speak: true, kind: ev.kind });
+          setCoach(`Not quite — ${mv.san} still leaves trouble. ${ev.explanation.fault || 'Give it another look, or tap Show why or Show better.'}`, { speak: true, kind: ev.kind });
           renderControls();
         }
       } catch {
         if (dead) return;
         phase = 'play';
         board.setPosition(fenBefore, { animate: true, lastMove: currentLastMove });
-        board.setInteractive(userColor === 'w' ? 'white' : 'black');
+        trail.pop();
+        syncInteractive();
         renderControls();
       }
       return;
@@ -1345,7 +1355,7 @@ async function renderTrainer(root, params, query = {}) {
     if (uci === expected || test.isCheckmate()) {
       chess = test;
       currentLastMove = [from, to];
-      board.setBadge(to, 'excellent');
+      verdict(to, 'best');
       puzzleMoveIdx++;
       hintLevel = 0;
       hintData = null;
@@ -1383,13 +1393,13 @@ async function renderTrainer(root, params, query = {}) {
       }
       hadMistakeOnItem = true;
       phase = 'wrong';
-      board.setBadge(to, ev.kind || 'mistake');
+      verdict(to, ev.kind || 'mistake');
       sound.play('wrong');
       recordLabStat(currentItem.statKeys || [`cat:${currentItem.cat.id}`], false);
       recordPuzzleThemeResult(pz, false);
       wrongAttempt = { fenBefore, fenAfter: test.fen(), mv, replyPv: ev.replyPv || [], explanation: ev.explanation?.text || '' };
-      const whyBit = ev.explanation?.text
-        ? ev.explanation.text
+      const whyBit = ev.explanation.fault
+        ? ev.explanation.fault
         : `There's a sharper idea hiding here — check your checklist (${currentItem.sit?.cue || currentItem.cat.checklist}).`;
       setCoach(`${mv.san} misses the punch here. ${whyBit}`, { speak: true, kind: ev.kind || 'mistake' });
       renderControls();
@@ -1397,7 +1407,7 @@ async function renderTrainer(root, params, query = {}) {
       if (dead) return;
       hadMistakeOnItem = true;
       phase = 'wrong';
-      board.setBadge(to, 'miss');
+      verdict(to, 'miss');
       sound.play('wrong');
       wrongAttempt = { fenBefore, fenAfter: test.fen(), mv, replyPv: [], explanation: '' };
       setCoach(`Not quite with ${mv.san} — check your checklist, try again, or tap Show better.`, { speak: true, kind: 'mistake' });
@@ -1408,7 +1418,7 @@ async function renderTrainer(root, params, query = {}) {
   function finishMistakeSuccess(mv, text) {
     phase = 'done';
     board.setInteractive('none');
-    board.setBadge(mv.to, 'best');
+    verdict(mv.to, 'best');
     sound.play('correct');
     if (!hadMistakeOnItem) solvedCount++;
     const m = currentItem.data;
@@ -1442,16 +1452,16 @@ async function renderTrainer(root, params, query = {}) {
     wrongAttempt = null;
     board.clearAnnotations();
     board.setPosition(fen, { animate: true, lastMove: currentLastMove });
+    trail.pop();
     phase = 'play';
-    board.setInteractive(userColor === 'w' ? 'white' : 'black');
+    syncInteractive();
     if (speak) setCoach(`Fresh look — remember: ${currentItem.sit?.cue || currentItem.cat.checklist}.`, { speak: false });
     renderControls();
   }
 
   function doHint() {
     if (phase !== 'play' || !chess || !currentItem) return;
-    demo.stop({ restore: false });
-    if (plan.active) plan.exit();
+    demo.stop({ restore: true });
     const fen = chess.fen();
     const expectedUci = currentItem.type === 'mistake' ? currentItem.data.bestUci : currentItem.data.moves[puzzleMoveIdx];
     const pv = currentItem.type === 'mistake' ? currentItem.data.bestPv : currentItem.data.moves.slice(puzzleMoveIdx);
@@ -1473,8 +1483,6 @@ async function renderTrainer(root, params, query = {}) {
 
   function showBetter() {
     if (!currentItem) return;
-    if (demo.active) { demo.stop({ restore: true }); return; }
-    if (plan.active) plan.exit({ restoreBoard: false });
     if (currentItem.type === 'mistake') {
       const m = currentItem.data;
       demo.play({
@@ -1502,8 +1510,6 @@ async function renderTrainer(root, params, query = {}) {
 
   function showWhy() {
     if (!currentItem) return;
-    if (demo.active) { demo.stop({ restore: true }); return; }
-    if (plan.active) plan.exit({ restoreBoard: false });
     if (wrongAttempt?.replyPv?.length) {
       demo.play({
         startFen: wrongAttempt.fenAfter,
@@ -1527,57 +1533,45 @@ async function renderTrainer(root, params, query = {}) {
   }
 
   function renderControls() {
-    if (plan.active) {
-      actionsEl.replaceChildren(
-        h('button', { class: 'btn btn-secondary btn-block', onclick: () => plan.exit() }, icon('compass', 18), 'Back to training position'));
-      return;
-    }
-    const btn = (label, ic, kind, onclick, disabled = false) =>
-      h('button', { class: `btn btn-${kind}`, onclick, disabled }, ic ? icon(ic, 17) : null, h('span', label));
-
-    if (demo.active) {
-      const demoNodes = [
-        btn('Back to board', 'back', 'primary', () => demo.stop({ restore: true })),
-      ];
-      if (phase === 'wrong') demoNodes.push(btn('Try again', 'undo', 'secondary', () => revertWrong()));
-      else if (phase === 'done') {
-        const isLast = idx >= session.items.length - 1;
-        demoNodes.push(btn(isLast ? 'Finish session' : 'Next situation', 'next', 'secondary', () => loadItem(idx + 1)));
-      }
-      actionsEl.replaceChildren(...demoNodes);
-      return;
-    }
-
-    const hasWhy = !!(wrongAttempt?.replyPv?.length || (currentItem?.type === 'mistake' && currentItem.data.replyPv?.length));
-    const isLast = idx >= session.items.length - 1;
-    const nodes = [];
-
+    const btn = (label, ic, kind, onclick) =>
+      h('button', { class: `btn btn-${kind}`, type: 'button', onclick }, ic ? icon(ic, 16) : null, h('span', label));
+    const mistake = currentItem?.type === 'mistake' ? currentItem.data : null;
+    const hasWhy = !!(wrongAttempt?.replyPv?.length || mistake?.replyPv?.length);
+    let nodes;
     if (phase === 'play') {
-      nodes.push(btn(hintLevel === 0 ? 'Hint' : `Hint ${hintLevel + 1}/3`, 'lightbulb', 'secondary', doHint));
-      nodes.push(btn('Plan', 'compass', 'secondary', () => plan.enter()));
-      if (currentItem?.type === 'mistake' && hasWhy) nodes.push(btn(`Why ${currentItem.data.playedSan}?`, 'play', 'secondary', showWhy));
-      nodes.push(btn('Show better', 'play', 'secondary', showBetter));
+      nodes = [
+        mistake && hasWhy ? btn(`Why ${mistake.playedSan}?`, 'flag', 'ghost', showWhy) : null,
+        btn('Show solution', 'play', 'ghost', showBetter),
+      ];
     } else if (phase === 'wrong') {
-      nodes.push(btn('Try again', 'undo', 'primary', () => revertWrong()));
-      if (hasWhy) nodes.push(btn('Show why', 'play', 'secondary', showWhy));
-      nodes.push(btn('Show better', 'play', 'secondary', showBetter));
-      nodes.push(btn('Plan', 'compass', 'secondary', () => plan.enter()));
+      nodes = [
+        btn('Take back', 'undo', 'primary', () => revertWrong()),
+        btn('Show better', 'play', 'secondary', showBetter),
+        hasWhy ? btn('Show why', 'flag', 'secondary', showWhy) : null,
+      ];
     } else if (phase === 'done') {
-      nodes.push(btn('Show better', 'play', 'secondary', showBetter));
-      if (hasWhy) nodes.push(btn(currentItem?.type === 'mistake' ? `Why ${currentItem.data.playedSan}?` : 'Show why', 'play', 'secondary', showWhy));
-      nodes.push(btn('Plan', 'compass', 'secondary', () => plan.enter()));
-      nodes.push(btn(isLast ? 'Finish session' : 'Next situation', 'next', 'primary', () => loadItem(idx + 1)));
-    } else if (phase === 'checking') {
-      nodes.push(btn('Checking move…', null, 'secondary', null, true));
+      nodes = [
+        btn('Show better', 'play', 'secondary', showBetter),
+        hasWhy ? btn(mistake ? `Why ${mistake.playedSan}?` : 'Show why', 'flag', 'secondary', showWhy) : null,
+        btn(idx >= session.items.length - 1 ? 'Finish session' : 'Next situation', 'next', 'primary', () => loadItem(idx + 1)),
+      ];
     } else {
-      nodes.push(btn('Watch opponent…', null, 'secondary', null, true));
+      nodes = [h('span', { class: 'wk-wait' }, phase === 'checking' ? 'Checking your move…' : 'Watch your opponent’s move…')];
     }
-    actionsEl.replaceChildren(...nodes);
+    actionsEl.replaceChildren(...nodes.filter(Boolean));
+    bar.sync({
+      plan: !!chess,
+      hint: phase === 'play' && trail.live,
+      hintLabel: hintLevel ? `Hint ${hintLevel + 1}/3` : 'Hint',
+      takeback: phase === 'wrong',
+      back: trail.canBack,
+      forward: trail.canForward,
+    });
   }
 
   function showSummary() {
     demo.stop({ restore: false });
-    if (plan.active) plan.exit({ restoreBoard: false });
+    if (plan.active) plan.exit();
     voice.stop();
     root.replaceChildren();
     const f = frame(root, { title: 'Session Complete', back: '/coach/weaknesses' });

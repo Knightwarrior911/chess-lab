@@ -12,6 +12,7 @@ import { getJSON, estimateStrength } from '/js/screens/home.js';
 import { spokenSan, hints as explainHints } from '/js/explain.js';
 import { loadCatalog, identify, search as searchCatalog } from '/js/catalog.js';
 import { lookup, prefetch as prefetchExplorer } from '/js/explorer.js';
+import { playBar, optionsSheet, moveTrail } from '/js/controls.js';
 import { createPlanMode, createCoachLinePlayer } from '/js/plan.js';
 import { engineQueue, evaluateWith, plyOfFen, splitUci, budget } from '/js/screens/game.js';
 import { formatScore } from '/js/engine.js';
@@ -774,15 +775,13 @@ function findLine(course, id) {
   return t ? { ...t, kind: 'trap' } : null;
 }
 
-function boardScreen(root, { title, back, right = [] }) {
-  const f = frame(root, { title, back, right, bodyClass: 'op-play' });
-  const planSlot = h('div');
+/** Board, a strip under it and a scrolling panel; each screen appends its own controls to `body`. */
+function boardScreen(root, { title, back, right = [], strip = h('div', { class: 'op-strip' }) }) {
+  const { body } = frame(root, { title, back, right, bodyClass: 'op-play' });
   const boardEl = h('div', { class: 'op-board' });
-  const strip = h('div', { class: 'op-strip' });
   const panel = h('div', { class: 'op-panel' });
-  const controls = h('div', { class: 'op-controls' });
-  f.body.append(planSlot, h('div', { class: 'op-board-wrap' }, boardEl), strip, panel, controls);
-  return { f, planSlot, boardEl, strip, panel, controls };
+  body.append(h('div', { class: 'op-board-wrap' }, boardEl), strip, panel);
+  return { body, boardEl, strip, panel };
 }
 
 function renderStrip(strip, sans, ply, onJump) {
@@ -824,13 +823,9 @@ async function renderLearn(root, params) {
     getState: () => ({
       fen: steps[ply]?.fen || START_FEN,
       lastMove: ply > 0 ? [steps[ply].mv.from, steps[ply].mv.to] : null,
-      interactive: 'none',
-      onMove: null,
-      canCommit: false,
     }),
   });
   planBtn.onclick = () => plan.toggle();
-  scr.planSlot.replaceWith(plan.barEl);
   const bubble = coachBubble(coach);
   const endActions = h('div', { class: 'op-end-actions' });
   const summaryEl = h('div');
@@ -844,12 +839,12 @@ async function renderLearn(root, params) {
 
   const playBtn = h('button', { class: 'op-ctl op-ctl-main', 'aria-label': 'Autoplay', onclick: () => (playing ? pause() : play()) }, icon('play'));
   const btn = (name, label, fn) => h('button', { class: 'op-ctl', 'aria-label': label, onclick: fn }, icon(name));
-  scr.controls.append(
+  scr.body.append(plan.el, h('div', { class: 'op-controls' },
     btn('first', 'Start', () => jump(0)),
     btn('prev', 'Previous move', () => jump(ply - 1)),
     playBtn,
     btn('next', 'Next move', () => { pause(); forward(); }),
-    btn('last', 'End', () => jump(n)));
+    btn('last', 'End', () => jump(n))));
 
   function speak(text) {
     if (!text) return Promise.resolve();
@@ -985,48 +980,61 @@ async function renderLearn(root, params) {
 async function practiceSession(root, { title, back, items: initialItems }) {
   const coach = await coachAvatar();
   let board = null;
-  const planBtn = h('button', { class: 'screen-header-btn', 'aria-label': 'Plan moves', title: 'Plan mode' }, icon('compass', 20));
-  const flipBtn = headerButton('flip', () => board?.flip(), 'Flip board');
+  const flip = () => board.flip();
+  const flipBtn = headerButton('flip', flip, 'Flip board');
   const muteBtn = headerButton(ui.learnMuted ? 'volume-off' : 'volume', () => {
     ui.learnMuted = !ui.learnMuted;
     muteBtn.replaceChildren(icon(ui.learnMuted ? 'volume-off' : 'volume'));
     if (ui.learnMuted) voice.stop(); else if (bubble.text) voice.speak(bubble.text, { inline: true });
   }, 'Coach voice');
-  const scr = boardScreen(root, { title, back, right: [planBtn, flipBtn, muteBtn] });
+  const status = h('div', { class: 'op-status' });
+  const scr = boardScreen(root, { title, back, right: [flipBtn, muteBtn], strip: status });
   board = makeBoard(scr.boardEl, { interactive: 'none', onMove: (m) => onMove(m) });
+  const canMove = () => steps.length > 0 && !busy && !doneLine && isStudentPly(idx);
+  const trail = moveTrail({
+    board,
+    canBrowse: () => canMove() || doneLine,
+    onView: (live) => { board.setInteractive(live && canMove() ? item.course.side : 'none'); syncBar(); },
+  });
   const plan = createPlanMode({
     board,
     screenEl: root.firstElementChild,
-    onChange: (on) => { planBtn.classList.toggle('plan-active', on); },
-    getState: () => {
-      if (!steps.length || busy) return null;
-      const canPlay = !doneLine && isStudentPly(idx);
-      return {
-        fen: steps[idx]?.fen || START_FEN,
-        lastMove: idx > 0 ? [steps[idx].mv.from, steps[idx].mv.to] : null,
-        interactive: canPlay ? item.course.side : 'none',
-        onMove: (m) => onMove(m),
-        canCommit: canPlay,
-        commitColor: sColor,
-        onCommit: (mv) => {
-          const played = board.playMove({ from: mv.from, to: mv.to, promotion: mv.promotion }, { animate: true });
-          if (played) onMove(mv);
-        },
-      };
-    },
+    onChange: () => syncBar(),
+    getState: () => (steps.length ? {
+      fen: trail.live ? steps[idx].fen : trail.fen,
+      lastMove: trail.last,
+      canCommit: trail.live && canMove(),
+      commitColor: sColor,
+      onCommit: (mv) => { if (board.playMove(mv, { animate: true })) onMove(mv); },
+    } : null),
   });
-  planBtn.onclick = () => plan.toggle();
-  scr.planSlot.replaceWith(plan.barEl);
-  const status = h('div', { class: 'op-status' });
-  scr.strip.replaceWith(status);
   const bubble = coachBubble(coach);
   const actions = h('div', { class: 'op-end-actions' });
   scr.panel.append(bubble.el, actions);
-  const hintBtn = h('button', { class: 'op-ctl op-ctl-wide', onclick: () => hint() }, icon('lightbulb', 20), h('span', 'Hint'));
-  const planCtlBtn = h('button', { class: 'op-ctl op-ctl-wide', onclick: () => plan.toggle() }, icon('compass', 20), h('span', 'Plan'));
-  const restartBtn = h('button', { class: 'op-ctl op-ctl-wide', onclick: () => startItem(cur) }, icon('refresh', 20), h('span', 'Restart'));
-  const skipBtn = h('button', { class: 'op-ctl op-ctl-wide', onclick: () => skip() }, icon('next', 20), h('span', 'Skip'));
-  scr.controls.append(hintBtn, planCtlBtn, restartBtn, skipBtn);
+  const bar = playBar({
+    plan,
+    options: () => optionsSheet({
+      buttons: [
+        { icon: 'refresh', label: 'Restart line', run: () => startItem(cur) },
+        { icon: 'next', label: 'Skip line', disabled: doneLine, run: () => skip() },
+      ],
+      flip,
+      meta: item ? `${item.course.name} · ${item.line.name}` : '',
+    }),
+    hint: () => hint(),
+    back: () => trail.view(trail.cur - 1),
+    forward: () => trail.view(trail.cur + 1),
+  });
+  scr.body.append(trail.el, plan.el, bar.el);
+  function syncBar() {
+    bar.sync({
+      plan: steps.length > 0,
+      hint: trail.live && canMove(),
+      hintLabel: hintLevel ? 'Hint 2/2' : 'Hint',
+      back: trail.canBack,
+      forward: trail.canForward,
+    });
+  }
 
   let items = initialItems;
   let cur = 0;
@@ -1064,7 +1072,7 @@ async function practiceSession(root, { title, back, items: initialItems }) {
 
   function startItem(k) {
     clearTimers();
-    if (plan.active) plan.exit({ restoreBoard: false });
+    if (plan.active) plan.exit();
     voice.stop();
     cur = k;
     item = items[k];
@@ -1081,9 +1089,8 @@ async function practiceSession(root, { title, back, items: initialItems }) {
     board.setInteractive('none');
     board.setOrientation(item.course.side);
     board.setPosition(START_FEN, { animate: false });
-    hintBtn.disabled = false;
-    restartBtn.disabled = false;
-    skipBtn.disabled = false;
+    trail.reset(START_FEN);
+    syncBar();
     const yours = steps.slice(1).filter((s, i) => isStudentPly(i)).length;
     bubble.set(item.line.name, `Play the ${sideName(sColor)} moves from memory — ${yours} move${yours === 1 ? '' : 's'}.`);
     updateStatus();
@@ -1095,6 +1102,7 @@ async function practiceSession(root, { title, back, items: initialItems }) {
     if (!isStudentPly(idx)) {
       const step = steps[idx + 1];
       board.playMove({ from: step.mv.from, to: step.mv.to, promotion: step.mv.promotion });
+      trail.push(step.mv, step.fen);
       playSound(step);
       idx++;
       const note = noteAt(idx - 1);
@@ -1106,6 +1114,7 @@ async function practiceSession(root, { title, back, items: initialItems }) {
     hintLevel = 0;
     errorAtIdx = false;
     board.setInteractive(item.course.side);
+    syncBar();
     if (!noteAt(idx - 1) || idx === 0) bubble.set('Your move', idx === 0 ? `Play the first move of the ${item.line.name}.` : `${sideName(sColor)} to play. What's the book move?`);
     else bubble.el.querySelector('.op-bubble-kicker').textContent += ' — your move';
   }
@@ -1124,6 +1133,8 @@ async function practiceSession(root, { title, back, items: initialItems }) {
       const step = steps[idx + 1];
       later(() => {
         board.clearAnnotations();
+        trail.push(step.mv, step.fen, errorAtIdx ? null : 'best');
+        syncBar();
         if (!errorAtIdx) board.setBadge(step.mv.to, 'best');
         playSound(step);
         idx++;
@@ -1136,6 +1147,7 @@ async function practiceSession(root, { title, back, items: initialItems }) {
     }
     // Wrong move: let it land, mark it, then take it back and show the right move.
     busy = true;
+    syncBar();
     const alt = altLine(mv.san);
     if (!alt) { errors++; errorAtIdx = true; }
     later(() => {
@@ -1159,6 +1171,7 @@ async function practiceSession(root, { title, back, items: initialItems }) {
       board.setArrows([{ from: exp.from, to: exp.to, color: 'g' }]);
       busy = false;
       board.setInteractive(item.course.side);
+      syncBar();
     }, 900);
     return true;
   }
@@ -1171,11 +1184,11 @@ async function practiceSession(root, { title, back, items: initialItems }) {
   }
 
   function hint() {
-    if (busy || doneLine || !isStudentPly(idx)) return;
+    if (!canMove()) return;
     const exp = expected();
-    if (!exp) return;
     if (!errorAtIdx) { errors++; errorAtIdx = true; updateStatus(); }
     hintLevel++;
+    syncBar();
     if (hintLevel === 1) {
       board.setMarks([{ square: exp.from, color: 'b' }]);
       board.pulse(exp.from);
@@ -1191,8 +1204,7 @@ async function practiceSession(root, { title, back, items: initialItems }) {
   function complete() {
     doneLine = true;
     board.setInteractive('none');
-    hintBtn.disabled = true;
-    skipBtn.disabled = true;
+    syncBar();
     const q = errors === 0 ? 5 : errors === 1 ? 3 : 1;
     const srs = recordLine(item.course.id, item.line.id, q);
     results.push({ item, errors, q, due: srs.due, skipped: false, moves: steps.slice(1).filter((s, i) => isStudentPly(i)).length });
@@ -1244,7 +1256,7 @@ async function practiceSession(root, { title, back, items: initialItems }) {
           startItem(0);
         } }, 'Practise again'),
         h('a', { class: 'btn btn-secondary btn-block', href: `#${back}` }, 'Done')));
-    scr.f.body.append(overlay);
+    scr.body.append(overlay);
   }
 
   startItem(0);
@@ -1733,58 +1745,63 @@ async function renderSpar(root, params) {
   const later = (fn, ms) => { const t = setTimeout(() => { timers.delete(t); if (!dead) fn(); }, ms); timers.add(t); };
   const clearTimers = () => { for (const t of timers) clearTimeout(t); timers.clear(); };
 
-  const planBtn = h('button', { class: 'screen-header-btn', 'aria-label': 'Plan moves', title: 'Plan mode' }, icon('compass', 20));
-  const flipBtn = headerButton('flip', () => board.flip(), 'Flip board');
-  const scr = boardScreen(root, { title: `${course.name} · Surprises`, back: `/openings/course/${course.id}`, right: [planBtn, flipBtn] });
+  const flip = () => board.flip();
+  const alertBanner = h('div', { class: 'op-spar-banner', hidden: true });
+  const scr = boardScreen(root, { title: `${course.name} · Surprises`, back: `/openings/course/${course.id}`, right: [headerButton('flip', flip, 'Flip board')], strip: alertBanner });
   const screenEl = root.firstElementChild;
   const board = makeBoard(scr.boardEl, { orientation: course.side, interactive: 'none', onMove: (m) => { onStudentMove(m); return false; } });
-
-  const alertBanner = h('div', { class: 'op-spar-banner', hidden: true });
-  scr.strip.replaceWith(alertBanner);
   const bubble = coachBubble(coach);
-  const demoBarEl = h('div', { class: 'play-demo-bar', hidden: true });
-  scr.panel.append(bubble.el);
+  const actions = h('div', { class: 'op-end-actions' });
+  scr.panel.append(bubble.el, actions);
+
+  const myTurn = () => phase === 'offbook' || phase === 'follow';
+  const syncInteractive = () => board.setInteractive(myTurn() && trail.live ? course.side : 'none');
+  const trail = moveTrail({
+    board,
+    canBrowse: () => myTurn() || phase === 'wrong' || phase === 'done',
+    onView: () => { syncInteractive(); renderControls(); },
+  });
+  /** Put a chess.js move that has just been made on the board and in the move list. */
+  const showMove = (mv, fen) => {
+    trail.toLive();
+    board.playMove({ from: mv.from, to: mv.to, promotion: mv.promotion }, { animate: true });
+    trail.push(mv, fen);
+  };
+  const verdict = (square, kind) => { board.setBadge(square, kind); trail.mark(kind); };
 
   const demo = createCoachLinePlayer({
     board,
     screenEl,
-    barEl: demoBarEl,
     backLabel: 'Back to board',
-    onStart: () => {
-      if (plan.active) plan.exit({ restoreBoard: false });
-      renderControls();
-    },
-    getRestoreState: () => ({
-      fen: wrongState ? wrongState.fenAfter : chess.fen(),
-      lastMove: wrongState ? [wrongState.mv.from, wrongState.mv.to] : lastMove,
-      interactive: (phase === 'offbook' || phase === 'follow') ? course.side : 'none',
-    }),
-    onStop: () => renderControls(),
+    getRestoreState: () => ({ fen: trail.fen, lastMove: trail.last }),
+    onStop: () => { syncInteractive(); renderControls(); },
   });
 
   const plan = createPlanMode({
     board,
     screenEl,
-    onEnter: () => demo.stop({ restore: false }),
-    onChange: (on) => { planBtn.classList.toggle('plan-active', on); renderControls(); },
-    getState: () => {
-      if (['loading', 'book', 'checking'].includes(phase)) return null;
-      return {
-        fen: wrongState ? wrongState.fenBefore : chess.fen(),
-        lastMove,
-        interactive: (phase === 'offbook' || phase === 'follow') ? course.side : 'none',
-        onMove: (m) => { onStudentMove(m); return false; },
-        canCommit: phase === 'offbook' || phase === 'follow' || phase === 'wrong',
-        commitColor: sColor,
-        onCommit: (mv) => {
-          if (phase === 'wrong') revertWrong();
-          onStudentMove(mv);
-        },
-      };
-    },
+    onEnter: () => demo.stop({ restore: true }),
+    onChange: () => renderControls(),
+    getState: () => ({
+      fen: !trail.live ? trail.fen : wrongState ? wrongState.fenBefore : chess.fen(),
+      lastMove: trail.live ? lastMove : trail.last,
+      canCommit: trail.live && (myTurn() || phase === 'wrong'),
+      commitColor: sColor,
+      onCommit: (mv) => {
+        if (phase === 'wrong') revertWrong();
+        onStudentMove(mv);
+      },
+    }),
   });
-  planBtn.onclick = () => plan.toggle();
-  scr.planSlot.replaceWith(demoBarEl, plan.barEl);
+  const bar = playBar({
+    plan,
+    options: () => optionsSheet({ buttons: [{ icon: 'refresh', label: 'New surprise', run: () => startRound() }], flip, meta: `${course.name} · surprise ${round}` }),
+    hint: () => doHint(),
+    takeback: () => revertWrong(),
+    back: () => { demo.stop({ restore: true }); trail.view(trail.cur - 1); },
+    forward: () => { demo.stop({ restore: true }); trail.view(trail.cur + 1); },
+  });
+  scr.body.append(demo.el, trail.el, plan.el, bar.el);
 
   async function pickDeviationMove(c, expectedSan) {
     const legal = c.moves({ verbose: true });
@@ -1821,10 +1838,11 @@ async function renderSpar(root, params) {
     clearTimers();
     q.cancel();
     demo.stop({ restore: false });
-    if (plan.active) plan.exit({ restoreBoard: false });
+    if (plan.active) plan.exit();
     voice.stop();
 
-    round++;
+    const my = ++round; // a new surprise asked for mid-way ends this one
+    const stale = () => dead || my !== round;
     phase = 'book';
     wrongState = null;
     lastEval = null;
@@ -1848,30 +1866,31 @@ async function renderSpar(root, params) {
     chess = new Chess(START_FEN);
     lastMove = null;
     board.setPosition(START_FEN, { animate: false });
+    trail.reset(START_FEN);
     bubble.set(`Surprise #${round} · ${line.name}`, 'Setting up your opening — watch closely for when your opponent leaves book…');
     renderControls();
 
     // Play the opening smoothly up to the deviation ply
     for (let p = 1; p <= devPly; p++) {
       await sleep(340);
-      if (dead) return;
+      if (stale()) return;
       const st = steps[p];
       if (!st?.mv) break;
       chess.move({ from: st.mv.from, to: st.mv.to, promotion: st.mv.promotion });
-      board.playMove({ from: st.mv.from, to: st.mv.to, promotion: st.mv.promotion }, { animate: true });
+      showMove(st.mv, chess.fen());
       lastMove = [st.mv.from, st.mv.to];
       sound.play(soundForMove(st.mv, chess.inCheck()));
     }
 
-    if (dead) return;
+    if (stale()) return;
     expectedBookSan = steps[devPly + 1]?.mv?.san || '';
     const surprise = await pickDeviationMove(chess, expectedBookSan);
-    if (dead || !surprise) return;
+    if (stale() || !surprise) return;
 
     await sleep(450);
-    if (dead) return;
+    if (stale()) return;
     const mv = chess.move({ from: surprise.from, to: surprise.to, promotion: surprise.promotion });
-    board.playMove({ from: mv.from, to: mv.to, promotion: mv.promotion }, { animate: true });
+    showMove(mv, chess.fen());
     lastMove = [mv.from, mv.to];
     surpriseSan = mv.san;
     sound.play(soundForMove(mv, chess.inCheck()));
@@ -1884,7 +1903,8 @@ async function renderSpar(root, params) {
       h('span', { class: 'op-spar-msg' }, expectedBookSan ? `Opponent played ${surpriseSan} instead of ${expectedBookSan}` : `Unexpected move: ${surpriseSan}`));
 
     phase = 'offbook';
-    board.setInteractive(course.side);
+    syncInteractive();
+    q.warm(chess.fen());
     const intro = `Whoa — your opponent left the ${course.name} book with ${surpriseSan}${expectedBookSan ? ` instead of ${expectedBookSan}` : ''}! ${principleTip(mv)} How do you respond?`;
     bubble.set('Off-book surprise', intro);
     voice.speak(intro, { inline: true });
@@ -1902,24 +1922,25 @@ async function renderSpar(root, params) {
     if (!mv) return;
 
     board.clearAnnotations();
-    board.playMove({ from, to, promotion }, { animate: true });
+    showMove(mv, test.fen());
     sound.play(soundForMove(mv, test.inCheck()));
     phase = 'checking';
     board.setInteractive('none');
     bubble.set('Checking…', `Evaluating ${mv.san} against the surprise…`);
     renderControls();
+    const my = round;
 
     try {
       const ev = await q.run(() => evaluateWith(q, fenBefore, uci, { ...budget('live'), ply: plyOfFen(fenBefore) }));
-      if (dead) return;
+      if (dead || my !== round) return;
       lastEval = ev;
       const good = ['brilliant', 'great', 'best', 'excellent', 'good', 'book'].includes(ev.kind);
       if (!good) {
         phase = 'wrong';
-        board.setBadge(to, ev.kind);
+        verdict(to, ev.kind);
         sound.play('wrong');
         wrongState = { fenBefore, fenAfter: test.fen(), mv, ev };
-        const txt = `${mv.san} got caught off guard! ${ev.explanation?.text || `Try again, or tap Show better / Show why.`}`;
+        const txt = `${mv.san} got caught off guard! ${ev.explanation.fault}`;
         bubble.set('Tricky spot', txt, 'op-bad');
         voice.speak(txt, { inline: true });
         renderControls();
@@ -1931,7 +1952,7 @@ async function renderSpar(root, params) {
       lastMove = [from, to];
       hintLevel = 0;
       hintList = null;
-      board.setBadge(to, ev.kind);
+      verdict(to, ev.kind);
       sound.play('correct');
 
       if (followPliesLeft > 0 && !chess.isGameOver() && ev.replyPv?.length) {
@@ -1947,11 +1968,12 @@ async function renderSpar(root, params) {
           try { oppMv = chess.move(rm); } catch { oppMv = null; }
           if (!oppMv) { phase = 'done'; renderControls(); return; }
           board.clearAnnotations();
-          board.playMove(rm, { animate: true });
+          showMove(oppMv, chess.fen());
           lastMove = [oppMv.from, oppMv.to];
           sound.play(soundForMove(oppMv, chess.inCheck()));
           phase = 'follow';
-          board.setInteractive(course.side);
+          syncInteractive();
+          q.warm(chess.fen());
           bubble.set('Follow through', `Opponent replies ${oppMv.san}. Keep developing and stay sharp!`);
           renderControls();
         }, 900);
@@ -1963,10 +1985,11 @@ async function renderSpar(root, params) {
         renderControls();
       }
     } catch {
-      if (dead) return;
+      if (dead || my !== round) return;
       phase = 'offbook';
       board.setPosition(fenBefore, { animate: true, lastMove });
-      board.setInteractive(course.side);
+      trail.pop();
+      syncInteractive();
       renderControls();
     }
   }
@@ -1978,22 +2001,22 @@ async function renderSpar(root, params) {
     wrongState = null;
     board.clearAnnotations();
     board.setPosition(fen, { animate: true, lastMove });
+    trail.pop();
     phase = 'offbook';
-    board.setInteractive(course.side);
+    syncInteractive();
     bubble.set('Try again', 'Take a breath — check center control, piece safety, and development.');
     renderControls();
   }
 
   async function doHint() {
-    if (!['offbook', 'follow'].includes(phase) || dead) return;
-    demo.stop({ restore: false });
-    if (plan.active) plan.exit();
+    if (!myTurn() || dead) return;
+    demo.stop({ restore: true });
     const fen = chess.fen();
     if (!hintList || hintList.fen !== fen) {
       bubble.set('Hint', 'Coach Elias is scanning the best principled reply…');
       try {
         const res = await q.run(() => q.analyse(fen, { ...budget('hint'), multipv: 1 }));
-        if (dead || chess.fen() !== fen) return;
+        if (dead || chess.fen() !== fen || !myTurn()) return;
         const l = res.lines[0];
         hintList = { fen, pv: l.pv || [], steps: explainHints(fen, { uci: l.pv[0], pv: l.pv, san: l.san[0] }) };
       } catch { return; }
@@ -2006,7 +2029,7 @@ async function renderSpar(root, params) {
     if (st.marks?.[0]) board.pulse(st.marks[0].square);
     bubble.set(`Hint ${lv + 1}/3`, st.text);
     voice.speak(st.text, { inline: true });
-    if (lv >= 2 && hintList.pv?.length) {
+    if (lv >= 2 && hintList.pv?.length && !plan.active) {
       demo.play({ startFen: fen, ucis: hintList.pv, title: 'Principled line', tone: 'good', lastMove, maxPlies: 4 });
     }
     renderControls();
@@ -2031,42 +2054,24 @@ async function renderSpar(root, params) {
   }
 
   function renderControls() {
-    const mk = (label, ic, onclick, cls = '', disabled = false) =>
-      h('button', { class: `op-ctl op-ctl-wide ${cls}`, onclick, disabled }, ic ? icon(ic, 18) : null, h('span', label));
-    if (plan.active) {
-      scr.controls.replaceChildren(mk('Back to game', 'compass', () => plan.exit()));
-      return;
-    }
-    if (demo.active) {
-      scr.controls.replaceChildren(
-        mk('Back to board', 'back', () => demo.stop({ restore: true }), 'op-ctl-main'),
-        phase === 'wrong' ? mk('Try again', 'undo', revertWrong) : null,
-      );
-      return;
-    }
-    if (phase === 'wrong') {
-      scr.controls.replaceChildren(
-        mk('Try again', 'undo', revertWrong),
-        wrongState?.ev?.replyPv?.length ? mk('Show why', 'play', showWhy) : null,
-        wrongState?.ev?.best?.pv?.length ? mk('Show better', 'play', showBetter) : null,
-        mk('Plan', 'compass', () => plan.enter()),
-      );
-      return;
-    }
-    if (phase === 'done') {
-      scr.controls.replaceChildren(
-        lastEval?.best?.pv?.length ? mk('Show better', 'play', showBetter) : null,
-        mk('Plan', 'compass', () => plan.enter()),
-        mk('Next surprise', 'next', () => startRound(), 'op-ctl-main'),
-      );
-      return;
-    }
-    const busy = !['offbook', 'follow'].includes(phase);
-    scr.controls.replaceChildren(
-      mk(hintLevel === 0 ? 'Hint' : `Hint ${hintLevel + 1}/3`, 'lightbulb', doHint, '', busy),
-      mk('Plan', 'compass', () => plan.enter(), '', busy),
-      mk('New surprise', 'refresh', () => startRound()),
-    );
+    const btn = (label, ic, kind, onclick) =>
+      h('button', { class: `btn btn-${kind} btn-sm`, type: 'button', onclick }, icon(ic, 15), label);
+    const nodes = phase === 'wrong' ? [
+      btn('Take back', 'undo', 'primary', revertWrong),
+      btn('Show better', 'play', 'secondary', showBetter),
+      wrongState.ev.replyPv?.length ? btn('Show why', 'flag', 'secondary', showWhy) : null,
+    ] : phase === 'done' ? [
+      lastEval?.best?.pv?.length ? btn('Show better', 'play', 'secondary', showBetter) : null,
+      btn('Next surprise', 'next', 'primary', () => startRound()),
+    ] : [];
+    actions.replaceChildren(...nodes.filter(Boolean));
+    bar.sync({
+      hint: myTurn() && trail.live,
+      hintLabel: hintLevel ? `Hint ${hintLevel + 1}/3` : 'Hint',
+      takeback: phase === 'wrong',
+      back: trail.canBack,
+      forward: trail.canForward,
+    });
   }
 
   startRound();

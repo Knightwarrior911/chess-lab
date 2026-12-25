@@ -16,7 +16,8 @@ import { voice } from '/js/voice.js';
 import { sound, soundForMove } from '/js/sound.js';
 import { back, navigate, buildPath } from '/js/router.js';
 import { getJSON } from '/js/screens/home.js';
-import { evalBar, renderMoveList, boardSettings, copyText, setKids, splitUci, terminalScore, budget } from '/js/screens/game.js';
+import { evalBar, boardSettings, copyText, setKids, splitUci, terminalScore, budget } from '/js/screens/game.js';
+import { renderMoveList } from '/js/controls.js';
 import { createCoachLinePlayer } from '/js/plan.js';
 
 const maxDepth = () => budget('analysis').depth;
@@ -205,7 +206,7 @@ async function render(root, params, query) {
     board,
     screenEl,
     barEl: demoBarEl,
-    backLabel: 'Back',
+    backLabel: 'Back to board',
     getRestoreState: () => {
       const m = cur > 0 ? moves[cur - 1] : null;
       return {

@@ -1,9 +1,13 @@
 // Game screen (/play): play a bot or Coach Elias, with clocks, hints, takebacks, eval bar,
 // threat/suggestion arrows, live move feedback and a chess.com-style game-over flow.
+// Drills and lesson exercises run here too: opts.goal plays a position out to a goal (goal.js).
 // Also exports small helpers reused by review.js and analysis.js.
 import { Chess } from '/js/vendor/chess.js';
 import { Board, START_FEN } from '/js/board.js';
-import { h, icon, toast, sheet, confirmDialog, avatar, badge, toggle, CLASSIFICATIONS, ARROW_PREFS, formatCoachText, coachVoicePill, openCoachTranscript } from '/js/ui.js';
+import { h, icon, toast, sheet, confirmDialog, avatar, badge, pieceUrl, ARROW_PREFS, formatCoachText, coachVoicePill, openCoachTranscript } from '/js/ui.js';
+import { playBar, showVerdict, optionsSheet, renderMoveList } from '/js/controls.js';
+import { createPlanMode } from '/js/plan.js';
+import { GOAL_LABEL, goalAtGameEnd, goalAfterStudent, goalAfterReply } from '/js/goal.js';
 import { onFeel } from '/js/human.js';
 import { Engine, botMove, strengthFor, formatScore, fenProblem, searchBudget } from '/js/engine.js';
 import { classify, winPct, reviewGame } from '/js/analysis.js';
@@ -107,60 +111,9 @@ export function materialInfo(fen, baseFen = START_FEN) {
 export function capturedRow(fen, color, baseFen = START_FEN) {
   const { captured, diff } = materialInfo(fen, baseFen);
   const opp = color === 'w' ? 'b' : 'w';
-  const imgs = captured[opp].map((t) => h('img', { src: `/img/pieces/cburnett/${opp}${t.toUpperCase()}.svg`, alt: t }));
+  const imgs = captured[opp].map((t) => h('img', { src: pieceUrl(opp + t.toUpperCase()), alt: t }));
   const mine = color === 'w' ? diff : -diff;
   return [...imgs, mine > 0 ? h('span', { class: 'player-strip-diff' }, `+${mine}`) : null].filter(Boolean);
-}
-
-/** Horizontal move list. plies: [{san, kind?}], startFen decides numbering. Reuses DOM on cursor-only changes. */
-export function renderMoveList(el, plies, { startFen = START_FEN, current = plies.length, onSelect, showKinds = true } = {}) {
-  const sig = `${startFen}|${showKinds ? 1 : 0}|${plies.map((p) => `${p.san}:${showKinds ? (p.kind || '') : ''}`).join(',')}`;
-  el._mlSelect = onSelect;
-  let target = null;
-  if (el._mlSig === sig && Array.isArray(el._mlBtns)) {
-    const prevIdx = el._mlCur;
-    if (prevIdx > 0 && el._mlBtns[prevIdx - 1]) el._mlBtns[prevIdx - 1].classList.remove('current');
-    if (current > 0 && el._mlBtns[current - 1]) {
-      target = el._mlBtns[current - 1];
-      target.classList.add('current');
-    }
-    el._mlCur = current;
-  } else {
-    const startBlack = sideOf(startFen) === 'b';
-    let num = Number(startFen.split(' ')[5]) || 1;
-    const nodes = [];
-    const btns = [];
-    plies.forEach((p, i) => {
-      const white = startBlack ? i % 2 === 1 : i % 2 === 0;
-      if (white) nodes.push(h('span', { class: 'move-num' }, `${num}.`));
-      else if (i === 0) nodes.push(h('span', { class: 'move-num' }, `${num}...`));
-      const k = showKinds && p.kind ? CLASSIFICATIONS[p.kind] : null;
-      const node = h('button', {
-        class: `move-san${i + 1 === current ? ' current' : ''}`,
-        onclick: () => el._mlSelect && el._mlSelect(i + 1),
-      }, k ? h('span', { class: 'move-kind', style: { color: k.color } }, k.glyph) : null, p.san);
-      if (i + 1 === current) target = node;
-      btns.push(node);
-      nodes.push(node);
-      if (!white) num++;
-    });
-    if (!plies.length) nodes.push(h('span', { class: 'move-num' }, 'No moves yet'));
-    el.replaceChildren(...nodes);
-    el._mlSig = sig;
-    el._mlBtns = btns;
-    el._mlCur = current;
-  }
-  const active = target;
-  requestAnimationFrame(() => {
-    if (active) {
-      const left = active.offsetLeft - el.clientWidth / 2 + active.clientWidth / 2;
-      el.scrollTo({ left: Math.max(0, left), behavior: 'smooth' });
-    } else if (current === plies.length) {
-      el.scrollLeft = el.scrollWidth;
-    } else {
-      el.scrollLeft = 0;
-    }
-  });
 }
 
 /** Engine result for a terminal position (no search possible). */
@@ -205,6 +158,10 @@ export function engineQueue() {
       if (!res.lines.length) throw { cancelled: true };
       cache.set(fen, { depth, multipv, res });
       return res;
+    },
+    /** Search a position while the student thinks, so judging their move only needs the second half. */
+    warm(fen) {
+      q.run(() => q.analyse(fen, { ...budget('live'), multipv: 3 })).catch(() => {});
     },
   };
   return q;
@@ -504,7 +461,10 @@ function coachIntention(fenBefore, mv, studentColor) {
 
 /**
  * mountGame(root, opts) → cleanup()
- * opts: { bot: id|object, coach, color, mode, assist, tc, fen, moves, from, recordMode, embedded, onEnd(record) }
+ * opts: { bot: id|object, coach, color, mode, assist, tc, fen, moves, from, backTo, embedded, goal }
+ * goal: { type: mate|win|draw|promote, maxMoves, engine?: {depth}, title, description?, intro,
+ *         onEnd({ok, moves}) → note to add to the verdict, onHint?(), onRestart?(), next: {label, run} }
+ *   plays `fen` against Stockfish for its side to move; nothing is saved to the game archive.
  */
 export function mountGame(root, opts = {}) {
   let current = null;
@@ -523,6 +483,7 @@ export function mountGame(root, opts = {}) {
 function normalizeOpts(o) {
   const truthy = (v) => v === true || v === 1 || v === '1' || v === 'true';
   const coach = truthy(o.coach);
+  const goal = o.goal?.type ? o.goal : null;
   const settings = store.get('settings') || {};
   let mode = coach ? 'coach' : (['challenge', 'friendly', 'custom'].includes(o.mode) ? o.mode : null);
   let assist;
@@ -532,7 +493,7 @@ function normalizeOpts(o) {
   else if (mode === 'coach') assist = ['hints', 'takebacks', settings.evalBar !== false ? 'eval' : null, 'feedback'].filter(Boolean);
   else if (o.assist != null && o.assist !== '') { mode = 'custom'; assist = list.filter((a) => ASSISTS.includes(a)); }
   else {
-    mode = 'custom';
+    mode = goal ? 'goal' : 'custom';
     assist = ['hints', 'takebacks', settings.evalBar !== false ? 'eval' : null, settings.moveFeedback !== false ? 'feedback' : null].filter(Boolean);
   }
   let color = o.color === 'white' || o.color === 'black' ? o.color : (Math.random() < 0.5 ? 'white' : 'black');
@@ -543,14 +504,15 @@ function normalizeOpts(o) {
     if (!problem) startFen = new Chess(f).fen();
     else toast(`Can't start from that position (${problem}) — using the normal start`, { kind: 'bad' });
   }
+  if (goal) color = colorName(sideOf(startFen));
   const moves = Array.isArray(o.moves) ? o.moves : String(o.moves || '').split(/\s+/).filter(Boolean);
   const tc = coach ? null : parseTc(o.tc);
-  return { ...o, coach, mode, assist: new Set(assist), color, startFen, moves, tc, colorChoice: o.color || 'random' };
+  return { ...o, coach, goal, mode, assist: new Set(assist), color, startFen, moves, tc, colorChoice: o.color || 'random', backTo: o.backTo || (coach ? '/coach' : '/bots') };
 }
 
 function createGame(root, rawOpts, { rematch }) {
   const o = normalizeOpts(rawOpts);
-  const settings = store.get('settings') || {};
+  const { goal } = o;
   const playerColor = colorCode(o.color);
   const botColor = playerColor === 'w' ? 'b' : 'w';
   const q = engineQueue();
@@ -574,7 +536,7 @@ function createGame(root, rawOpts, { rematch }) {
   const presetCount = plies.length;
   if (chess.isGameOver()) {
     root.append(h('div', { class: 'screen' }, h('div', { class: 'screen-body empty-state' },
-      h('h2', 'That position is already over'), h('button', { class: 'btn btn-primary', onclick: () => back('/bots') }, 'Back'))));
+      h('h2', 'That position is already over'), h('button', { class: 'btn btn-primary', onclick: () => back(o.backTo) }, 'Back'))));
     return { destroy() {} };
   }
 
@@ -584,6 +546,7 @@ function createGame(root, rawOpts, { rematch }) {
   let result = null; // {result, reason, winner}
   let record = null;
   let hintState = null; // {fen, level, list}
+  let hintLabel = 'Hint';
   let hintsUsed = 0;
   let takebacksUsed = 0;
   let liveRes = null; // {fen, res}
@@ -601,7 +564,6 @@ function createGame(root, rawOpts, { rematch }) {
   let overUndo = null; // { recordId, prevBotRec, prevCoachState } for checkmate takeback rollback
   let exitedWithoutLoss = false;
   let reviewAbort = null;
-  let plan = null; // { basePly, baseFen, baseLast, chess, plies, fens, cursor }
   let coachDemo = null; // active or last visual piece animation from coach suggestion
   let demoToken = 0;
 
@@ -651,45 +613,25 @@ function createGame(root, rawOpts, { rematch }) {
     av?.classList.toggle('speaking', st.speaking && st.text === currentBubbleText);
   });
   const bubbleRow = h('div', { class: 'play-bubble-row', hidden: true, dataset: { coachInline: '1' } }, bubbleAvatar, h('div', { class: 'play-bubble' }, bubblePill.el, bubbleText, bubbleActions));
-  const planTurnEl = h('span', { class: 'play-plan-turn' });
-  const planBodyEl = h('div', { class: 'play-plan-body' });
-  const planActionsEl = h('div', { class: 'play-plan-actions' });
-  const planBanner = h('div', { class: 'play-plan-banner', hidden: true },
-    h('div', { class: 'play-plan-head' },
-      h('span', { class: 'play-plan-title' }, icon('compass', 16), h('span', 'Planning mode')),
-      planTurnEl),
-    planBodyEl,
-    planActionsEl);
-
   const coachDock = o.coach ? h('div', { class: 'play-coach-dock' }, bubbleRow) : null;
   const chatArea = o.coach
     ? h('div', { class: 'play-chat play-chat-coach' }, coachTools, feedbackEl)
     : h('div', { class: 'play-chat' }, coachTools, feedbackEl, bubbleRow);
 
-  const barBtn = (ic, label, fn) => {
-    const b = h('button', { class: 'play-bar-btn', onclick: fn }, icon(ic), h('span', label));
-    return b;
-  };
-  const btnOptions = barBtn('settings', 'Options', () => openOptions());
-  const btnPlan = barBtn('compass', 'Plan', () => (plan ? exitPlan() : enterPlan()));
-  const btnHint = barBtn('lightbulb', 'Hint', () => showHint());
-  const btnTakeback = barBtn('undo', 'Takeback', () => (plan ? resetPlan() : takeback()));
-  const btnPrev = barBtn('prev', 'Back', () => (plan ? planStep(plan.cursor - 1) : browse(viewPly - 1)));
-  const btnNext = barBtn('next', 'Forward', () => (plan ? planStep(plan.cursor + 1) : browse(viewPly + 1)));
-  const bottomBar = h('div', { class: 'play-bar' }, btnOptions, btnPlan,
-    o.assist.has('hints') ? btnHint : null,
-    o.assist.has('takebacks') ? btnTakeback : null,
-    btnPrev, btnNext);
+  const goalCount = h('span', { class: 'play-goal-count' });
+  // Short screens show one line of the goal; a tap opens the rest.
+  const goalStrip = goal ? h('button', { class: 'play-goal', type: 'button', onclick: (e) => e.currentTarget.classList.toggle('open') },
+    h('span', { class: `pill goal-${goal.type}` }, GOAL_LABEL[goal.type] || goal.type),
+    h('span', { class: 'play-goal-text' }, goal.description || ''), goalCount) : null;
 
   if (o.coach) topStrip.el.classList.add('play-strip-compact');
-  const screen = h('div', { class: `screen play-screen${o.coach ? ' is-coach' : ''}${o.embedded ? ' embedded' : ''}` },
+  const screen = h('div', { class: `screen play-screen${o.coach ? ' is-coach' : ''}${goal ? ' has-goal' : ''}${o.embedded ? ' embedded' : ''}` },
     header,
-    planBanner,
+    goalStrip,
     coachDock,
-    demoBar,
     h('div', { class: 'play-main' }, topStrip.el, boardRow, bottomStrip.el, moveList),
-    chatArea,
-    bottomBar);
+    demoBar,
+    chatArea);
   root.append(screen);
 
   const board = new Board(boardEl, {
@@ -700,6 +642,33 @@ function createGame(root, rawOpts, { rematch }) {
   bar.orient(o.color);
   bar.el.hidden = !evalVisible;
   requestAnimationFrame(() => board.resize());
+
+  const plan = createPlanMode({
+    board,
+    screenEl: screen,
+    backLabel: 'Back to game',
+    getState: () => {
+      const p = plies[viewPly - 1];
+      return {
+        fen: fens[viewPly],
+        lastMove: p ? [p.from, p.to] : null,
+        canCommit: phase === 'player' && viewPly === plies.length,
+        commitColor: playerColor,
+        onCommit: (m) => { if (board.playMove(m, { animate: true })) onUserMove(m); },
+      };
+    },
+    onEnter: () => stopCoachDemo({ restore: true }),
+    onChange: () => renderAll(),
+  });
+  const controls = playBar({
+    plan,
+    options: () => openOptions(),
+    hint: o.assist.has('hints') ? () => showHint() : null,
+    takeback: o.assist.has('takebacks') ? () => takeback() : null,
+    back: () => browse(viewPly - 1),
+    forward: () => browse(viewPly + 1),
+  });
+  screen.append(plan.el, controls.el);
 
   // ---- visibility pause for clocks
   const onVis = () => { if (clock && clock.running) clock.last = performance.now(); };
@@ -722,7 +691,8 @@ function createGame(root, rawOpts, { rematch }) {
   }
   function resetHint() {
     hintState = null;
-    btnHint.querySelector('span').textContent = 'Hint';
+    hintLabel = 'Hint';
+    renderButtons();
     if (hintBubble) { hideBubble(); hintBubble = false; }
   }
   function setBubble({ who = 'bot', text = '', kind = null, actions = [], items = null, speak = false } = {}) {
@@ -734,11 +704,11 @@ function createGame(root, rawOpts, { rematch }) {
     currentBubbleText = text;
     const isCoachSpeaker = who === 'coach' || o.coach || who === 'hint';
     bubblePill.el.hidden = !isCoachSpeaker;
-    bubblePill.setLabel(who === 'hint' ? 'Coach Elias · Hint' : (bot?.name || 'Coach Elias'));
+    bubblePill.setLabel(who === 'hint' ? 'Coach Elias · Hint' : who === 'coach' ? 'Coach Elias' : (bot?.name || 'Coach Elias'));
     bubbleAvatar.replaceChildren(
       who === 'hint' ? h('span', { class: 'play-hint-icon' }, icon('lightbulb', 22))
         : who === 'system' ? h('span', { class: 'play-hint-icon' }, icon('flag', 20))
-          : avatar(who === 'coach' || o.coach ? (bot?.avatar || '/img/coach.svg') : bot?.avatar, 38));
+          : avatar(isCoachSpeaker ? '/img/coach.svg' : bot?.avatar, 38));
     setKids(bubbleText,
       kind ? h('div', { class: 'play-bubble-kind' }, badge(kind)) : null,
       h('div', null, formatCoachText(text)),
@@ -765,8 +735,9 @@ function createGame(root, rawOpts, { rematch }) {
 
   // ---- rendering
   function renderStrips() {
-    const fen = plan ? plan.fens[plan.cursor] : fens[viewPly];
-    const turn = plan ? plan.chess.turn() : chess.turn();
+    const planning = plan.active;
+    const fen = planning ? plan.fen : fens[viewPly];
+    const turn = planning ? sideOf(fen) : chess.turn();
     const topColor = board.orientation === 'white' ? 'b' : 'w';
     const fill = (strip, color) => {
       const isBot = color === botColor;
@@ -776,7 +747,7 @@ function createGame(root, rawOpts, { rematch }) {
         strip.rating.textContent = bot?.elo ? `(${bot.elo})` : '';
         setKids(strip.extra,
           bot?.country ? h('span', { class: 'play-flag' }, bot.country) : null,
-          !plan && phase === 'bot' ? h('span', { class: 'play-thinking' }, h('i'), h('i'), h('i')) : null);
+          phase === 'bot' ? h('span', { class: 'play-thinking' }, h('i'), h('i'), h('i')) : null);
       } else {
         strip.av.replaceChildren(avatar(null, 36));
         strip.name.textContent = store.get('profile.name') || 'You';
@@ -785,7 +756,7 @@ function createGame(root, rawOpts, { rematch }) {
         strip.extra.replaceChildren();
       }
       strip.captured.replaceChildren(...capturedRow(fen, color, o.startFen));
-      strip.el.classList.toggle('to-move', (plan ? !plan.chess.isGameOver() : phase !== 'over') && turn === color);
+      strip.el.classList.toggle('to-move', (planning || phase !== 'over') && turn === color);
     };
     fill(topStrip, topColor);
     fill(bottomStrip, topColor === 'w' ? 'b' : 'w');
@@ -798,88 +769,29 @@ function createGame(root, rawOpts, { rematch }) {
     for (const [strip, c] of [[topStrip, topColor], [bottomStrip, topColor === 'w' ? 'b' : 'w']]) {
       strip.clk.textContent = formatClock(clock[c]);
       strip.clk.classList.toggle('low', clock[c] < Math.min(20000, o.tc.base / 6));
-      strip.clk.classList.toggle('running', !plan && clock.running === c && phase !== 'over');
+      strip.clk.classList.toggle('running', !plan.active && clock.running === c && phase !== 'over');
     }
   }
 
   function renderMoves() {
-    if (plan) {
-      renderMoveList(moveList, plan.plies, {
-        startFen: plan.baseFen, current: plan.cursor,
-        onSelect: (i) => planStep(i),
-      });
-      btnPrev.disabled = plan.cursor <= 0;
-      btnNext.disabled = plan.cursor >= plan.plies.length;
-      return;
-    }
     renderMoveList(moveList, plies, {
       startFen: o.startFen, current: viewPly,
       onSelect: (i) => browse(i),
     });
-    btnPrev.disabled = viewPly <= 0;
-    btnNext.disabled = viewPly >= plies.length;
-  }
-
-  function renderPlanBanner() {
-    planBanner.hidden = !plan;
-    if (coachDock) coachDock.hidden = !!plan;
-    screen.classList.toggle('planning', !!plan);
-    if (!plan) return;
-
-    const c = plan.chess;
-    if (c.isCheckmate()) planTurnEl.textContent = `Checkmate (${c.turn() === 'w' ? 'Black' : 'White'} wins)`;
-    else if (c.isStalemate()) planTurnEl.textContent = 'Stalemate';
-    else if (c.isDraw()) planTurnEl.textContent = 'Draw';
-    else planTurnEl.textContent = c.turn() === 'w' ? 'White to move' : 'Black to move';
-
-    if (!plan.plies.length) {
-      planBodyEl.replaceChildren(h('div', { class: 'play-plan-hint' }, 'Move either side to test variations. Your live game is paused safely.'));
-    } else {
-      const startParts = plan.baseFen.split(' ');
-      let num = Number(startParts[5]) || 1;
-      const startBlack = startParts[1] === 'b';
-      const lineParts = [];
-      plan.plies.forEach((p, idx) => {
-        const isW = startBlack ? idx % 2 === 1 : idx % 2 === 0;
-        if (isW) lineParts.push(`${num}.`);
-        else if (idx === 0) lineParts.push(`${num}…`);
-        lineParts.push(p.san);
-        if (!isW) num++;
-      });
-      planBodyEl.replaceChildren(h('div', { class: 'play-plan-line' }, lineParts.join(' ')));
-    }
-
-    const canCommitFirst = plan.basePly === plies.length
-      && phase === 'player'
-      && plan.plies.length >= 1
-      && plan.plies[0].color === playerColor;
-    const firstMove = canCommitFirst ? plan.plies[0] : null;
-
-    setKids(planActionsEl,
-      h('button', { class: 'btn btn-secondary btn-sm', disabled: plan.plies.length === 0, onclick: () => resetPlan() }, icon('refresh', 15), 'Reset'),
-      firstMove ? h('button', { class: 'btn btn-secondary btn-sm play-plan-commit', onclick: () => exitPlan({ playFirst: firstMove }) }, `Play ${firstMove.san}`) : null,
-      h('button', { class: 'btn btn-primary btn-sm', onclick: () => exitPlan() }, 'Back to game'),
-    );
   }
 
   function renderButtons() {
-    const live = viewPly === plies.length;
-    btnPlan.disabled = phase === 'loading' || phase === 'bot';
-    btnPlan.classList.toggle('on', !!plan);
-    btnPlan.querySelector('span').textContent = plan ? 'Live' : 'Plan';
-    if (plan) {
-      btnHint.disabled = true;
-      btnTakeback.disabled = plan.plies.length === 0;
-      btnTakeback.querySelector('span').textContent = 'Reset';
-      for (const b of coachTools.querySelectorAll('button')) b.disabled = true;
-      renderPlanBanner();
-      return;
-    }
-    btnTakeback.querySelector('span').textContent = 'Takeback';
-    btnHint.disabled = !(phase === 'player' && live);
-    btnTakeback.disabled = !(phase !== 'loading' && canTakeback() > 0 && (phase !== 'over' || canTakebackAfterMate()));
-    for (const b of coachTools.querySelectorAll('button')) b.disabled = !(phase === 'player' && live);
-    renderPlanBanner();
+    const myMove = phase === 'player' && viewPly === plies.length;
+    controls.sync({
+      plan: phase !== 'loading',
+      hint: myMove,
+      hintLabel,
+      takeback: phase !== 'loading' && canTakeback() > 0 && (phase !== 'over' || canTakebackAfterEnd()),
+      back: viewPly > 0,
+      forward: viewPly < plies.length,
+    });
+    for (const b of coachTools.querySelectorAll('button')) b.disabled = !myMove;
+    if (goal) goalCount.textContent = `Move ${Math.min(goalMoves() + (phase === 'over' ? 0 : 1), goal.maxMoves)} of ${goal.maxMoves}`;
   }
 
   function renderAll() {
@@ -894,10 +806,6 @@ function createGame(root, rawOpts, { rematch }) {
       board.setInteractive('none');
       return;
     }
-    if (plan) {
-      board.setInteractive(plan.chess.isGameOver() ? 'none' : 'both');
-      return;
-    }
     const live = viewPly === plies.length;
     board.setInteractive(phase === 'player' && live ? colorName(playerColor) : 'none');
   }
@@ -909,7 +817,7 @@ function createGame(root, rawOpts, { rematch }) {
       demoBar.hidden = true;
       demoBar.replaceChildren();
       screen.classList.remove('demoing', 'demoing-bad');
-      if (!o.coach && o.assist.has('feedback') && lastFeedback && phase !== 'over') {
+      if (!o.coach && (phase === 'over' || (o.assist.has('feedback') && lastFeedback))) {
         feedbackEl.hidden = false;
       }
       if (wasVisible) requestAnimationFrame(() => board.resize());
@@ -953,7 +861,7 @@ function createGame(root, rawOpts, { rematch }) {
   }
 
   function jumpCoachDemo(idx) {
-    if (!coachDemo || destroyed || plan) return;
+    if (!coachDemo || destroyed) return;
     idx = Math.max(0, Math.min(coachDemo.steps.length - 1, idx));
     demoToken++;
     coachDemo.running = false;
@@ -979,7 +887,7 @@ function createGame(root, rawOpts, { rematch }) {
     if (!keepBar) coachDemo = null;
     else if (coachDemo) { coachDemo.running = false; coachDemo.holding = false; coachDemo.activeIdx = -1; }
     renderDemoBar();
-    if (restore && wasShowing && !plan && !destroyed) {
+    if (restore && wasShowing && !destroyed) {
       const p = plies[viewPly - 1];
       board.setPosition(fens[viewPly], { animate: true, lastMove: p ? [p.from, p.to] : null });
       if (clock && clock.running) clock.last = performance.now();
@@ -993,7 +901,7 @@ function createGame(root, rawOpts, { rematch }) {
       startFen, ucis = [], title = 'Better line', tone = 'good',
       lastMove = null, maxPlies = 4, autoRestore = false, delayMs = 0,
     } = opts || {};
-    if (destroyed || plan || !startFen || !ucis?.length) return;
+    if (destroyed || plan.active || !startFen || !ucis?.length) return;
     voice.stop();
     const c = new Chess(startFen);
     const steps = [];
@@ -1025,16 +933,16 @@ function createGame(root, rawOpts, { rematch }) {
 
     if (delayMs > 0) {
       await sleep(delayMs);
-      if (destroyed || plan || tk !== demoToken) return;
+      if (destroyed || tk !== demoToken) return;
     }
 
     board.clearAnnotations();
     board.setPosition(startFen, { animate: true, lastMove });
     await sleep(520);
-    if (destroyed || plan || tk !== demoToken) return;
+    if (destroyed || tk !== demoToken) return;
 
     for (let i = 0; i < steps.length; i++) {
-      if (destroyed || plan || tk !== demoToken) return;
+      if (destroyed || tk !== demoToken) return;
       const st = steps[i];
       coachDemo.activeIdx = i;
       renderDemoBar();
@@ -1042,18 +950,18 @@ function createGame(root, rawOpts, { rematch }) {
       board.setArrows([{ from: st.mv.from, to: st.mv.to, color: arrowColor }]);
       board.pulse(st.mv.from);
       await sleep(500);
-      if (destroyed || plan || tk !== demoToken) return;
+      if (destroyed || tk !== demoToken) return;
       board.setArrows([]);
       board.playMove({ from: st.mv.from, to: st.mv.to, promotion: st.mv.promotion }, { animate: true });
       sound.play(soundForMove(st.mv, st.check));
       if (i < steps.length - 1) await sleep(1000);
     }
 
-    if (destroyed || plan || tk !== demoToken) return;
+    if (destroyed || tk !== demoToken) return;
     coachDemo.running = false;
     if (autoRestore) {
       await sleep(1100);
-      if (destroyed || plan || tk !== demoToken) return;
+      if (destroyed || tk !== demoToken) return;
       coachDemo.holding = false;
       coachDemo.activeIdx = -1;
       const p = plies[viewPly - 1];
@@ -1068,70 +976,8 @@ function createGame(root, rawOpts, { rematch }) {
     if (autoRestore) refreshAnnotations();
   }
 
-  // ---- planning mode (move either side freely without affecting the live game)
-  function enterPlan() {
-    if (plan || destroyed || phase === 'loading' || phase === 'bot') return;
-    stopCoachDemo({ restore: false });
-    voice.stop();
-    const basePly = viewPly;
-    const baseFen = fens[basePly];
-    const prev = plies[basePly - 1];
-    plan = {
-      basePly,
-      baseFen,
-      baseLast: prev ? [prev.from, prev.to] : null,
-      chess: new Chess(baseFen),
-      plies: [],
-      fens: [baseFen],
-      cursor: 0,
-    };
-    board.clearAnnotations();
-    board.setPosition(baseFen, { animate: false, lastMove: plan.baseLast });
-    renderAll();
-    requestAnimationFrame(() => board.resize());
-  }
-
-  function planStep(i) {
-    if (!plan) return;
-    i = Math.max(0, Math.min(plan.plies.length, i));
-    if (i === plan.cursor) return;
-    plan.cursor = i;
-    plan.chess = new Chess(plan.fens[i]);
-    const p = i > 0 ? plan.plies[i - 1] : null;
-    board.setPosition(plan.fens[i], { animate: true, lastMove: p ? [p.from, p.to] : plan.baseLast });
-    renderAll();
-  }
-
-  function resetPlan() {
-    if (!plan) return;
-    plan.plies = [];
-    plan.fens = [plan.baseFen];
-    plan.cursor = 0;
-    plan.chess = new Chess(plan.baseFen);
-    board.setPosition(plan.baseFen, { animate: true, lastMove: plan.baseLast });
-    renderAll();
-  }
-
-  function exitPlan({ playFirst = null } = {}) {
-    if (!plan) return;
-    const targetPly = playFirst ? plies.length : viewPly;
-    plan = null;
-    viewPly = targetPly;
-    const p = plies[viewPly - 1];
-    board.setPosition(fens[viewPly], { animate: !playFirst, lastMove: p ? [p.from, p.to] : null });
-    if (clock && clock.running) clock.last = performance.now();
-    renderAll();
-    refreshAnnotations();
-    requestAnimationFrame(() => board.resize());
-    if (playFirst && phase === 'player' && viewPly === plies.length) {
-      const m = { from: playFirst.from, to: playFirst.to, promotion: playFirst.uci.slice(4) || undefined };
-      const played = board.playMove(m, { animate: true });
-      if (played) onUserMove(m);
-    }
-  }
-
   function refreshAnnotations() {
-    if (destroyed || plan || coachDemo?.running) return;
+    if (destroyed || coachDemo?.running) return;
     const live = viewPly === plies.length;
     if (!live) {
       board.clearAnnotations();
@@ -1215,7 +1061,7 @@ function createGame(root, rawOpts, { rematch }) {
   function tickClock() {
     if (!clock || !clock.running || phase === 'over' || destroyed) return;
     const now = performance.now();
-    if (plan || coachDemo?.running || coachDemo?.holding || phase === 'coach' || document.hidden) { clock.last = now; return; }
+    if (plan.active || coachDemo?.running || coachDemo?.holding || phase === 'coach' || document.hidden) { clock.last = now; return; }
     clock[clock.running] -= now - clock.last;
     clock.last = now;
     if (clock.running === playerColor && clock[playerColor] < 10000) {
@@ -1259,7 +1105,7 @@ function createGame(root, rawOpts, { rematch }) {
     .reduce((n, m) => n.set(m.cause, (n.get(m.cause) || 0) + 1), new Map());
 
   function renderSubtitle() {
-    if (!bot) return;
+    if (!bot || goal) return;
     const opTag = detectedOpening ? `${detectedOpening.name.split(':')[0]}${detectedOpening.eco ? ` (${detectedOpening.eco})` : ''}` : (o.from || null);
     subEl.textContent = [
       o.coach ? `Coach Elias · ${bot.elo}` : `${bot.elo}`,
@@ -1363,23 +1209,7 @@ function createGame(root, rawOpts, { rematch }) {
   }
 
   function onUserMove({ from, to, promotion }) {
-    if (destroyed) return false;
-    if (plan) {
-      if (plan.cursor < plan.plies.length) {
-        plan.plies.length = plan.cursor;
-        plan.fens.length = plan.cursor + 1;
-      }
-      let mv = null;
-      try { mv = plan.chess.move({ from, to, promotion }); } catch { mv = null; }
-      if (!mv) return false;
-      plan.plies.push({ san: mv.san, uci: mv.from + mv.to + (mv.promotion || ''), from: mv.from, to: mv.to, color: mv.color });
-      plan.fens.push(plan.chess.fen());
-      plan.cursor = plan.plies.length;
-      sound.play(soundForMove(mv, plan.chess.inCheck()));
-      later(() => renderAll(), 0);
-      return true;
-    }
-    if (phase !== 'player' || viewPly !== plies.length) return false;
+    if (destroyed || phase !== 'player' || viewPly !== plies.length) return false;
     voice.unlock();
     const fenBefore = chess.fen();
     let mv = null;
@@ -1392,6 +1222,11 @@ function createGame(root, rawOpts, { rematch }) {
   }
 
   function checkEnd() {
+    if (goal) {
+      const end = goalAtGameEnd(goal.type, chess, playerColor);
+      if (end) endGoal(end);
+      return !!end;
+    }
     if (chess.isCheckmate()) { endGame({ winner: chess.turn() === 'w' ? 'b' : 'w', reason: 'checkmate' }); return true; }
     if (chess.isStalemate()) { endGame({ winner: null, reason: 'stalemate' }); return true; }
     if (chess.isInsufficientMaterial()) { endGame({ winner: null, reason: 'insufficient material' }); return true; }
@@ -1456,65 +1291,53 @@ function createGame(root, rawOpts, { rematch }) {
       reactToPlayer(ev);
       syncOpeningAwareness({ speak: false, mover: playerColor });
     }
+    if (goal) {
+      const verdict = goalAfterStudent(goal.type, {
+        chess, start: new Chess(o.startFen), color: playerColor, moves: goalMoves(),
+        score: evals[plyIndex], prevScore: evals[plyIndex - 2], startScore: evals[0],
+      });
+      if (verdict) { endGoal(verdict); return; }
+    }
     await think;
     if (destroyed || epoch !== q.epoch) return;
     await doBotMove();
   }
 
   function showFeedback(ev, mv) {
-    const k = CLASSIFICATIONS[ev.kind];
     const bad = BAD_KINDS.has(ev.kind);
     const showText = bad || ev.kind === 'brilliant' || ev.kind === 'great';
     const actions = [];
     if (bad && ev.best?.pv?.length && ev.fenBefore) {
       const prevPly = plies[plies.length - 2];
-      actions.push(h('button', {
-        class: 'btn btn-secondary btn-sm',
-        onclick: () => {
-          if ((coachDemo?.running || coachDemo?.holding) && coachDemo.tone === 'good') {
-            stopCoachDemo({ restore: true });
-            return;
-          }
-          animateCoachLine({
-            startFen: ev.fenBefore,
-            ucis: ev.best.pv,
-            title: `Better: ${ev.best.san || ''}`.trim(),
-            tone: 'good',
-            lastMove: prevPly ? [prevPly.from, prevPly.to] : null,
-            maxPlies: 4,
-          });
-        },
-      }, icon('play', 13), 'Show better'));
+      actions.push({
+        icon: 'play', label: 'Show better',
+        onClick: () => animateCoachLine({
+          startFen: ev.fenBefore,
+          ucis: ev.best.pv,
+          title: `Better: ${ev.best.san || ''}`.trim(),
+          tone: 'good',
+          lastMove: prevPly ? [prevPly.from, prevPly.to] : null,
+          maxPlies: 4,
+        }),
+      });
     }
     if (bad && ev.replyPv?.length && ev.fenAfter) {
-      actions.push(h('button', {
-        class: 'btn btn-secondary btn-sm',
-        onclick: () => {
-          if ((coachDemo?.running || coachDemo?.holding) && coachDemo.tone === 'bad') {
-            stopCoachDemo({ restore: true });
-            return;
-          }
-          animateCoachLine({
-            startFen: ev.fenAfter,
-            ucis: ev.replyPv,
-            title: `Why ${mv.san} slips`,
-            tone: 'bad',
-            lastMove: [mv.from, mv.to],
-            maxPlies: 3,
-          });
-        },
-      }, icon('flag', 13), 'Show why'));
+      actions.push({
+        icon: 'flag', label: 'Show why',
+        onClick: () => animateCoachLine({
+          startFen: ev.fenAfter,
+          ucis: ev.replyPv,
+          title: `Why ${mv.san} slips`,
+          tone: 'bad',
+          lastMove: [mv.from, mv.to],
+          maxPlies: 3,
+        }),
+      });
     }
     if (bad && (ev.kind === 'blunder' || ev.kind === 'mistake') && o.assist.has('takebacks')) {
-      actions.push(h('button', { class: 'btn btn-secondary btn-sm', onclick: () => takeback() }, 'Take back'));
+      actions.push({ label: 'Take back', onClick: () => takeback() });
     }
-    setKids(feedbackEl,
-      h('div', { class: 'play-feedback-head' }, badge(ev.kind), h('span', { class: 'play-feedback-san' }, mv.san)),
-      showText ? h('div', { class: 'play-feedback-text' }, ev.explanation.text) : null,
-      actions.length ? h('div', { class: 'play-feedback-actions' }, actions) : null,
-    );
-    feedbackEl.style.setProperty('--fb-color', k?.color || 'var(--surface)');
-    feedbackEl.hidden = false;
+    showVerdict(feedbackEl, { kind: ev.kind, san: mv.san, text: showText ? ev.explanation.text : '', actions });
   }
 
   function reactToPlayer(ev) {
@@ -1633,7 +1456,7 @@ function createGame(root, rawOpts, { rematch }) {
         plyCount: plyOfFen(fen), history: o.startFen === START_FEN ? plies.map((p) => p.san) : null,
         last: plies.at(-1) || null, clockMs: clock ? clock[botColor] : null,
       }));
-      if (res.resign && !o.coach) {
+      if (res.resign && !o.coach && !goal) {
         if (destroyed || epoch !== q.epoch || phase === 'over') return;
         botSay('losing', { force: true });
         endGame({ winner: playerColor, reason: 'resignation' });
@@ -1666,6 +1489,10 @@ function createGame(root, rawOpts, { rematch }) {
     renderAll();
     refreshAnnotations();
     if (checkEnd()) return;
+    if (goal) {
+      const verdict = goalAfterReply(goal.type, { chess, color: playerColor, last: plies[plies.length - 2], reply: mv, moves: goalMoves(), maxMoves: goal.maxMoves });
+      if (verdict) { endGoal(verdict); return; }
+    }
     if (o.coach) {
       syncOpeningAwareness({ speak: true, mover: botColor });
       const quiet = coachSpokePly !== plies.length - 1 && coachSpokePly !== plies.length;
@@ -1775,6 +1602,7 @@ function createGame(root, rawOpts, { rematch }) {
     hintState.level++;
     if (hintState.level === 0) {
       hintsUsed++;
+      goal?.onHint?.();
       if (o.coach) store.update('coach.assists', (a) => ({ ...(a || {}), hints: ((a || {}).hints || 0) + 1 }));
     }
     const hnt = hintState.list[hintState.level];
@@ -1783,11 +1611,12 @@ function createGame(root, rawOpts, { rematch }) {
       lastMove: plies.length ? [plies.at(-1).from, plies.at(-1).to] : null, maxPlies: 4, autoRestore: true,
     }) : null;
     setBubble({
-      who: o.coach ? 'coach' : 'hint', text: hnt.text, speak: o.coach,
+      who: o.coach ? 'coach' : 'hint', text: hnt.text, speak: o.coach || !!goal,
       actions: watchHint ? [{ label: 'Watch line', kind: 'secondary', onClick: watchHint }] : [],
     });
     hintBubble = true;
-    btnHint.querySelector('span').textContent = hintState.level >= 2 ? 'Hint 3/3' : `Hint ${hintState.level + 2}/3`;
+    hintLabel = hintState.level >= 2 ? 'Hint 3/3' : `Hint ${hintState.level + 2}/3`;
+    renderButtons();
     if (hintState.level === 0 && hnt.marks?.[0]) board.pulse(hnt.marks[0].square);
     refreshAnnotations();
     if (watchHint) {
@@ -1806,17 +1635,18 @@ function createGame(root, rawOpts, { rematch }) {
     return undone.some((p) => p.color === playerColor) ? n : 0;
   }
 
-  function canTakebackAfterMate() {
+  /** A lost game or drill can go on from before the losing move: after checkmate in a game, after any failed drill. */
+  function canTakebackAfterEnd() {
     return phase === 'over'
-      && result?.reason === 'checkmate'
       && result?.outcome === 'loss'
+      && (goal || result.reason === 'checkmate')
       && (o.coach || o.assist.has('takebacks'))
       && canTakeback() > 0;
   }
 
   function takeback({ coach = false } = {}) {
     if (phase === 'loading') return;
-    const fromMate = canTakebackAfterMate();
+    const fromMate = canTakebackAfterEnd();
     if (phase === 'over' && !fromMate) return;
     if (!o.assist.has('takebacks') && !coach && !fromMate) return;
     stopCoachDemo({ restore: false });
@@ -1870,7 +1700,7 @@ function createGame(root, rawOpts, { rematch }) {
         setBubble({ who: 'coach', text: "Checkmate taken back — let's rewind and see how you can defend that threat!", speak: true });
       } else {
         hideBubble();
-        toast('Checkmate taken back — your move', { kind: 'info' });
+        toast(goal ? 'Taken back. Your move.' : 'Checkmate taken back — your move', { kind: 'info' });
       }
     } else if (coach) {
       justTookBack = true;
@@ -1924,46 +1754,50 @@ function createGame(root, rawOpts, { rematch }) {
   // ---- options
   function openOptions() {
     const live = phase !== 'over' && phase !== 'loading';
-    const s = store.get('settings') || {};
-    const rows = h('div', { class: 'stack play-options' },
-      h('div', { class: 'grid-2' },
-        h('button', { class: 'btn btn-secondary', disabled: !live, onclick: () => { sh.close(); resign(); } }, icon('flag', 20), 'Resign'),
-        h('button', { class: 'btn btn-secondary', disabled: !live || phase !== 'player', onclick: () => { sh.close(); offerDraw(); } }, icon('handshake', 20), 'Offer draw')),
-      live ? h('button', {
-        class: 'btn btn-secondary btn-block',
-        onclick: () => {
-          sh.close();
-          exitedWithoutLoss = true;
-          back(o.coach ? '/coach' : '/bots');
+    const buttons = goal ? [
+      { icon: 'refresh', label: 'Restart', run: () => restartGoal() },
+      { icon: 'flag', label: 'Give up', disabled: !live, run: () => endGoal({ ok: false, text: 'You gave up on this one.' }) },
+    ] : [
+      { icon: 'flag', label: 'Resign', disabled: !live, run: () => resign() },
+      { icon: 'handshake', label: 'Offer draw', disabled: phase !== 'player', run: () => offerDraw() },
+      live ? { icon: 'back', label: 'Exit game (no loss)', wide: true, run: () => { exitedWithoutLoss = true; back(o.backTo); } } : null,
+      { icon: 'share', label: 'Copy PGN', run: () => copyText(pgnOf(buildRecord(result || { result: '*', reason: '' })), 'PGN copied') },
+    ].filter(Boolean);
+    const toggles = o.mode === 'challenge' ? [] : [
+      ...ARROW_PREFS.map(({ key, label }) => ({
+        label,
+        on: arrowOn(key),
+        set: (v) => {
+          store.set(`settings.${key}`, v);
+          // The live search only asks for a second line when something needs it.
+          if (v && key === 'arrowSecond' && phase === 'player' && !liveRes?.res.lines[1]) startLive();
+          refreshAnnotations();
         },
-      }, icon('back', 18), 'Exit game (no loss)') : null,
-      h('div', { class: 'grid-2' },
-        h('button', { class: 'btn btn-secondary', onclick: () => { sh.close(); flip(); } }, icon('flip', 20), 'Flip board'),
-        h('button', { class: 'btn btn-secondary', onclick: () => copyText(pgnOf(buildRecord(result || { result: '*', reason: '' })), 'PGN copied') }, icon('share', 20), 'Copy PGN')),
-      ...(o.mode === 'challenge' ? [] : ARROW_PREFS.map(({ key, label }) => toggle(label, arrowOn(key), (v) => {
-        store.set(`settings.${key}`, v);
-        // The live search only asks for a second line when something needs it.
-        if (v && key === 'arrowSecond' && phase === 'player' && !liveRes?.res.lines[1]) startLive();
-        refreshAnnotations();
-      }))),
-      o.mode !== 'challenge' ? toggle('Evaluation bar', evalVisible, (v) => {
-        evalVisible = v;
-        bar.el.hidden = !v;
-        requestAnimationFrame(() => board.resize());
-        if (v && evals[viewPly]) bar.set(evals[viewPly]);
-      }) : null,
-      toggle('Sound', s.sound !== false, (v) => store.set('settings.sound', v)),
-      toggle(o.coach ? 'Coach voice' : 'Voice', s.voice !== false, (v) => { store.set('settings.voice', v); if (!v) voice.stop(); }),
-      h('div', { class: 'muted play-options-meta' }, [
-        o.coach ? `Coach at ${bot?.elo}` : `${bot?.name} (${bot?.elo})`,
-        o.mode === 'coach' ? null : o.mode[0].toUpperCase() + o.mode.slice(1),
-        o.tc ? o.tc.label : 'No clock',
+      })),
+      {
+        label: 'Evaluation bar',
+        on: evalVisible,
+        set: (v) => {
+          evalVisible = v;
+          bar.el.hidden = !v;
+          requestAnimationFrame(() => board.resize());
+          if (v && evals[viewPly]) bar.set(evals[viewPly]);
+        },
+      },
+    ];
+    optionsSheet({
+      buttons,
+      flip,
+      toggles,
+      meta: [
+        goal ? goal.title : o.coach ? `Coach at ${bot?.elo}` : `${bot?.name} (${bot?.elo})`,
+        goal || o.coach ? null : o.mode[0].toUpperCase() + o.mode.slice(1),
+        goal ? null : o.tc ? o.tc.label : 'No clock',
         o.from ? `From: ${o.from}` : null,
         hintsUsed ? `${hintsUsed} hint${hintsUsed > 1 ? 's' : ''}` : null,
         takebacksUsed ? `${takebacksUsed} takeback${takebacksUsed > 1 ? 's' : ''}` : null,
-      ].filter(Boolean).join(' · ')),
-    );
-    const sh = sheet({ title: 'Options', body: rows });
+      ].filter(Boolean).join(' · '),
+    });
   }
 
   async function resign() {
@@ -2000,7 +1834,7 @@ function createGame(root, rawOpts, { rematch }) {
   }
 
   function leave() {
-    if (phase !== 'over' && phase !== 'loading' && plies.length - presetCount >= 1 && plies.some((p, i) => i >= presetCount && p.color === playerColor)) {
+    if (!goal && phase !== 'over' && phase !== 'loading' && plies.length - presetCount >= 1 && plies.some((p, i) => i >= presetCount && p.color === playerColor)) {
       const sh = sheet({
         title: 'Leave this game?',
         body: h('p', { class: 'muted', style: { margin: 0, fontSize: '14px', lineHeight: '1.45' } },
@@ -2013,7 +1847,7 @@ function createGame(root, rawOpts, { rematch }) {
               sh.close();
               if (destroyed) return;
               exitedWithoutLoss = true;
-              back(o.coach ? '/coach' : '/bots');
+              back(o.backTo);
             },
           },
           {
@@ -2023,7 +1857,7 @@ function createGame(root, rawOpts, { rematch }) {
               sh.close();
               if (destroyed) return;
               endGame({ winner: botColor, reason: 'resignation', silent: true });
-              back(o.coach ? '/coach' : '/bots');
+              back(o.backTo);
             },
           },
           {
@@ -2035,7 +1869,54 @@ function createGame(root, rawOpts, { rematch }) {
       });
       return;
     }
-    back(o.coach ? '/coach' : '/bots');
+    back(o.backTo);
+  }
+
+  // ---- playing to a goal (drills, lesson exercises)
+  function goalMoves() {
+    return plies.reduce((n, p) => n + (p.color === playerColor ? 1 : 0), 0);
+  }
+
+  function restartGoal() {
+    goal.onRestart?.();
+    rematch(rawOpts);
+  }
+
+  function endGoal({ ok, text }) {
+    if (phase === 'over' || destroyed) return;
+    stopCoachDemo({ restore: false });
+    if (plan.active) plan.exit();
+    phase = 'over';
+    q.cancel();
+    result = { outcome: ok ? 'win' : 'loss', reason: 'goal' };
+    const moves = goalMoves();
+    const note = goal.onEnd?.({ ok, moves });
+    sound.play(ok ? 'correct' : 'wrong');
+    renderAll();
+    refreshAnnotations();
+    setBubble({ who: 'coach', text: [text, note || (ok ? null : 'Have another go, you will get it.')].filter(Boolean).join(' '), speak: true });
+    showVerdict(feedbackEl, {
+      title: ok ? 'Goal reached' : 'Not this time',
+      extra: h('span', { class: 'muted' }, `${moves} move${moves === 1 ? '' : 's'}`),
+      actions: ok ? [
+        { label: goal.next.label, kind: 'primary', onClick: goal.next.run },
+        { icon: 'refresh', label: 'Again', onClick: () => rematch(rawOpts) },
+      ] : [
+        { icon: 'refresh', label: 'Try again', kind: 'primary', onClick: () => restartGoal() },
+        canTakebackAfterEnd() ? { icon: 'undo', label: 'Take back', onClick: () => takeback() } : null,
+        { icon: 'play', label: 'Watch line', onClick: () => watchGoalLine() },
+        { label: goal.next.label, onClick: goal.next.run },
+      ].filter(Boolean),
+    });
+    chatArea.scrollTop = 0;
+  }
+
+  /** The engine's own line from the start of the drill. */
+  async function watchGoalLine() {
+    let res;
+    try { res = await q.run(() => q.analyse(o.startFen, { ...budget('hint'), multipv: 1 })); } catch { return; }
+    if (destroyed || phase !== 'over') return;
+    animateCoachLine({ startFen: o.startFen, ucis: res.lines[0].pv, title: 'Suggested line', tone: 'good', maxPlies: 6 });
   }
 
   // ---- end of game
@@ -2043,7 +1924,7 @@ function createGame(root, rawOpts, { rematch }) {
     const rec = {
       id: record?.id || `g${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
       ms: record?.ms || Date.now(),
-      mode: o.recordMode || (o.coach ? 'coach' : o.from ? 'opening' : 'bot'),
+      mode: o.coach ? 'coach' : o.from ? 'opening' : 'bot',
       opp: { id: bot?.id, name: bot?.name, elo: bot?.elo },
       color: colorName(playerColor),
       result: res,
@@ -2067,12 +1948,7 @@ function createGame(root, rawOpts, { rematch }) {
   function endGame({ winner, reason, silent = false }) {
     if (phase === 'over' || destroyed) return;
     stopCoachDemo({ restore: false });
-    if (plan) {
-      plan = null;
-      const lp = plies[plies.length - 1];
-      viewPly = plies.length;
-      board.setPosition(fens[viewPly], { animate: false, lastMove: lp ? [lp.from, lp.to] : null });
-    }
+    if (plan.active) plan.exit();
     phase = 'over';
     q.cancel();
     if (clock) clock.running = null;
@@ -2112,9 +1988,6 @@ function createGame(root, rawOpts, { rematch }) {
     const endText = endLine(outcome);
     if (o.coach) setBubble({ who: 'coach', text: endText, speak: !silent });
     else if (endText) setBubble({ who: 'bot', text: endText });
-    if (typeof o.onEnd === 'function') {
-      try { o.onEnd(record); } catch (e) { console.error(e); }
-    }
     if (silent) return;
     showOverPanel();
     later(() => showOverSheet(), 450);
@@ -2162,7 +2035,7 @@ function createGame(root, rawOpts, { rematch }) {
 
   function overButtons(sh) {
     const close = () => sh && sh.close();
-    const canUndoMate = canTakebackAfterMate();
+    const canUndoMate = canTakebackAfterEnd();
     return [
       canUndoMate ? h('button', { class: 'btn btn-primary btn-block', onclick: () => { close(); takeback(); } }, icon('undo', 20), 'Take back & try again') : null,
       h('button', { class: `btn ${canUndoMate ? 'btn-secondary' : 'btn-primary'} btn-block`, onclick: () => { close(); navigate(reviewPath(o.coach)); } }, icon('star', 20), o.coach ? 'Review with Coach' : 'Game Review'),
@@ -2178,7 +2051,7 @@ function createGame(root, rawOpts, { rematch }) {
   }
 
   function showOverPanel() {
-    const canUndoMate = canTakebackAfterMate();
+    const canUndoMate = canTakebackAfterEnd();
     const panel = h('div', { class: 'play-over-inline' },
       h('div', { class: 'play-over-inline-title' }, resultTitle(), h('span', { class: 'muted' }, ` ${reasonText()}`)),
       h('div', { class: 'play-over-inline-btns' },
@@ -2266,6 +2139,13 @@ function createGame(root, rawOpts, { rematch }) {
     if (o.coach) {
       const rating = store.get('coach.playRating') || 800;
       bot = coachBotFor(rating, data?.coach);
+    } else if (goal) {
+      const rating = store.get('coach.playRating') || 800;
+      const depth = goal.engine?.depth;
+      bot = {
+        id: 'stockfish', name: 'Stockfish', avatar: '/img/bots/max-i.svg', book: { type: 'none' },
+        ...(depth ? { engine: { depth: Math.min(18, depth), thinkMs: [250, 500] } } : { elo: rating, engine: strengthFor(rating) }),
+      };
     } else {
       const id = typeof o.bot === 'object' && o.bot ? o.bot.id : o.bot;
       bot = (typeof o.bot === 'object' && o.bot) || data?.bots?.find((b) => b.id === id) || null;
@@ -2275,7 +2155,8 @@ function createGame(root, rawOpts, { rematch }) {
         return;
       }
     }
-    titleEl.textContent = o.coach ? 'Play Coach' : `vs ${bot.name}`;
+    titleEl.textContent = goal ? goal.title : o.coach ? 'Play Coach' : `vs ${bot.name}`;
+    subEl.textContent = goal ? `vs ${bot.name}` : '';
     renderSubtitle();
     if (plies.length >= 2) syncOpeningAwareness({ speak: false });
     phase = chess.turn() === playerColor ? 'player' : 'bot';
@@ -2285,6 +2166,8 @@ function createGame(root, rawOpts, { rematch }) {
       const fname = studentFirstName();
       const nameComma = fname ? `, ${fname}` : '';
       setBubble({ who: 'coach', text: fill(pickFresh('intro', COACH_CHAT.intro), { r: bot.elo, nameComma }) + (o.from ? ` We're kicking off from the ${o.from}.` : ''), speak: true });
+    } else if (goal) {
+      setBubble({ who: 'coach', text: goal.intro, speak: true });
     } else {
       lastChatPly = plies.length;
       setBubble({ who: 'bot', text: pick(bot.chat?.intro) || `Hi, I'm ${bot.name}. Good luck!` });
@@ -2300,7 +2183,7 @@ function createGame(root, rawOpts, { rematch }) {
     destroy() {
       if (destroyed) return;
       // Leaving mid-game without the in-app confirm (e.g. browser back): keep the game as unfinished (never counts as a loss).
-      if (!exitedWithoutLoss && phase !== 'over' && phase !== 'loading' && plies.slice(presetCount).some((p) => p.color === playerColor) && !record) {
+      if (!goal && !exitedWithoutLoss && phase !== 'over' && phase !== 'loading' && plies.slice(presetCount).some((p) => p.color === playerColor) && !record) {
         saveRecord(buildRecord({ result: '*', reason: 'abandoned' }));
       }
       destroyed = true;
@@ -2316,6 +2199,7 @@ function createGame(root, rawOpts, { rematch }) {
       unsubBubble();
       voice.stop();
       if (overSheet) overSheet.close();
+      plan.destroy();
       board.destroy();
     },
   };

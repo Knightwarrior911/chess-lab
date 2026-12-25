@@ -1,5 +1,5 @@
 // Bot selection (/bots): hero of the selected bot, category rows, and the game setup sheet.
-import { h, icon, avatar, sheet, closeSheets, segmented, toggle, toast, ARROW_PREFS, ARROW_LEGEND } from '/js/ui.js';
+import { h, icon, avatar, sheet, closeSheets, segmented, toggle, toast, sideKing, ARROW_PREFS, ARROW_LEGEND } from '/js/ui.js';
 import { store } from '/js/store.js';
 import { frame, navigate, buildPath } from '/js/router.js';
 import { fenProblem } from '/js/engine.js';
@@ -50,14 +50,13 @@ function recommendedBot(data) {
 
 function openSetup(bot) {
   const setup = loadSetup();
-  const king = (c) => h('span', { class: `setup-king ${c}`, style: c === 'random' ? null : { backgroundImage: `url(/img/pieces/cburnett/${c === 'white' ? 'w' : 'b'}K.svg)` } });
   const colorBtns = ['white', 'random', 'black'].map((c) => h('button', {
     class: `setup-color${setup.color === c ? ' active' : ''}`,
     onclick: () => {
       setup.color = c;
       colorBtns.forEach((b, i) => b.classList.toggle('active', ['white', 'random', 'black'][i] === c));
     },
-  }, king(c), c[0].toUpperCase() + c.slice(1)));
+  }, sideKing(c), c[0].toUpperCase() + c.slice(1)));
 
   const modeDesc = h('div', { class: 'setup-mode-desc' }, MODE_DESC[setup.mode]);
   const assistBox = h('div', { class: 'setup-assists' },

@@ -1,184 +1,169 @@
-// /js/plan.js — Shared Planning Mode (scratchpad variation explorer) and
-// Hold-to-Study Coach Line Player reusable across every board screen in Chess Lab.
+// /js/plan.js — Planning Mode (try moves for both sides on a scratch board) and the Coach Line Player
+// (a demonstrated variation), shared by every board screen.
 import { Chess } from '/js/vendor/chess.js';
+import { Board } from '/js/board.js';
 import { h, icon } from '/js/ui.js';
 import { sound, soundForMove } from '/js/sound.js';
 import { voice } from '/js/voice.js';
 
 const splitUci = (u) => ({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u.slice(4) || undefined });
 
+/** Move labels with numbers: 12.Nf3, 12…e5 for a line that starts with Black. */
+function numbered(plies, startFen) {
+  const black = startFen.split(' ')[1] === 'b' ? 1 : 0;
+  const base = Number(startFen.split(' ')[5]) || 1;
+  return plies.map((p, i) => {
+    const num = base + Math.floor((i + black) / 2);
+    return (i + black) % 2 === 0 ? `${num}.${p.san}` : i === 0 ? `${num}…${p.san}` : p.san;
+  });
+}
+
 /**
- * Reusable Planning Mode controller for any Board screen.
- * Lets the player freely move BOTH White and Black pieces on a scratchpad board
- * to calculate variations, step back/forward, branch, reset, optionally play their
- * first planned move right onto the live board, and return cleanly without affecting state.
+ * Planning Mode. The scratch board lies over the screen's own board, which is never touched: the opponent can
+ * reply, a lesson can go on and a hint can arrive underneath, and leaving the mode shows wherever things are now.
+ * So it can open at any time, and nothing has to be put back.
+ *
+ * getState() → {fen, lastMove, canCommit?, commitColor?, onCommit?(move)} for the position on the screen now, or
+ * null when there is none. canCommit offers "Play <first move>"; onCommit must play it on the screen's board.
+ * onEnter: stop autoplay and demos. onExit: re-sync. onChange(active): redraw the screen's controls.
  */
-export function createPlanMode({ board, screenEl = null, getState, onEnter, onExit, onChange } = {}) {
-  let state = null; // { baseFen, baseLast, savedOnMove, savedInteractive, chess, plies, fens, cursor, canCommit, commitColor, onCommit }
-  const barEl = h('div', { class: 'plan-universal-bar', hidden: true });
+export function createPlanMode({ board, screenEl = null, backLabel = 'Back to board', getState, onEnter, onExit, onChange } = {}) {
+  let s = null; // { fen, last, chess, plies, fens, cursor, board, host }
+  const turnEl = h('span', { class: 'play-plan-turn' });
+  const bodyEl = h('div', { class: 'play-plan-body' });
+  const actionsEl = h('div', { class: 'play-plan-actions' });
+  const el = h('div', { class: 'play-plan-banner', hidden: true },
+    h('div', { class: 'play-plan-head' },
+      h('span', { class: 'play-plan-title' }, icon('compass', 16), h('span', 'Planning mode')), turnEl),
+    bodyEl, actionsEl);
+
+  function turnText(c) {
+    if (c.isCheckmate()) return `Checkmate, ${c.turn() === 'w' ? 'Black' : 'White'} wins`;
+    if (c.isStalemate()) return 'Stalemate';
+    if (c.isDraw()) return 'Draw';
+    return c.turn() === 'w' ? 'White to move' : 'Black to move';
+  }
 
   function render() {
-    if (screenEl) screenEl.classList.toggle('planning', !!state);
-    if (!state) {
-      barEl.hidden = true;
-      barEl.replaceChildren();
-      onChange?.(false);
-      return;
-    }
-    barEl.hidden = false;
-    const first = state.plies[0];
-    const canPlayFirst = !!(first && state.canCommit && (!state.commitColor || first.color === state.commitColor));
-    const chips = [];
-    if (state.plies.length) {
-      const startBlack = state.baseFen.split(' ')[1] === 'b';
-      let num = Number(state.baseFen.split(' ')[5]) || 1;
-      state.plies.forEach((p, idx) => {
-        const isW = startBlack ? idx % 2 === 1 : idx % 2 === 0;
-        const prefix = isW ? `${num}.` : (idx === 0 ? `${num}…` : '');
-        chips.push(h('button', {
-          type: 'button',
-          class: `plan-chip${idx + 1 === state.cursor ? ' active' : ''}`,
-          onclick: () => step(idx + 1),
-        }, `${prefix}${p.san}`));
-        if (!isW) num++;
-      });
-    } else {
-      chips.push(h('span', { class: 'plan-hint' }, 'Move either side to test ideas'));
-    }
+    screenEl?.classList.toggle('planning', !!s);
+    el.hidden = !s;
+    if (!s) return;
+    const now = getState?.();
+    const moved = !!now?.fen && now.fen !== s.fen;
+    const first = s.plies[0];
+    const canPlay = !!(first && now?.canCommit && !moved && (!now.commitColor || first.color === now.commitColor));
+    turnEl.textContent = turnText(s.chess);
+    bodyEl.replaceChildren(...[
+      moved ? h('div', { class: 'play-plan-note' }, 'The board has moved on since you started planning. Go back to see it.') : null,
+      s.plies.length
+        ? h('div', { class: 'play-demo-chips' }, numbered(s.plies, s.fen).map((label, i) => h('button', {
+          type: 'button', class: `play-demo-chip${i + 1 === s.cursor ? ' active' : ''}`, onclick: () => step(i + 1),
+        }, label)))
+        : h('div', { class: 'play-plan-hint' }, 'Move either side to try ideas. Nothing here changes your position.'),
+    ].filter(Boolean));
+    const nav = (ic, label, on, fn) => h('button', { type: 'button', class: 'play-demo-ctl', 'aria-label': label, disabled: !on, onclick: fn }, icon(ic, 14));
+    actionsEl.replaceChildren(...[
+      h('div', { class: 'rv-demo-nav' },
+        nav('prev', 'Step back', s.cursor > 0, () => step(s.cursor - 1)),
+        nav('next', 'Step forward', s.cursor < s.plies.length, () => step(s.cursor + 1)),
+        nav('refresh', 'Reset line', s.plies.length > 0, () => reset())),
+      canPlay ? h('button', { type: 'button', class: 'btn btn-secondary btn-sm play-plan-commit', onclick: () => exit({ playFirst: true }) }, `Play ${first.san}`) : null,
+      h('button', { type: 'button', class: 'btn btn-primary btn-sm', onclick: () => exit() }, backLabel),
+    ].filter(Boolean));
+  }
 
-    barEl.replaceChildren(
-      h('div', { class: 'plan-u-top' },
-        h('span', { class: 'plan-u-badge' }, icon('compass', 13), 'Planning'),
-        h('div', { class: 'plan-u-nav' },
-          h('button', { type: 'button', class: 'plan-u-btn', 'aria-label': 'Step back', disabled: state.cursor === 0, onclick: () => step(state.cursor - 1) }, icon('prev', 14)),
-          h('button', { type: 'button', class: 'plan-u-btn', 'aria-label': 'Step forward', disabled: state.cursor >= state.plies.length, onclick: () => step(state.cursor + 1) }, icon('next', 14)),
-          h('button', { type: 'button', class: 'plan-u-btn', 'aria-label': 'Reset line', disabled: state.plies.length === 0, onclick: () => reset() }, icon('refresh', 13)),
-          canPlayFirst ? h('button', { type: 'button', class: 'plan-u-btn play', onclick: () => exit({ commitFirst: true }) }, `Play ${first.san}`) : null,
-          h('button', { type: 'button', class: 'plan-u-btn back', onclick: () => exit() }, 'Back'),
-        )),
-      h('div', { class: 'plan-u-chips' }, chips),
-    );
-    onChange?.(true);
+  function changed() {
+    render();
+    onChange?.(!!s);
   }
 
   function onPlanMove({ from, to, promotion }) {
-    if (!state) return false;
-    if (state.cursor < state.plies.length) {
-      state.plies.length = state.cursor;
-      state.fens.length = state.cursor + 1;
-    }
+    if (!s) return false;
     let mv = null;
-    try { mv = state.chess.move({ from, to, promotion }); } catch { mv = null; }
+    try { mv = s.chess.move({ from, to, promotion }); } catch { mv = null; }
     if (!mv) return false;
-    state.plies.push({
-      san: mv.san,
-      uci: mv.from + mv.to + (mv.promotion || ''),
-      from: mv.from,
-      to: mv.to,
-      promotion: mv.promotion,
-      color: mv.color,
-    });
-    state.fens.push(state.chess.fen());
-    state.cursor = state.plies.length;
-    sound.play(soundForMove(mv, state.chess.inCheck()));
-    render();
+    s.plies.length = s.cursor;
+    s.fens.length = s.cursor + 1;
+    s.plies.push({ san: mv.san, from: mv.from, to: mv.to, promotion: mv.promotion, color: mv.color });
+    s.fens.push(s.chess.fen());
+    s.cursor = s.plies.length;
+    sound.play(soundForMove(mv, s.chess.inCheck()));
+    changed();
     return true;
   }
 
   function enter() {
-    if (state) return true;
-    const snap = getState?.();
-    if (!snap || !snap.fen) return false;
+    if (s) return;
+    const now = getState?.();
+    if (!now?.fen) return;
     onEnter?.();
     voice.stop();
-    const baseFen = snap.fen;
-    const baseLast = snap.lastMove ? [...snap.lastMove] : (board._lastMove ? [...board._lastMove] : null);
-    state = {
-      baseFen,
-      baseLast,
-      savedOnMove: snap.onMove !== undefined ? snap.onMove : board.onMove,
-      savedInteractive: snap.interactive !== undefined ? snap.interactive : board._interactive,
-      canCommit: !!snap.canCommit,
-      commitColor: snap.commitColor || null,
-      onCommit: snap.onCommit || null,
-      onRestore: snap.onRestore || null,
-      chess: new Chess(baseFen),
-      plies: [],
-      fens: [baseFen],
-      cursor: 0,
-    };
-    board.clearAnnotations();
-    board.onMove = onPlanMove;
-    board.setPosition(baseFen, { animate: false, lastMove: baseLast });
-    board.setInteractive('both');
-    render();
-    requestAnimationFrame(() => board.resize?.());
-    return true;
+    const host = h('div', { class: 'plan-board' });
+    board.container.append(host);
+    const scratch = new Board(host, {
+      fen: now.fen, orientation: board.orientation, interactive: 'both',
+      showCoords: board.showCoords, showLegal: board.showLegal, autoQueen: board.autoQueen, onMove: onPlanMove,
+    });
+    if (now.lastMove) scratch.setLastMove(now.lastMove[0], now.lastMove[1]);
+    s = { fen: now.fen, last: now.lastMove || null, chess: new Chess(now.fen), plies: [], fens: [now.fen], cursor: 0, board: scratch, host };
+    board.setOverlay(scratch, render);
+    changed();
   }
 
   function step(i) {
-    if (!state) return;
-    i = Math.max(0, Math.min(state.plies.length, i));
-    if (i === state.cursor) return;
-    state.cursor = i;
-    state.chess = new Chess(state.fens[i]);
-    const p = i > 0 ? state.plies[i - 1] : null;
-    board.setPosition(state.fens[i], { animate: true, lastMove: p ? [p.from, p.to] : state.baseLast });
-    render();
+    if (!s) return;
+    i = Math.max(0, Math.min(s.plies.length, i));
+    if (i === s.cursor) return;
+    s.cursor = i;
+    s.chess = new Chess(s.fens[i]);
+    const p = s.plies[i - 1];
+    s.board.setPosition(s.fens[i], { animate: true, lastMove: p ? [p.from, p.to] : s.last });
+    changed();
   }
 
   function reset() {
-    if (!state) return;
-    state.plies = [];
-    state.fens = [state.baseFen];
-    state.cursor = 0;
-    state.chess = new Chess(state.baseFen);
-    board.setPosition(state.baseFen, { animate: true, lastMove: state.baseLast });
-    render();
+    if (!s) return;
+    s.plies = [];
+    s.fens = [s.fen];
+    s.cursor = 0;
+    s.chess = new Chess(s.fen);
+    s.board.setPosition(s.fen, { animate: true, lastMove: s.last });
+    changed();
   }
 
-  function exit({ commitFirst = false, restoreBoard = true } = {}) {
-    if (!state) return false;
-    const s = state;
-    const first = commitFirst ? s.plies[0] : null;
-    state = null;
-    board.onMove = s.savedOnMove;
-    board.clearAnnotations();
-    if (restoreBoard) {
-      board.setPosition(s.baseFen, { animate: !first, lastMove: s.baseLast });
-      board.setInteractive(s.savedInteractive || 'none');
-    }
-    render();
-    s.onRestore?.();
-    onExit?.({ committed: !!first });
-    requestAnimationFrame(() => board.resize?.());
-    if (first && typeof s.onCommit === 'function') {
-      s.onCommit({
-        from: first.from,
-        to: first.to,
-        promotion: first.promotion,
-        san: first.san,
-        uci: first.uci,
-      });
-    }
-    return true;
+  function takeOff() {
+    board.setOverlay(null);
+    s.board.destroy();
+    s.host.remove();
+    s = null;
+  }
+
+  function exit({ playFirst = false } = {}) {
+    if (!s) return;
+    const { fen, plies: [first] } = s;
+    takeOff();
+    changed();
+    onExit?.();
+    if (!playFirst || !first) return;
+    const now = getState?.();
+    if (now?.canCommit && now.fen === fen) now.onCommit({ from: first.from, to: first.to, promotion: first.promotion });
   }
 
   return {
-    barEl,
-    get active() { return !!state; },
+    el,
     enter,
     exit,
-    toggle() { return state ? exit() : enter(); },
-    reset,
+    toggle() { if (s) exit(); else enter(); },
     step,
+    reset,
+    get active() { return !!s; },
+    get plies() { return s ? s.plies : []; },
+    get cursor() { return s ? s.cursor : 0; },
+    /** Position on the scratch board. */
+    get fen() { return s ? s.fens[s.cursor] : null; },
     destroy() {
-      if (state) {
-        if (screenEl) screenEl.classList.remove('planning');
-        state = null;
-      }
-      barEl.replaceChildren();
-      barEl.hidden = true;
+      if (s) takeOff();
+      render();
     },
   };
 }

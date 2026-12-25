@@ -1,5 +1,5 @@
 // Master games: library (/masters), collection (/masters/:collection), guess-the-move + replay (/masters/:collection/:gameId).
-import { h, icon, avatar, badge, segmented, toggle, CLASSIFICATIONS, formatCoachText, coachVoicePill } from '/js/ui.js';
+import { h, icon, avatar, badge, segmented, toggle, toast, CLASSIFICATIONS, formatCoachText, coachVoicePill } from '/js/ui.js';
 import { Board } from '/js/board.js';
 import { Chess } from '/js/vendor/chess.js';
 import { Engine, formatScore } from '/js/engine.js';
@@ -13,6 +13,7 @@ import { miniBoard } from '/js/mini.js';
 import { getJSON } from '/js/screens/home.js';
 import { getCoach, boardSettings, moveSound, sleep, speakBounded } from '/js/screens/lesson.js';
 import { budget } from '/js/screens/game.js';
+import { playBar, optionsSheet, moveTrail } from '/js/controls.js';
 import { createPlanMode, createCoachLinePlayer } from '/js/plan.js';
 
 const masterReviewCache = new Map(); // gameId -> Review (session cache)
@@ -352,15 +353,14 @@ async function renderGame(root, { collection, gameId }, query) {
     );
   };
 
-  // Shared board-screen scaffold
-  function scaffold(title, rightBtns = []) {
+  // Shared board-screen scaffold. onPlan: stop autoplay before planning starts.
+  function scaffold(title, rightBtns = [], { onPlan = null } = {}) {
     root.replaceChildren();
     showTabbar(false);
-    const planBtn = h('button', { class: 'screen-header-btn', 'aria-label': 'Plan moves', title: 'Plan mode' }, icon('compass', 20));
     const header = h('header', { class: 'screen-header' },
       h('button', { class: 'screen-header-back', 'aria-label': 'Back', onclick: () => setup() }, icon('back')),
       h('div', { class: 'screen-header-title' }, title),
-      h('div', { class: 'screen-header-right' }, planBtn, ...rightBtns));
+      h('div', { class: 'screen-header-right' }, rightBtns));
     const top = h('div', { class: 'masters-top' });
     const boardEl = h('div', { class: 'lesson-board' });
     const bubbleText = h('div', { class: 'lesson-bubble-text' });
@@ -373,35 +373,25 @@ async function renderGame(root, { collection, gameId }, query) {
     const actions = h('div', { class: 'lesson-actions' });
     const screenEl = h('div', { class: 'screen lesson-screen masters-play' });
     const board = new Board(boardEl, { fen: fens[0], interactive: 'none', ...boardSettings() });
+    const demoBarEl = h('div', { class: 'play-demo-bar', hidden: true });
+    let canGuess = () => false; // set by guessControls
     const plan = createPlanMode({
       board,
       screenEl,
-      onChange: (on) => { planBtn.classList.toggle('plan-active', on); },
-      getState: () => {
-        const canPlay = !!(board.onMove && board._interactive && board._interactive !== 'none');
-        const commitColor = board._interactive === 'white' ? 'w' : board._interactive === 'black' ? 'b' : null;
-        const savedOnMove = board.onMove;
-        return {
-          fen: board.fen,
-          lastMove: board._lastMove ? [...board._lastMove] : null,
-          interactive: board._interactive,
-          onMove: savedOnMove,
-          canCommit: canPlay,
-          commitColor,
-          onCommit: (mv) => {
-            if (savedOnMove) {
-              const played = board.playMove({ from: mv.from, to: mv.to, promotion: mv.promotion }, { animate: true });
-              if (played) savedOnMove(mv);
-            }
-          },
-        };
-      },
+      onEnter: () => onPlan?.(),
+      onChange: () => ui.onPlanChange?.(),
+      getState: () => ({
+        fen: board.fen,
+        lastMove: board._lastMove,
+        canCommit: canGuess(),
+        commitColor: board.interactive === 'black' ? 'b' : 'w',
+        onCommit: (mv) => { if (board.playMove(mv, { animate: true })) board.onMove(mv); },
+      }),
     });
-    const demoBarEl = h('div', { class: 'play-demo-bar', hidden: true });
-    planBtn.onclick = () => plan.toggle();
-    screenEl.append(header,
-      h('div', { class: 'lesson-stage' }, top, demoBarEl, plan.barEl, h('div', { class: 'lesson-board-wrap' }, boardEl),
-        h('div', { class: 'lesson-panel' }, h('div', { class: 'lesson-coach', dataset: { coachInline: '1' } }, coachAv, bubble), extra, actions)));
+    const movesSlot = h('div', { class: 'masters-moves' });
+    screenEl.append(header, h('div', { class: 'lesson-stage' }, top, h('div', { class: 'lesson-board-wrap' }, boardEl), demoBarEl,
+      h('div', { class: 'lesson-panel' }, movesSlot, h('div', { class: 'lesson-coach', dataset: { coachInline: '1' } }, coachAv, bubble), extra, actions),
+      plan.el));
     root.append(screenEl);
     const say = (text, { kind = '', speak = true } = {}) => {
       spoken = text || '';
@@ -411,7 +401,59 @@ async function renderGame(root, { collection, gameId }, query) {
     };
     const origDestroy = board.destroy.bind(board);
     board.destroy = () => { plan.destroy(); pill.destroy(); unsub(); origDestroy(); };
-    return { header, top, board, plan, screenEl, demoBarEl, say, extra, actions, replay: () => spoken && voice.speak(spoken, { inline: true }) };
+
+    /**
+     * The bar and move list of a guessing mode, the same as in a game. guess() → 'play' while the student may
+     * move, 'shown' once the master's move is on the board, null in between. hintFor() → {fen, uci, pv, prev}.
+     */
+    function guessControls({ side, guess, hintFor, demo }) {
+      let level = 0;
+      const mine = side === 'w' ? 'white' : 'black';
+      const trail = moveTrail({
+        board,
+        canBrowse: () => !!guess(),
+        onView: (live) => { board.setInteractive(live && guess() === 'play' ? mine : 'none'); sync(); },
+      });
+      canGuess = () => guess() === 'play' && trail.live;
+      const look = (i) => { demo.stop({ restore: true }); trail.view(i); };
+      const bar = playBar({
+        plan,
+        options: () => optionsSheet({ flip: () => board.flip(), meta: gameTitle(game) }),
+        hint: () => {
+          const { fen, uci, pv, prev } = hintFor();
+          const st = explainHints(fen, { uci, pv, prev })[level];
+          level = Math.min(level + 1, 2);
+          board.setMarks(st.marks || []);
+          board.setArrows(st.arrows || []);
+          if (st.marks?.[0]) board.pulse(st.marks[0].square);
+          say(st.text);
+          sync();
+        },
+        back: () => look(trail.cur - 1),
+        forward: () => look(trail.cur + 1),
+      });
+      function sync() {
+        bar.sync({ hint: canGuess(), hintLabel: level ? `Hint ${level + 1}/3` : 'Hint', back: trail.canBack, forward: trail.canForward });
+      }
+      ui.onPlanChange = sync;
+      movesSlot.append(trail.el);
+      screenEl.append(bar.el);
+      return {
+        trail,
+        sync,
+        /** A new position to guess: hints start over. */
+        fresh() { level = 0; board.setInteractive(mine); sync(); },
+        /** Play a move of the game on the board. */
+        show(m, fen, kind = null) {
+          trail.toLive();
+          board.playMove({ from: m.from, to: m.to, promotion: m.promotion }, { animate: true });
+          trail.push(m, fen, kind);
+          sync();
+        },
+      };
+    }
+    const ui = { header, top, board, plan, screenEl, demoBarEl, say, extra, actions, guessControls, replay: () => spoken && voice.speak(spoken, { inline: true }) };
+    return ui;
   }
 
   // ---------------- Guess the move
@@ -464,8 +506,7 @@ async function renderGame(root, { collection, gameId }, query) {
       board,
       screenEl: ui.screenEl,
       barEl: ui.demoBarEl,
-      backLabel: 'Back',
-      onStart: () => { if (ui.plan.active) ui.plan.exit({ restoreBoard: false }); },
+      backLabel: 'Back to board',
       getRestoreState: () => restoreGuessSnap ? { fen: restoreGuessSnap.fen, lastMove: restoreGuessSnap.lastMove, interactive: 'none' } : null,
       onStop: () => {
         if (!restoreGuessSnap || dead) return;
@@ -487,8 +528,15 @@ async function renderGame(root, { collection, gameId }, query) {
         h('span', { class: 'masters-score-move' }, ply < moves.length ? `Move ${Math.floor(ply / 2) + 1}` : 'Finished'));
       progEl.style.width = `${Math.round((ply / Math.max(1, moves.length)) * 100)}%`;
     };
+    let stage = null; // 'play' | 'shown' | null while moves are being made or checked
+    const guessing = ui.guessControls({
+      side, demo, guess: () => stage,
+      hintFor: () => ({ fen: fens[ply], uci: uciOf(moves[ply]), pv: moves.slice(ply, ply + 3).map(uciOf), prev: moves[ply - 1] || null }),
+    });
     const startPly = skipOpening ? Math.min(10, Math.max(0, moves.length - 2)) : 0;
-    board.setPosition(fens[startPly], { animate: false, lastMove: startPly ? [moves[startPly - 1].from, moves[startPly - 1].to] : null });
+    const startLast = startPly ? [moves[startPly - 1].from, moves[startPly - 1].to] : null;
+    board.setPosition(fens[startPly], { animate: false, lastMove: startLast });
+    guessing.trail.reset(fens[startPly], startLast);
     ply = startPly;
     updateScore();
     say(`You are ${personName(side === 'w' ? game.white : game.black)}. Guess each of ${master}'s moves — 5 points for the master's move, 4 for one the engine rates just as highly, 2 for a good move.`);
@@ -496,16 +544,19 @@ async function renderGame(root, { collection, gameId }, query) {
     async function advance() {
       const my = ++seq;
       watchSeq++;
-      demo.stop({ restore: false });
+      stage = null;
+      guessing.trail.toLive();
+      demo.stop({ restore: true });
       board.setInteractive('none');
       board.clearAnnotations();
+      guessing.sync();
       actions.replaceChildren();
       extra.replaceChildren();
       while (ply < moves.length && fens[ply].split(' ')[1] !== sideColor) {
         await sleep(650);
         if (dead || my !== seq) return;
         const m = moves[ply];
-        board.playMove({ from: m.from, to: m.to, promotion: m.promotion });
+        guessing.show(m, fens[ply + 1]);
         moveSound(m, new Chess(fens[ply + 1]));
         ply++;
         updateScore();
@@ -514,9 +565,9 @@ async function renderGame(root, { collection, gameId }, query) {
       // Pre-analyse this position in the background while the student thinks so feedback is instant.
       preanalyse(ply);
       say(`Your move. What did ${master} play here?`, { speak: log.length < 2 });
-      board.setInteractive(sideColor === 'w' ? 'white' : 'black');
+      stage = 'play';
+      guessing.fresh();
       actions.replaceChildren(
-        h('button', { class: 'btn btn-secondary', onclick: () => ui.plan.toggle() }, icon('compass', 17), 'Plan'),
         h('button', { class: 'btn btn-ghost', onclick: () => reveal(null) }, 'Reveal (0 pts)'),
         h('button', { class: 'btn btn-ghost', onclick: () => summary() }, 'Finish'));
     }
@@ -538,17 +589,28 @@ async function renderGame(root, { collection, gameId }, query) {
       const mm = moves[ply];
       const masterUci = uciOf(mm);
       const exact = guess && uciOf(guess) === masterUci;
+      stage = null;
+      if (!guess) guessing.trail.toLive();
+      guessing.sync();
       board.setInteractive('none');
       if (guess) moveSound(guess, new Chess(guess.after));
       actions.replaceChildren(h('div', { class: 'masters-checking' }, h('span', { class: 'spinner' }), 'Elias is checking…'));
       let best, bestScore, masterScore, guessScore, pv = [];
       try {
-        const pre = await preanalyse(ply);
-        if (dead || my !== seq || !pre) return;
+        const pre = (await preanalyse(ply)) || (await preanalyse(ply)); // a second try if the engine had to restart
+        if (dead || my !== seq) return;
+        if (!pre) throw new Error('no analysis');
         ({ best, bestScore, masterScore, pv } = pre);
         if (guess && !exact) guessScore = uciOf(guess) === best ? bestScore : await evalAfter(guess.after, 10);
         if (dead || my !== seq) return;
-      } catch { return; }
+      } catch {
+        if (dead || my !== seq) return;
+        // The engine is unavailable: put the position back so the student can go on.
+        board.setPosition(fenBefore, { animate: false, lastMove: guessing.trail.last });
+        toast('The engine did not answer. Try that move again.', { kind: 'bad' });
+        advance();
+        return;
+      }
       const mover = sideColor;
       const bestCp = cpFor(bestScore, mover);
       let pts = 0;
@@ -566,7 +628,9 @@ async function renderGame(root, { collection, gameId }, query) {
 
       // Board: show the master's move, the guess and the engine's choice.
       board.setPosition(fenBefore, { animate: false, lastMove: ply ? [moves[ply - 1].from, moves[ply - 1].to] : null });
-      board.playMove({ from: mm.from, to: mm.to, promotion: mm.promotion });
+      guessing.show(mm, fens[ply + 1], kind);
+      stage = 'shown';
+      guessing.sync();
       const arrows = [{ from: mm.from, to: mm.to, color: 'g' }];
       if (guess && !exact) arrows.push({ from: guess.from, to: guess.to, color: pts > 0 ? 'b' : 'r' });
       if (best && best !== masterUci && (!guess || uciOf(guess) !== best)) arrows.push({ from: best.slice(0, 2), to: best.slice(2, 4), color: 'y', opacity: 0.7 });
@@ -656,9 +720,11 @@ async function renderGame(root, { collection, gameId }, query) {
   function startReplay(side) {
     cleanupMode?.();
     let narrate = true;
+    const planBtn = h('button', { class: 'screen-header-btn', 'aria-label': 'Plan moves', onclick: () => ui.plan.toggle() }, icon('compass'));
     const speakerBtn = h('button', { class: 'screen-header-btn', 'aria-label': 'Narration on/off' }, icon('volume'));
     const flipBtn = h('button', { class: 'screen-header-btn', 'aria-label': 'Flip board' }, icon('flip'));
-    const ui = scaffold('Replay', [speakerBtn, flipBtn]);
+    const ui = scaffold('Replay', [planBtn, speakerBtn, flipBtn], { onPlan: () => stop() });
+    ui.onPlanChange = () => planBtn.classList.toggle('plan-active', ui.plan.active);
     const { board, say, extra, actions, top } = ui;
     board.setOrientation(side === 'b' ? 'black' : 'white');
     flipBtn.onclick = () => board.flip();
@@ -738,12 +804,11 @@ async function renderGame(root, { collection, gameId }, query) {
       board,
       screenEl: ui.screenEl,
       barEl: ui.demoBarEl,
-      backLabel: 'Back',
-      onStart: () => { if (ui.plan.active) ui.plan.exit({ restoreBoard: false }); },
+      backLabel: 'Back to board',
       getRestoreState: () => ({ fen: fens[pos], lastMove: pos ? [moves[pos - 1].from, moves[pos - 1].to] : null, interactive: 'none' }),
       onStop: () => { if (!dead) go(pos, { speak: false, animate: false }); },
     });
-    function stop() { autoSeq++; watchSeq++; replayDemo.stop({ restore: false }); playing = false; buttons(); }
+    function stop() { autoSeq++; watchSeq++; replayDemo.stop({ restore: true }); playing = false; buttons(); }
 
     function watchReplayBest(r) {
       if (!r?.best?.pv?.length || dead) return;
@@ -824,8 +889,7 @@ async function renderGame(root, { collection, gameId }, query) {
     let score = 0;
     let total = 0;
     let momentIdx = 0;
-    let hintLevel = 0;
-    let hintList = null;
+    let stage = null; // 'play' | 'shown' | null while moves are being made or checked
     let restoreSnap = null;
     let curMoment = null;
     const log = [];
@@ -835,13 +899,21 @@ async function renderGame(root, { collection, gameId }, query) {
       board,
       screenEl: ui.screenEl,
       barEl: ui.demoBarEl,
-      backLabel: 'Back',
-      onStart: () => { if (ui.plan.active) ui.plan.exit({ restoreBoard: false }); },
+      backLabel: 'Back to board',
       getRestoreState: () => restoreSnap ? { fen: restoreSnap.fen, lastMove: restoreSnap.lastMove, interactive: restoreSnap.interactive } : null,
       onStop: () => {
         if (!restoreSnap || dead) return;
         if (restoreSnap.arrows) board.setArrows(restoreSnap.arrows);
         if (restoreSnap.badge) board.setBadge(restoreSnap.badge.sq, restoreSnap.badge.kind);
+      },
+    });
+
+    const guessing = ui.guessControls({
+      side, demo, guess: () => stage,
+      hintFor: () => {
+        const { ply, move, rev } = curMoment;
+        const uci = uciOf(move);
+        return { fen: fens[ply], uci, pv: rev?.best?.uci === uci ? rev.best.pv : [uci], prev: moves[ply - 1] || null };
       },
     });
 
@@ -939,11 +1011,10 @@ async function renderGame(root, { collection, gameId }, query) {
       }
       const my = ++seq;
       demo.stop({ restore: false });
-      if (ui.plan.active) ui.plan.exit({ restoreBoard: false });
+      if (ui.plan.active) ui.plan.exit();
       momentIdx = idx;
       curMoment = chosen[idx];
-      hintLevel = 0;
-      hintList = null;
+      stage = null;
       restoreSnap = null;
       extra.replaceChildren();
       board.clearAnnotations();
@@ -953,7 +1024,10 @@ async function renderGame(root, { collection, gameId }, query) {
       const targetPly = curMoment.ply;
       // Show 2 lead-in moves smoothly so the student feels the exact flow into the turning point!
       const leadStart = Math.max(0, targetPly - 2);
-      board.setPosition(fens[leadStart], { animate: false, lastMove: leadStart ? [moves[leadStart - 1].from, moves[leadStart - 1].to] : null });
+      const leadLast = leadStart ? [moves[leadStart - 1].from, moves[leadStart - 1].to] : null;
+      board.setPosition(fens[leadStart], { animate: false, lastMove: leadLast });
+      guessing.trail.reset(fens[leadStart], leadLast);
+      guessing.sync();
       bannerEl.replaceChildren(
         h('span', { class: 'wk-cl-k' }, `Move ${Math.floor(targetPly / 2) + 1}`),
         h('span', { class: 'wk-cl-v' }, lessonMeta ? `${lessonMeta.tag} · ${master} to move` : `${gameTitle(game)} · ${master} to move`));
@@ -963,7 +1037,7 @@ async function renderGame(root, { collection, gameId }, query) {
         await sleep(520);
         if (dead || my !== seq) return;
         const mv = moves[p];
-        board.playMove({ from: mv.from, to: mv.to, promotion: mv.promotion }, { animate: true });
+        guessing.show(mv, fens[p + 1]);
         moveSound(mv, new Chess(fens[p + 1]));
       }
       if (dead || my !== seq) return;
@@ -972,38 +1046,9 @@ async function renderGame(root, { collection, gameId }, query) {
       const posDesc = describePosition(fenBefore, curMoment.rev?.evalBefore);
       const prompt = `Critical Moment ${idx + 1} of ${chosen.length}: ${posDesc.text} What did ${master} find here?`;
       say(prompt, { speak: idx === 0 });
-      board.setInteractive(sideColor === 'w' ? 'white' : 'black');
-      restoreSnap = {
-        fen: fenBefore,
-        lastMove: targetPly ? [moves[targetPly - 1].from, moves[targetPly - 1].to] : null,
-        interactive: sideColor === 'w' ? 'white' : 'black',
-      };
-      renderPlayButtons();
-    }
-
-    function renderPlayButtons() {
-      actions.replaceChildren(
-        h('button', { class: 'btn btn-secondary', onclick: () => doHint() }, icon('lightbulb', 17), hintLevel === 0 ? 'Hint' : `Hint ${hintLevel + 1}/3`),
-        h('button', { class: 'btn btn-secondary', onclick: () => ui.plan.toggle() }, icon('compass', 17), 'Plan'),
-        h('button', { class: 'btn btn-ghost', onclick: () => evaluateMomentGuess(null) }, 'Reveal'),
-      );
-    }
-
-    function doHint() {
-      if (!curMoment || dead) return;
-      demo.stop({ restore: false });
-      const fenBefore = fens[curMoment.ply];
-      const masterUci = uciOf(curMoment.move);
-      const pv = curMoment.rev?.best?.uci === masterUci ? curMoment.rev.best.pv : [masterUci];
-      if (!hintList) hintList = explainHints(fenBefore, { uci: masterUci, pv }) || [];
-      const lv = Math.min(hintLevel, Math.max(0, hintList.length - 1));
-      const st = hintList[lv] || { text: `Look for ${master}'s most forcing move — checks, captures, or threats.` };
-      hintLevel = Math.min(hintLevel + 1, 2);
-      board.setMarks(st.marks || []);
-      board.setArrows(st.arrows || []);
-      if (st.marks?.[0]) board.pulse(st.marks[0].square);
-      say(st.text, { speak: true });
-      renderPlayButtons();
+      stage = 'play';
+      guessing.fresh();
+      actions.replaceChildren(h('button', { class: 'btn btn-ghost', onclick: () => evaluateMomentGuess(null) }, 'Reveal'));
     }
 
     board.onMove = (m) => {
@@ -1025,6 +1070,9 @@ async function renderGame(root, { collection, gameId }, query) {
       const mm = curMoment.move;
       const masterUci = uciOf(mm);
       const exact = guess && uciOf(guess) === masterUci;
+      stage = null;
+      if (!guess) guessing.trail.toLive();
+      guessing.sync();
       board.setInteractive('none');
       if (guess) moveSound(guess, new Chess(guess.after));
 
@@ -1060,7 +1108,9 @@ async function renderGame(root, { collection, gameId }, query) {
       log.push({ ply, san: mm.san, guess: guess?.san || null, pts, kind });
 
       board.setPosition(fenBefore, { animate: false, lastMove: ply ? [moves[ply - 1].from, moves[ply - 1].to] : null });
-      board.playMove({ from: mm.from, to: mm.to, promotion: mm.promotion });
+      guessing.show(mm, fens[ply + 1], kind);
+      stage = 'shown';
+      guessing.sync();
       const arrows = [{ from: mm.from, to: mm.to, color: 'g' }];
       if (guess && !exact) arrows.push({ from: guess.from, to: guess.to, color: pts >= 2 ? 'b' : 'r' });
       board.setArrows(arrows);

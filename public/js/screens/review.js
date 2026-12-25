@@ -11,8 +11,9 @@ import { sound, soundForMove } from '/js/sound.js';
 import { navigate, back, buildPath } from '/js/router.js';
 import { getJSON, gameOutcome } from '/js/screens/home.js';
 import {
-  evalBar, renderMoveList, boardSettings, engineQueue, evaluateWith, plyOfFen, setKids, splitUci, colorCode, budget,
+  evalBar, boardSettings, engineQueue, evaluateWith, plyOfFen, setKids, splitUci, colorCode, budget,
 } from '/js/screens/game.js';
+import { renderMoveList } from '/js/controls.js';
 import { recordMistakesFromReview } from '/js/screens/weaknesses.js';
 import { createPlanMode } from '/js/plan.js';
 import { svg } from '/js/ui.js';
@@ -467,6 +468,7 @@ async function render(root, params, query) {
     const plan = createPlanMode({
       board,
       screenEl,
+      backLabel: 'Back to review',
       onEnter: () => { stopWalk(); if (mode === 'demo') exitDemo({ animate: false }); },
       onChange: (on) => { planBtn.classList.toggle('plan-active', on); },
       getState: () => {
@@ -479,19 +481,13 @@ async function render(root, params, query) {
         return {
           fen: baseFen,
           lastMove: baseLast,
-          interactive: isRetry ? (m.color === 'w' ? 'white' : 'black') : 'none',
-          onMove: (mv) => onRetryMove(mv),
-          canCommit: isRetry,
+          canCommit: isRetry && board.interactive !== 'none',
           commitColor: isRetry ? m.color : null,
-          onCommit: (mv) => {
-            const played = board.playMove({ from: mv.from, to: mv.to, promotion: mv.promotion }, { animate: true });
-            if (played) onRetryMove(mv);
-          },
-          onRestore: () => { if (!isRetry) restoreCurrentBoard(false); },
+          onCommit: (mv) => { if (board.playMove(mv, { animate: true })) onRetryMove(mv); },
         };
       },
     });
-    const step = h('div', { class: 'rv-step' }, h('div', { class: 'rv-step-main' }, mini.el, plan.barEl, boardRow, moveList, modeBanner), panel, barEl);
+    const step = h('div', { class: 'rv-step' }, h('div', { class: 'rv-step-main' }, mini.el, boardRow, moveList, modeBanner), plan.el, panel, barEl);
     content.replaceChildren(step);
 
     bar.orient(game.color);

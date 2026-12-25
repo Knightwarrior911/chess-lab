@@ -1,7 +1,7 @@
 // Puzzles: home, rated (Glicko-2), Puzzle Rush, themes/custom, daily, review mistakes, practice, stats.
 // One shared solving view (Solver) with lichess semantics: moves[0] is the opponent's move, auto-played;
 // the student plays moves[1], [3], ...; any checkmating move is accepted.
-import { h, svg, icon, avatar, toast, segmented, sheet, confirmDialog, formatCoachText, coachVoicePill } from '/js/ui.js';
+import { h, svg, icon, toast, segmented, sheet, confirmDialog, formatCoachText, coachVoicePill } from '/js/ui.js';
 import { Board } from '/js/board.js';
 import { Chess } from '/js/vendor/chess.js';
 import { store } from '/js/store.js';
@@ -13,7 +13,9 @@ import * as glicko from '/js/glicko.js';
 import { navigate, frame, headerButton, buildPath, back } from '/js/router.js';
 import { miniBoard, sparkline, lineChart } from '/js/mini.js';
 import { todayISO } from '/js/screens/home.js';
-import { createPlanMode } from '/js/plan.js';
+import { engineQueue, evaluateWith, budget } from '/js/screens/game.js';
+import { playBar, showVerdict, optionsSheet, moveTrail } from '/js/controls.js';
+import { createPlanMode, createCoachLinePlayer } from '/js/plan.js';
 
 // ------------------------------------------------------------ constants ---
 
@@ -296,8 +298,10 @@ function listSource(list) {
 
 // ------------------------------------------------------------- Solver ---
 
+const BAD_KINDS = new Set(['inaccuracy', 'mistake', 'miss', 'blunder']);
+
 /**
- * Shared solving view. cfg:
+ * Shared solving view, with the same bar, verdict card and demonstrations as a bot game. cfg:
  *  title, backTo, onBack, headerRight[], topBar (node), source {next, prefetch},
  *  rush (bool: no help, auto-advance), hintFails (rated: hint = failed),
  *  onStart(p), onResult(p, {ok, t, hinted}) → {delta?, note?} | void  (once per puzzle, first attempt)
@@ -308,14 +312,14 @@ class Solver {
     this.cfg = cfg;
     this.timers = new Set();
     this.disposed = false;
-    this.phase = 'loading';
+    this.phase = 'loading'; // loading | intro | play | reply | wrong | solution | done | over | empty
+    this.wrong = null; // {fen, last, mv, fenAfter, ev}
     const s = store.get('settings') || {};
     this.titleEl = h('div', { class: 'screen-header-title' }, cfg.title || 'Puzzle');
-    this.planBtn = cfg.rush ? null : h('button', { class: 'screen-header-btn', 'aria-label': 'Plan moves', title: 'Plan mode' }, icon('compass', 20));
     const header = h('header', { class: 'screen-header' },
       h('button', { class: 'screen-header-back', 'aria-label': 'Back', onclick: () => (cfg.onBack ? cfg.onBack() : back(cfg.backTo || '/puzzles')) }, icon('back')),
       this.titleEl,
-      h('div', { class: 'screen-header-right' }, cfg.headerRight || [], this.planBtn, headerButton('flip', () => this.board.flip(), 'Flip board')));
+      h('div', { class: 'screen-header-right' }, cfg.headerRight || [], headerButton('flip', () => this.board.flip(), 'Flip board')));
     this.dot = h('span', { class: 'pz-dot' });
     this.statusText = h('span', { class: 'pz-status-text' }, 'Loading puzzle\u2026');
     this.timerEl = h('span', { class: 'pz-timer' }, icon('clock', 15), h('span', '0:00'));
@@ -323,7 +327,7 @@ class Solver {
     this.boardEl = h('div', { class: 'pz-board' });
     this.feedback = h('div', { class: 'pz-feedback' });
     this.controls = h('div', { class: 'pz-controls' });
-    this.el = h('div', { class: 'screen pz-screen' });
+    this.el = h('div', { class: `screen pz-screen${cfg.rush ? ' rush' : ''}` });
     this.board = new Board(this.boardEl, {
       interactive: 'none', showCoords: s.coords !== false, showLegal: s.legal !== false,
       // Never auto-queen on the puzzle board: a forced queen would make the
@@ -331,47 +335,69 @@ class Solver {
       autoQueen: false,
       onMove: (m) => { this.onUserMove(m); return false; },
     });
-    this.plan = cfg.rush ? null : createPlanMode({
-      board: this.board,
-      screenEl: this.el,
-      onEnter: () => this.stopTimer(),
-      onExit: ({ committed }) => {
-        if (!committed && this.phase === 'play') {
-          this.tStart = Date.now() - this.elapsed * 1000;
-          clearInterval(this.tick);
-          this.tick = setInterval(() => {
-            this.elapsed = (Date.now() - this.tStart) / 1000;
-            this.timerEl.lastChild.textContent = fmtTime(this.elapsed);
-          }, 250);
-        }
-      },
-      onChange: (on) => {
-        this.planBtn?.classList.toggle('plan-active', on);
+    this.el.append(...[header, cfg.topBar, this.status, this.boardEl].filter(Boolean));
+    if (!cfg.rush) this.addHelp();
+    this.el.append(this.feedback, this.controls);
+    if (!cfg.rush) this.el.append(this.plan.el, this.bar.el);
+    root.append(this.el);
+    this.renderControls();
+  }
+
+  /** Everything Rush goes without: move list, plan mode, demonstrations, bottom bar, engine verdicts. */
+  addHelp() {
+    const { board, el: screenEl } = this;
+    this.q = engineQueue();
+    this.trail = moveTrail({
+      board,
+      canBrowse: () => ['play', 'wrong', 'done'].includes(this.phase),
+      onView: () => { this.syncInteractive(); this.renderControls(); },
+    });
+    this.demo = createCoachLinePlayer({
+      board,
+      screenEl,
+      backLabel: 'Back to puzzle',
+      getRestoreState: () => ({ fen: this.trail.fen, lastMove: this.trail.last }),
+      onStop: () => {
+        if (this.wrong && this.trail.live) this.board.setBadge(this.wrong.mv.to, this.wrongKind());
+        this.syncInteractive();
         this.renderControls();
       },
+    });
+    this.plan = createPlanMode({
+      board,
+      screenEl,
+      backLabel: 'Back to puzzle',
+      onEnter: () => this.demo.stop({ restore: true }),
+      onChange: () => this.renderControls(),
       getState: () => {
-        if (!this.chess || !['play', 'wrong', 'done'].includes(this.phase)) return null;
+        if (!this.chess || this.phase === 'loading' || this.phase === 'empty') return null;
+        // On the latest position, plan from before a wrong move; while looking back, from what is shown.
+        const { live } = this.trail;
         return {
-          fen: this.wrong ? this.wrong.fen : this.chess.fen(),
-          lastMove: this.wrong ? this.wrong.last : this.last,
-          interactive: this.phase === 'play' ? (this.userColor === 'w' ? 'white' : 'black') : 'none',
-          onMove: (m) => { this.onUserMove(m); return false; },
-          canCommit: this.phase === 'play' || this.phase === 'wrong',
+          fen: !live ? this.trail.fen : this.wrong ? this.wrong.fen : this.chess.fen(),
+          lastMove: !live ? this.trail.last : this.wrong ? this.wrong.last : this.last,
+          canCommit: live && (this.phase === 'play' || this.phase === 'wrong'),
           commitColor: this.userColor,
           onCommit: (mv) => {
-            if (this.phase === 'wrong') {
-              this.revertWrong();
-              this.phase = 'play';
-            }
+            if (this.phase === 'wrong') this.takeBack();
             this.onUserMove(mv);
           },
         };
       },
     });
-    if (this.planBtn) this.planBtn.onclick = () => this.plan?.toggle();
-    this.el.append(header, cfg.topBar || null, this.status, this.plan?.barEl || null, this.boardEl, this.feedback, this.controls);
-    root.append(this.el);
-    this.renderControls();
+    this.bar = playBar({
+      plan: this.plan,
+      options: () => optionsSheet({
+        flip: () => this.board.flip(),
+        buttons: this.p ? [{ icon: 'analysis', label: 'Analyse', disabled: this.phase !== 'done', run: () => navigate(analysisPath(this.p)) }] : [],
+        meta: 'The evaluation bar and arrows stay off in puzzles: they would give the answer away.',
+      }),
+      hint: () => this.hint(),
+      takeback: () => this.takeBack(),
+      back: () => { this.demo.stop({ restore: true }); this.trail.view(this.trail.cur - 1); },
+      forward: () => { this.demo.stop({ restore: true }); this.trail.view(this.trail.cur + 1); },
+    });
+    screenEl.append(this.trail.el, this.demo.el);
   }
 
   later(fn, ms) {
@@ -388,6 +414,8 @@ class Solver {
     this.disposed = true;
     this.clearTimers();
     clearInterval(this.tick);
+    this.q?.cancel();
+    this.demo?.destroy();
     this.plan?.destroy();
     this.hintPill?.destroy();
     this.hintPill = null;
@@ -398,7 +426,9 @@ class Solver {
   async loadNext() {
     this.clearTimers();
     clearInterval(this.tick);
-    if (this.plan?.active) this.plan.exit({ restoreBoard: false });
+    this.q?.cancel();
+    this.demo?.stop({ restore: false });
+    if (this.plan?.active) this.plan.exit();
     this.phase = 'loading';
     this.statusText.textContent = 'Loading puzzle\u2026';
     this.board.setInteractive('none');
@@ -425,6 +455,7 @@ class Solver {
     this.idx = 0;
     this.chess = new Chess(p.fen);
     this.last = null;
+    this.wrong = null;
     this.hintLevel = 0;
     this.hintText = '';
     this.attemptFailed = false;
@@ -437,6 +468,7 @@ class Solver {
     this.board.clearAnnotations();
     this.board.setOrientation(this.userColor === 'w' ? 'white' : 'black');
     this.board.setPosition(p.fen, { animate: false });
+    this.trail?.reset(p.fen);
     this.dot.className = `pz-dot ${this.userColor === 'w' ? 'white' : 'black'}`;
     this.phase = 'intro';
     this.setStatus(`${sideName(this.userColor)} to move`);
@@ -453,12 +485,19 @@ class Solver {
     this.status.className = `pz-status ${kind}`;
   }
 
-  applyMove(uci) {
+  syncInteractive() {
+    const mine = this.phase === 'play' && this.trail?.live !== false;
+    this.board.setInteractive(mine ? (this.userColor === 'w' ? 'white' : 'black') : 'none');
+  }
+
+  applyMove(uci, kind = null) {
     const m = uciMove(uci);
     let res;
     try { res = this.chess.move(m); } catch { return null; }
+    this.trail?.toLive();
     this.board.playMove(m);
     this.last = [m.from, m.to];
+    this.trail?.push(res, this.chess.fen(), kind);
     sound.play(soundForMove(res, this.chess.inCheck()));
     return res;
   }
@@ -473,11 +512,14 @@ class Solver {
 
   userTurn() {
     this.phase = 'play';
-    this.board.setInteractive(this.userColor === 'w' ? 'white' : 'black');
+    this.syncInteractive();
+    if (!this.cfg.rush) this.q.warm(this.chess.fen());
     if (!this.tStart) {
       this.tStart = Date.now() - this.elapsed * 1000;
       clearInterval(this.tick);
       this.tick = setInterval(() => {
+        // Thinking in plan mode does not count.
+        if (this.plan?.active) { this.tStart = Date.now() - this.elapsed * 1000; return; }
         this.elapsed = (Date.now() - this.tStart) / 1000;
         this.timerEl.lastChild.textContent = fmtTime(this.elapsed);
       }, 250);
@@ -505,16 +547,19 @@ class Solver {
     const uci = from + to + (promotion || '');
     const expected = this.p.moves[this.idx];
     const test = new Chess(this.chess.fen());
-    try { test.move({ from, to, promotion }); } catch { return; }
+    let mv;
+    try { mv = test.move({ from, to, promotion }); } catch { return; }
     const mate = test.isCheckmate();
+    this.demo?.stop({ restore: true });
     this.board.setArrows([]);
     this.board.setMarks([]);
     this.hintText = '';
+    this.hintLevel = 0;
     if (uci === expected || mate) {
-      this.applyMove(uci);
-      this.board.setBadge(to, 'excellent');
+      this.q.cancel();
+      this.applyMove(uci, 'best');
+      this.board.setBadge(to, 'best');
       this.idx++;
-      this.hintLevel = 0;
       if (mate || this.idx >= this.p.moves.length) { this.complete(); return; }
       this.phase = 'reply';
       this.board.setInteractive('none');
@@ -523,48 +568,64 @@ class Solver {
       this.later(() => this.playOpponent(), 420);
       return;
     }
-    // Wrong move: show it with a red cross, then pause (or move on in Rush).
-    const fenBefore = this.chess.fen();
-    const lastBefore = this.last;
-    const mv = this.board.playMove({ from, to, promotion });
-    sound.play(soundForMove(mv, this.board.game.inCheck()));
+    // Wrong move: show it with its badge, then wait for the student (or move on in Rush).
+    this.wrong = { fen: this.chess.fen(), last: this.last, mv, fenAfter: test.fen(), ev: null };
+    this.board.playMove({ from, to, promotion });
+    this.trail?.push(mv, test.fen(), 'miss');
+    sound.play(soundForMove(mv, test.inCheck()));
     this.board.setBadge(to, 'miss');
     this.board.setInteractive('none');
     this.later(() => sound.play('wrong'), 120);
-    this.wrong = { fen: fenBefore, last: lastBefore };
     this.attemptFailed = true;
     this.resolve(false);
+    this.setStatus('Incorrect', 'bad');
     if (this.cfg.rush) {
       this.phase = 'over';
       this.stopTimer();
-      this.setStatus('Incorrect', 'bad');
       this.renderControls();
       this.later(() => this.cfg.onDone?.(false), 650);
       return;
     }
     this.phase = 'wrong';
-    this.setStatus('Incorrect', 'bad');
+    this.renderFeedback();
+    this.renderControls();
+    this.judgeWrong(this.wrong, uci);
+  }
+
+  /** The engine says how bad the wrong move was, and why, as it does after a move in a bot game. */
+  async judgeWrong(wrong, uci) {
+    let ev;
+    try { ev = await this.q.run(() => evaluateWith(this.q, wrong.fen, uci, budget('live'))); } catch { return; }
+    if (this.disposed || this.wrong !== wrong) return;
+    wrong.ev = ev;
+    this.trail.mark(this.wrongKind());
+    if (this.trail.live && !this.demo.active) this.board.setBadge(wrong.mv.to, this.wrongKind());
     this.renderFeedback();
     this.renderControls();
   }
 
-  revertWrong() {
-    if (!this.wrong) return;
-    this.board.setPosition(this.wrong.fen, { animate: true, lastMove: this.wrong.last });
-    this.board.setBadge(null, null);
-    this.wrong = null;
+  wrongKind() {
+    return this.wrong.ev?.kind || 'miss';
   }
 
-  retry() {
-    if (this.phase === 'wrong') {
-      this.revertWrong();
-      this.setStatus(`${sideName(this.userColor)} to move`);
-      this.renderFeedback();
-      this.userTurn();
-    } else if (this.phase === 'done') {
-      this.start(this.p, { replay: true });
-      this.setStatus('Try again (unrated)');
-    }
+  wrongText() {
+    const { ev, mv } = this.wrong;
+    if (!ev) return 'That is not the move. Take it back and look again.';
+    return BAD_KINDS.has(ev.kind) ? ev.explanation.fault : `${mv.san} is playable, but there is something stronger here.`;
+  }
+
+  /** Take the wrong move back and try again. */
+  takeBack() {
+    if (this.phase !== 'wrong') return;
+    const { fen, last } = this.wrong;
+    this.q.cancel();
+    this.demo.stop({ restore: false });
+    this.wrong = null;
+    this.board.clearAnnotations();
+    this.board.setPosition(fen, { animate: true, lastMove: last });
+    this.trail.pop();
+    this.setStatus(`${sideName(this.userColor)} to move`);
+    this.userTurn();
   }
 
   complete() {
@@ -588,44 +649,44 @@ class Solver {
     this.renderControls();
   }
 
+  /** Three steps, as in a game: the idea, the piece, the move. */
   hint() {
-    if (this.phase !== 'play') return;
-    const expected = this.p.moves[this.idx];
+    if (this.phase !== 'play' || !this.trail.live) return;
     if (!this.hinted && this.cfg.hintFails && !this.resolved) {
       this.hinted = true;
       this.resolve(false);
-      toast('Hint used — this puzzle counts as a miss', { kind: 'bad' });
+      toast('Hint used, so this puzzle counts as a miss', { kind: 'bad' });
     }
     this.hinted = true;
     this.attemptHinted = true;
-    let texts = [];
-    try { texts = explainHints(this.chess.fen(), { uci: expected, pv: this.p.moves.slice(this.idx) }) || []; } catch { texts = []; }
-    const { from, to } = uciMove(expected);
-    if (this.hintLevel === 0) {
-      // Level 1: the idea + which piece (never the destination).
-      const idea = texts[0]?.text;
-      const piece = texts.find((t) => !t.arrows?.length && t.marks?.some((m) => m.square === from))?.text;
-      this.board.setMarks([{ square: from, color: 'y' }]);
-      this.board.pulse(from);
-      this.hintText = [...new Set([idea, piece].filter(Boolean))].join(' ') || 'Look closely at this piece.';
-      this.hintLevel = 1;
-    } else {
-      // Level 2: the full move as an arrow.
-      this.board.setMarks([]);
-      this.board.setArrows([{ from, to, color: 'g' }]);
-      this.hintText = texts.find((t) => t.arrows?.length)?.text || texts[texts.length - 1]?.text || 'This is the move.';
-      this.hintLevel = 2;
-    }
-    voice.speak(this.hintText, { inline: true });
+    const line = this.p.moves.slice(this.idx);
+    const step = explainHints(this.chess.fen(), { uci: line[0], pv: line })[Math.min(this.hintLevel, 2)];
+    this.hintLevel = Math.min(this.hintLevel + 1, 3);
+    this.board.setMarks(step.marks || []);
+    this.board.setArrows(step.arrows || []);
+    if (step.marks?.[0]) this.board.pulse(step.marks[0].square);
+    this.hintText = step.text;
+    voice.speak(step.text, { inline: true });
     this.renderFeedback();
     this.renderControls();
   }
 
+  showBetter() {
+    this.demo.play({
+      startFen: this.wrong.fen, ucis: this.p.moves.slice(this.idx), title: 'Solution', tone: 'good', lastMove: this.wrong.last, maxPlies: 9,
+    });
+  }
+
+  showWhy() {
+    const { fenAfter, mv, ev } = this.wrong;
+    this.demo.play({ startFen: fenAfter, ucis: ev.replyPv, title: `Why ${mv.san} slips`, tone: 'bad', lastMove: [mv.from, mv.to], maxPlies: 3 });
+  }
+
+  /** Give up: play the solution out on the board. */
   showSolution() {
-    if (!['play', 'wrong'].includes(this.phase)) return;
+    if (this.phase !== 'play') return;
     this.resolve(false);
     this.attemptFailed = true;
-    if (this.phase === 'wrong') this.revertWrong();
     this.board.setArrows([]);
     this.board.setMarks([]);
     this.hintText = '';
@@ -640,24 +701,18 @@ class Solver {
       if (this.idx >= this.p.moves.length || this.chess.isGameOver()) { this.finishSolution(); return; }
       const u = this.p.moves[this.idx];
       const { from, to } = uciMove(u);
-      if (this.idx % 2 === 1) {
-        this.board.setBadge(null, null);
-        this.board.setArrows([{ from, to, color: 'g' }]);
-        this.later(() => {
-          this.board.setArrows([]);
-          if (!this.applyMove(u)) { this.finishSolution(); return; }
-          this.board.setBadge(to, 'best');
-          this.idx++;
-          this.later(step, 650);
-        }, 650);
-      } else {
-        this.board.setBadge(null, null);
-        if (!this.applyMove(u)) { this.finishSolution(); return; }
+      const mine = this.idx % 2 === 1;
+      this.board.setBadge(null, null);
+      if (mine) this.board.setArrows([{ from, to, color: 'g' }]);
+      this.later(() => {
+        this.board.setArrows([]);
+        if (!this.applyMove(u, mine ? 'best' : null)) { this.finishSolution(); return; }
+        if (mine) this.board.setBadge(to, 'best');
         this.idx++;
         this.later(step, 650);
-      }
+      }, mine ? 650 : 0);
     };
-    this.later(step, this.wrong ? 400 : 250);
+    this.later(step, 250);
   }
 
   finishSolution() {
@@ -677,74 +732,73 @@ class Solver {
   }
 
   renderFeedback() {
-    const f = [];
-    const res = this.result;
-    const deltaEl = (d) => (d == null ? null : h('span', { class: `pz-delta ${d >= 0 ? 'up' : 'down'}` }, signed(d)));
+    if (this.cfg.rush) return;
+    this.hintPill?.destroy();
+    this.hintPill = null;
+    const res = this.replay ? null : this.result;
+    const delta = res?.delta == null ? null : h('span', { class: `pz-delta ${res.delta >= 0 ? 'up' : 'down'}` }, signed(res.delta));
+    const note = res?.note ? h('div', { class: 'pz-note' }, res.note) : null;
+    const card = h('div', { class: 'play-feedback' });
     if (this.phase === 'wrong') {
-      f.push(h('div', { class: 'pz-banner bad' },
-        h('div', { class: 'pz-banner-head' }, h('span', { class: 'pz-banner-icon' }, icon('close', 18)), h('span', { class: 'pz-banner-title' }, 'Incorrect'), !this.replay ? deltaEl(res?.delta) : null),
-        h('div', { class: 'pz-banner-sub' }, 'That is not the move. Retry from here, see the solution, or move on.')));
-      if (res?.note && !this.replay) f.push(h('div', { class: 'pz-note' }, res.note));
+      showVerdict(card, { kind: this.wrongKind(), san: this.wrong.mv.san, extra: delta, text: this.wrongText(), note });
     } else if (this.phase === 'done') {
-      const good = !this.shownSolution;
       const title = this.shownSolution ? 'Solution' : this.solvedClean ? 'Correct!' : this.attemptHinted && !this.attemptFailed ? 'Solved with a hint' : 'Solved';
-      f.push(h('div', { class: `pz-banner ${good ? 'good' : 'neutral'}` },
-        h('div', { class: 'pz-banner-head' },
-          h('span', { class: 'pz-banner-icon' }, icon(good ? 'check' : 'lightbulb', 18)),
-          h('span', { class: 'pz-banner-title' }, title),
-          !this.replay ? deltaEl(res?.delta) : null,
-          h('span', { class: 'spacer' }),
-          h('span', { class: 'pz-meta' }, `Puzzle ${this.p.rating}`)),
-        this.themeChips()));
-      if (res?.note && !this.replay) f.push(h('div', { class: 'pz-note' }, res.note));
+      showVerdict(card, {
+        kind: this.shownSolution ? null : 'best', title,
+        extra: [delta, h('span', { class: 'pz-meta' }, `Puzzle ${this.p.rating}`)],
+        note: [this.themeChips(), note],
+      });
     } else if (this.phase === 'solution') {
-      f.push(h('div', { class: 'pz-banner neutral' }, h('div', { class: 'pz-banner-head' }, h('span', { class: 'pz-banner-icon' }, icon('play', 16)), h('span', { class: 'pz-banner-title' }, 'Watch the solution'), !this.replay ? deltaEl(res?.delta) : null)));
+      showVerdict(card, { title: 'Watch the solution', extra: delta });
     } else if (this.hintText) {
-      this.hintPill?.destroy();
       const txt = this.hintText;
       this.hintPill = coachVoicePill({ voice, store, getText: () => txt, label: 'Coach Elias · Hint' });
-      f.push(h('div', { class: 'pz-hint', dataset: { coachInline: '1' } },
-        avatar('/img/coach.svg', 38),
-        h('div', { class: 'pz-hint-body' }, this.hintPill.el, h('div', null, formatCoachText(txt)))));
-    } else if (res && !res.ok && !this.replay && this.cfg.hintFails) {
-      f.push(h('div', { class: 'pz-note' }, deltaEl(res.delta), h('span', 'Counted as a miss — finish it for practice.')));
-    } else if (!this.cfg.rush) {
-      f.push(h('div', { class: 'pz-prompt' }, this.phase === 'intro' ? 'Watch your opponent\u2019s move\u2026' : `Find the best move for ${sideName(this.userColor)}.`));
+      this.feedback.replaceChildren(h('div', { class: 'play-bubble-row', dataset: { coachInline: '1' } },
+        h('div', { class: 'play-bubble-avatar' }, h('span', { class: 'play-hint-icon' }, icon('lightbulb', 22))),
+        h('div', { class: 'play-bubble' }, this.hintPill.el, h('div', { class: 'play-bubble-text' }, formatCoachText(txt)))));
+      return;
+    } else {
+      this.feedback.replaceChildren(h('div', { class: 'pz-prompt' }, ...[
+        h('span', this.phase === 'intro' ? 'Watch your opponent\u2019s move\u2026' : `Find the best move for ${sideName(this.userColor)}.`),
+        res && !res.ok ? h('span', { class: 'pz-note' }, delta, 'Counted as a miss. Finish it for practice.') : null,
+      ].filter(Boolean)));
+      return;
     }
-    this.feedback.replaceChildren(...f);
+    this.feedback.replaceChildren(card);
   }
 
   renderControls() {
     const c = this.cfg;
-    const btn = (label, ic, kind, onclick, disabled = false) => h('button', { class: `btn btn-${kind}`, onclick, disabled }, ic ? icon(ic, 18) : null, h('span', label));
-    const next = () => btn(c.nextLabel?.() || 'Next', 'next', 'primary', () => (c.onNext ? c.onNext() : this.loadNext()));
-    if (this.plan?.active) {
-      this.controls.replaceChildren(btn('Back to puzzle', 'compass', 'secondary', () => this.plan.exit()));
-      return;
-    }
-    const nodes = [];
-    if (c.rush) {
-      // Rush: no help.
-    } else if (this.phase === 'play' || this.phase === 'intro' || this.phase === 'reply' || this.phase === 'loading') {
-      const busy = this.phase !== 'play';
-      nodes.push(btn(this.hintLevel === 0 ? 'Hint' : 'Show move', 'lightbulb', 'secondary', () => this.hint(), busy || this.hintLevel >= 2));
-      nodes.push(btn('Plan', 'compass', 'secondary', () => this.plan?.enter(), busy));
-      nodes.push(btn('Solution', 'play', 'secondary', () => this.showSolution(), busy));
+    if (c.rush) return;
+    const btn = (label, ic, kind, onclick) => h('button', { class: `btn btn-${kind}`, type: 'button', onclick }, ic ? icon(ic, 16) : null, h('span', label));
+    const next = (kind) => (c.noNext ? null : btn(c.nextLabel?.() || 'Next', 'next', kind, () => (c.onNext ? c.onNext() : this.loadNext())));
+    let nodes = [];
+    if (this.phase === 'play') {
+      nodes = [btn('Show solution', 'play', 'ghost', () => this.showSolution())];
     } else if (this.phase === 'wrong') {
-      nodes.push(btn('Retry', 'undo', 'secondary', () => this.retry()));
-      nodes.push(btn('Plan', 'compass', 'secondary', () => this.plan?.enter()));
-      nodes.push(btn('Solution', 'play', 'secondary', () => this.showSolution()));
-      if (!c.noNext) nodes.push(next());
-    } else if (this.phase === 'solution') {
-      nodes.push(btn('Showing solution\u2026', null, 'secondary', null, true));
+      nodes = [
+        btn('Take back', 'undo', 'primary', () => this.takeBack()),
+        btn('Show better', 'play', 'secondary', () => this.showBetter()),
+        BAD_KINDS.has(this.wrong.ev?.kind) && this.wrong.ev.replyPv.length ? btn('Show why', 'flag', 'secondary', () => this.showWhy()) : null,
+        next('secondary'),
+      ];
     } else if (this.phase === 'done') {
-      nodes.push(btn('Retry', 'refresh', 'secondary', () => this.retry()));
-      nodes.push(btn('Plan', 'compass', 'secondary', () => this.plan?.enter()));
-      nodes.push(btn('Analyse', 'analysis', 'secondary', () => navigate(analysisPath(this.p))));
-      if (c.doneExtras) nodes.push(...c.doneExtras(this.p));
-      if (!c.noNext) nodes.push(next());
+      nodes = [
+        btn('Retry', 'refresh', 'secondary', () => { this.start(this.p, { replay: true }); this.setStatus('Try again (unrated)'); }),
+        btn('Analyse', 'analysis', 'secondary', () => navigate(analysisPath(this.p))),
+        ...(c.doneExtras ? c.doneExtras(this.p) : []),
+        next('primary'),
+      ];
     }
-    this.controls.replaceChildren(...nodes);
+    this.controls.replaceChildren(...nodes.filter(Boolean));
+    this.bar.sync({
+      plan: !['loading', 'empty'].includes(this.phase),
+      hint: this.phase === 'play' && this.trail.live,
+      hintLabel: this.hintLevel ? `Hint ${Math.min(this.hintLevel + 1, 3)}/3` : 'Hint',
+      takeback: this.phase === 'wrong',
+      back: this.trail.canBack,
+      forward: this.trail.canForward,
+    });
   }
 }
 

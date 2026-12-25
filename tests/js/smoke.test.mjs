@@ -171,7 +171,7 @@ globalThis.window = {
   history: { replaceState() {}, pushState() {}, back() {} },
   addEventListener() {},
   removeEventListener() {},
-  matchMedia: () => ({ matches: false, addEventListener() {} }),
+  matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }),
   innerWidth: 390,
   innerHeight: 844,
 };
@@ -212,8 +212,8 @@ store.set('settings.sound', false);
 store.set('settings.analysis', 'fast');
 
 const { Board } = await import('/js/board.js');
+const { createPlanMode } = await import('/js/plan.js');
 const lessonMod = await import('/js/screens/lesson.js');
-const { PlaySession } = lessonMod;
 const coachMod = await import('/js/screens/coach.js');
 const gameMod = await import('/js/screens/game.js');
 const reviewMod = await import('/js/screens/review.js');
@@ -231,17 +231,50 @@ function findRoute(mod, routePath) {
   return r;
 }
 
-test('PlaySession methods work safely before and after start() (regression for drills crash)', () => {
-  const host = new FakeNode('div');
-  const board = new Board(host, { fen: 'r2q1rk1/pp2bppp/2p1pn2/3p4/3P4/2NBPN2/PP3PPP/R2Q1RK1 w - - 0 13' });
-  const ps = new PlaySession({ board, fen: 'r2q1rk1/pp2bppp/2p1pn2/3p4/3P4/2NBPN2/PP3PPP/R2Q1RK1 w - - 0 13', goal: 'win', maxMoves: 30 });
-  // Must NOT throw before start()
-  assert.equal(ps.canUndo(), false);
-  assert.equal(ps.undo(), false);
-  ps.start();
-  assert.equal(ps.canUndo(), false);
-  ps.giveUp();
-  ps.destroy();
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const button = (root, text) => root.querySelectorAll('button').find((b) => b.textContent.trim() === text);
+const planOpen = (root) => root.querySelector('.play-plan-banner').hidden === false;
+
+test('Plan mode never touches the live board: it opens any time, survives moves underneath, and only plays a planned move on the same position', () => {
+  const start = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+  const onMove = () => true;
+  const board = new Board(new FakeNode('div'), { fen: start, interactive: 'white', onMove });
+  const played = [];
+  let myTurn = true;
+  const plan = createPlanMode({
+    board,
+    getState: () => ({ fen: board.fen, lastMove: null, canCommit: myTurn, commitColor: 'w', onCommit: (m) => played.push(m) }),
+  });
+  const scratch = () => board._overlay;
+  const tryMove = (from, to) => { if (scratch().onMove({ from, to })) scratch().playMove({ from, to }); };
+
+  // Leaving puts nothing back, because nothing was taken: the student can still move.
+  plan.enter();
+  tryMove('e2', 'e4');
+  tryMove('e7', 'e5');
+  assert.equal(plan.plies.length, 2);
+  assert.equal(board.fen, start, 'planned moves stay off the live board');
+  plan.exit();
+  assert.equal(board.interactive, 'white');
+  assert.equal(board.onMove, onMove);
+  assert.deepEqual(played, []);
+
+  // Same position: the planned move is played.
+  plan.enter();
+  tryMove('d2', 'd4');
+  plan.exit({ playFirst: true });
+  assert.deepEqual(played.map((m) => m.from + m.to), ['d2d4']);
+
+  // The opponent moves while the student plans: the new position stands, and the stale plan is not played.
+  myTurn = false;
+  plan.enter();
+  tryMove('g1', 'f3');
+  board.playMove({ from: 'c2', to: 'c4' });
+  const live = board.fen;
+  myTurn = true;
+  plan.exit({ playFirst: true });
+  assert.equal(board.fen, live);
+  assert.equal(played.length, 1);
   board.destroy();
 });
 
@@ -258,18 +291,43 @@ test('Drills screen renders all categories including Middlegame and launches eve
   for (const d of midDrills) {
     const playRoot = new FakeNode('main');
     const cleanup = await rDrills.render(playRoot, {}, { play: d.id });
+    await wait(10);
     assert.ok(playRoot.textContent.includes(d.title), `failed to render drill ${d.id}`);
-    // Exercise Restart & Give up buttons on the first drill to ensure zero runtime errors
+    // Restart, then give up, on the first drill: planning afterwards must leave the way on in place.
     if (d.id === midDrills[0].id) {
-      const restartBtn = playRoot.querySelectorAll('button').find((b) => b.textContent.includes('Restart'));
-      const giveUpBtn = playRoot.querySelectorAll('button').find((b) => b.textContent.includes('Give up'));
-      assert.ok(restartBtn && giveUpBtn, 'Restart and Give up buttons should render');
-      restartBtn.click();
-      giveUpBtn.click();
-      assert.ok(playRoot.textContent.includes('Watch line'), 'Watch line button should appear after Give up');
+      const option = (label) => { button(playRoot, 'Options').click(); document.body.querySelectorAll('button').findLast((b) => b.textContent === label).click(); };
+      option('Restart');
+      await wait(10);
+      option('Give up');
+      button(playRoot, 'Plan').click();
+      assert.ok(planOpen(playRoot));
+      button(playRoot, 'Back to game').click();
+      assert.ok(!planOpen(playRoot));
+      for (const label of ['Try again', 'Watch line', 'Next drill']) assert.ok(button(playRoot, label), `${label} should be offered after giving up`);
+      assert.equal(store.get(`coach.drills.${d.id}`).tries, 1);
+      assert.equal((store.get('games') || []).length, 0, 'drills stay out of the game archive');
     }
     cleanup?.();
   }
+});
+
+test('Bots, drills, puzzles, the weakness trainer and opening practice offer the same bottom bar', async () => {
+  const drill = JSON.parse(fs.readFileSync(path.join(PUBLIC_DIR, 'data/drills.json'), 'utf8')).drills[0];
+  const bars = {};
+  for (const [name, mod, route, params, query] of [
+    ['bot', gameMod, '/play', {}, { bot: 'pip', color: 'white', mode: 'friendly' }],
+    ['drill', coachMod, '/coach/drills', {}, { play: drill.id }],
+    ['puzzle', puzzlesMod, '/puzzles/rated', {}, {}],
+    ['weakness', weaknessesMod, '/coach/weaknesses/train', {}, { cat: 'tactics' }],
+    ['sparring', openingsMod, '/openings/spar/:id', { id: 'italian-game' }, {}],
+  ]) {
+    const root = new FakeNode('main');
+    const cleanup = await findRoute(mod, route).render(root, params, query);
+    await wait(30);
+    bars[name] = root.querySelector('.play-bar').querySelectorAll('button').map((b) => b.textContent);
+    cleanup?.();
+  }
+  for (const [name, labels] of Object.entries(bars)) assert.deepEqual(labels, ['Options', 'Plan', 'Hint', 'Takeback', 'Back', 'Forward'], name);
 });
 
 test('Play Coach mounts, enters/exits Planning Mode, and cleans up cleanly', async () => {
@@ -280,10 +338,10 @@ test('Play Coach mounts, enters/exits Planning Mode, and cleans up cleanly', asy
   const planBtn = root.querySelectorAll('button').find((b) => b.textContent.includes('Plan'));
   assert.ok(planBtn, 'Plan button should exist');
   planBtn.click();
-  assert.ok(root.textContent.includes('Planning mode'), 'Planning banner should open');
-  const backBtn = root.querySelectorAll('button').find((b) => b.textContent.includes('Back to game'));
-  backBtn?.click();
-  handle?.destroy?.();
+  assert.ok(planOpen(root), 'Planning banner should open');
+  button(root, 'Back to game').click();
+  assert.ok(!planOpen(root), 'Planning banner should close');
+  handle();
 });
 
 test('Game Review mounts Summary and enters Step View + controls without errors', async () => {
@@ -421,18 +479,16 @@ test('Weakness Lab diagnoses recurring patterns and trains fresh similar situati
   const planBtn = trainRoot.querySelectorAll('button').find((b) => b.textContent.trim() === 'Plan');
   assert.ok(planBtn, 'Plan button should appear in Weakness Trainer');
   planBtn.click();
-  assert.ok(trainRoot.textContent.includes('Planning'), 'Universal planning bar should appear');
-  const backPlan = trainRoot.querySelectorAll('button').find((b) => b.textContent.includes('Back to training'));
-  backPlan?.click();
+  assert.ok(planOpen(trainRoot), 'Planning banner should open');
+  button(trainRoot, 'Back to board').click();
+  assert.ok(!planOpen(trainRoot));
 
-  // Click Show better and verify immediate Back to board exit restores controls cleanly
-  const showBetter = trainRoot.querySelectorAll('button').find((b) => b.textContent.includes('Show better'));
-  assert.ok(showBetter, 'Show better button should exist');
-  showBetter.click();
-  const backFromDemo = trainRoot.querySelectorAll('button').find((b) => b.textContent.includes('Back to board'));
-  assert.ok(backFromDemo, 'Back to board exit button must appear immediately when Show better starts');
-  backFromDemo.click();
-  assert.ok(trainRoot.querySelectorAll('button').some((b) => b.textContent.includes('Show better')), 'Controls should restore cleanly after exiting Show better');
+  // The solution plays with a way back from its first moment
+  button(trainRoot, 'Show solution').click();
+  const demoBar = trainRoot.querySelector('.play-demo-bar');
+  button(demoBar, 'Back to board').click();
+  assert.equal(demoBar.hidden, true);
+  assert.ok(button(trainRoot, 'Show solution'), 'Controls should be back after the demonstration');
   trainCleanup?.();
 });
 
@@ -473,11 +529,12 @@ test('Universal Plan Mode toggles cleanly in Drills, Puzzles, Openings Practice,
   const rDrills = findRoute(coachMod, '/coach/drills');
   const dRoot = new FakeNode('main');
   const dClean = await rDrills.render(dRoot, {}, { play: firstMid.id });
-  const dPlan = dRoot.querySelectorAll('button').find((b) => b.textContent.includes('Plan'));
-  assert.ok(dPlan, 'Plan button should exist in Drills');
+  await wait(10);
+  const dPlan = button(dRoot, 'Plan');
   dPlan.click();
-  assert.ok(dRoot.textContent.includes('Planning'), 'Planning bar should open in Drills');
+  assert.ok(planOpen(dRoot), 'Planning banner should open in Drills');
   dPlan.click();
+  assert.ok(!planOpen(dRoot), 'The same button leaves plan mode');
   dClean?.();
 
   // Puzzles Plan Mode

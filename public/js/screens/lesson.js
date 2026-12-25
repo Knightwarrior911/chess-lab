@@ -1,15 +1,14 @@
-// Lesson player (/lesson/:id) plus the coach-section helpers shared by coach.js and masters.js:
-// lesson index/progress helpers and PlaySession (play a position out against Stockfish with a goal).
+// Lesson player (/lesson/:id) plus the lesson index and progress helpers shared by coach.js and masters.js.
 import { h, icon, avatar, toast, confirmDialog, formatCoachText, coachVoicePill } from '/js/ui.js';
 import { Board } from '/js/board.js';
 import { Chess } from '/js/vendor/chess.js';
-import { Engine, botMove, strengthFor } from '/js/engine.js';
-import { hints as engineHints } from '/js/explain.js';
+import { GOAL_LABEL } from '/js/goal.js';
 import { store } from '/js/store.js';
 import { voice } from '/js/voice.js';
 import { sound, soundForMove } from '/js/sound.js';
 import { navigate, back, buildPath } from '/js/router.js';
 import { getJSON } from '/js/screens/home.js';
+import { mountGame } from '/js/screens/game.js';
 import { createPlanMode } from '/js/plan.js';
 
 // ------------------------------------------------------------------ shared helpers ---
@@ -89,271 +88,6 @@ export function moveSound(mv, chessAfter) {
 }
 
 const normSan = (s) => String(s || '').replace(/[+#!?]+$/g, '').trim();
-const PIECE_VAL = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
-function materialAdv(chess, color) {
-  let d = 0;
-  for (const row of chess.board()) for (const p of row) if (p) d += (p.color === color ? 1 : -1) * PIECE_VAL[p.type];
-  return d;
-}
-function cpFor(score, color) {
-  if (!score) return 0;
-  const white = score.mate != null ? (score.mate > 0 ? 1 : -1) * (10000 - Math.abs(score.mate) * 10) : score.cp;
-  return color === 'w' ? white : -white;
-}
-const uciOf = (m) => m.from + m.to + (m.promotion || '');
-
-export const GOAL_LABEL = { mate: 'Checkmate', win: 'Win', draw: 'Hold the draw', promote: 'Promote a pawn' };
-function drawReason(c) {
-  if (c.isStalemate()) return 'Stalemate';
-  if (c.isInsufficientMaterial()) return 'Insufficient material';
-  if (c.isThreefoldRepetition()) return 'Threefold repetition';
-  return '50-move rule';
-}
-
-/**
- * PlaySession — the student plays `fen` (side to move) against Stockfish until `goal` is reached or failed.
- * goal: mate | win (mate, or eval ≥ +5 with decisive material) | draw (draw or survive maxMoves) | promote.
- * engine: {depth} → full-strength search at that depth; otherwise strengthFor(coach.playRating).
- */
-export class PlaySession {
-  constructor({ board, fen, goal = 'win', maxMoves = 40, engine = null, onStatus, onEnd, onMove }) {
-    Object.assign(this, { board, startFen: fen, goal, maxMoves: maxMoves || 40, engineCfg: engine, onStatus, onEnd, onMoveCb: onMove });
-    this.epoch = 0;
-    this.dead = false;
-    this.chess = new Chess(this.startFen);
-    this.history = [];
-    this.moves = 0;
-    this.ended = false;
-    this.busy = false;
-    this.drawish = 0;
-    this.hintLevel = 0;
-    this.hintBest = null;
-    this.startAdv = materialAdv(this.chess, this.student);
-    this.startCp = null;
-    this._baseBusy = false;
-  }
-
-  get student() { return this.startFen.split(' ')[1] === 'b' ? 'b' : 'w'; }
-
-  start() {
-    this.epoch++;
-    try { Engine.shared().stop(); } catch { /* idle */ }
-    this.chess = new Chess(this.startFen);
-    this.history = [];
-    this.moves = 0;
-    this.ended = false;
-    this.busy = false;
-    this.drawish = 0;
-    this.hintLevel = 0;
-    this.hintBest = null;
-    const st = this.student;
-    this.startAdv = materialAdv(this.chess, st);
-    this.startCp = null;
-    this.board.setPosition(this.startFen, { animate: false });
-    this.board.setOrientation(st === 'w' ? 'white' : 'black');
-    this.board.clearAnnotations();
-    this.board.onSquareTap = null;
-    this.board.onMove = (m) => this._onStudentMove(m);
-    this.board.setInteractive(st === 'w' ? 'white' : 'black');
-    this._status();
-    // Baseline eval for "the win slipped away" detection; cancelled cleanly if the student moves immediately.
-    const ep = this.epoch;
-    if (this.goal === 'win' || this.goal === 'promote') {
-      this._baseBusy = true;
-      Engine.shared().analyse(this.startFen, { depth: 8 }).then((r) => {
-        if (ep === this.epoch && this.startCp == null) this.startCp = cpFor(r.lines[0]?.score, st);
-      }).catch(() => {}).finally(() => {
-        if (ep === this.epoch) this._baseBusy = false;
-      });
-    }
-  }
-
-  canUndo() {
-    return !this.busy && Array.isArray(this.history) && this.history.length > 0;
-  }
-
-  undo() {
-    if (!this.canUndo()) return false;
-    this.epoch++;
-    try { Engine.shared().stop(); } catch { /* idle */ }
-    const snap = this.history.pop();
-    this.chess = new Chess(snap.fen);
-    this.moves = snap.moves;
-    this.ended = false;
-    this.busy = false;
-    this.drawish = 0;
-    this.hintLevel = 0;
-    this.hintBest = null;
-    this.board.clearAnnotations();
-    this.board.setPosition(snap.fen, { animate: true, lastMove: snap.lastMove || null });
-    this.board.setInteractive(this.student === 'w' ? 'white' : 'black');
-    this._status();
-    return true;
-  }
-
-  _status(extra) {
-    this.onStatus?.({ moves: this.moves, maxMoves: this.maxMoves, thinking: this.busy, canUndo: this.canUndo(), text: extra || null });
-  }
-
-  _onStudentMove({ from, to, promotion }) {
-    if (this.ended || this.busy || this.dead) return false;
-    const prevFen = this.chess.fen();
-    const prevLast = this.board._lastMove ? [...this.board._lastMove] : null;
-    let mv;
-    try { mv = this.chess.move({ from, to, promotion }); } catch { mv = null; }
-    if (!mv) return false;
-    this.history.push({ fen: prevFen, moves: this.moves, lastMove: prevLast });
-    this.busy = true;
-    this.board.clearAnnotations();
-    this.hintLevel = 0;
-    this.hintBest = null;
-    if (this._baseBusy) {
-      this._baseBusy = false;
-      try { Engine.shared().stop(); } catch { /* idle */ }
-    }
-    const ep = this.epoch;
-    setTimeout(() => { if (ep === this.epoch && !this.dead) this._afterStudent(mv, ep); }, 20);
-    return true;
-  }
-
-  async _afterStudent(mv, ep) {
-    const c = this.chess;
-    const st = this.student;
-    moveSound(mv, c);
-    this.moves++;
-    this.board.setInteractive('none');
-    this.onMoveCb?.(mv);
-    if (c.isCheckmate()) return this._finish(true, 'Checkmate!');
-    if (c.isDraw()) {
-      return this.goal === 'draw' ? this._finish(true, `${drawReason(c)} — you held the draw.`) : this._finish(false, `${drawReason(c)} — that's only a draw.`);
-    }
-    this._status();
-    const fen = c.fen();
-    const t0 = Date.now();
-    let res;
-    try {
-      const depth = this.engineCfg?.depth || 8;
-      res = await Engine.shared().analyse(fen, { depth: Math.max(1, Math.min(18, depth)) });
-    } catch {
-      if (ep === this.epoch && !this.dead && !this.ended) {
-        this.busy = false;
-        this.board.setInteractive(st === 'w' ? 'white' : 'black');
-        this._status();
-      }
-      return;
-    }
-    if (ep !== this.epoch || this.dead) return;
-    const sp = cpFor(res.lines[0]?.score, st);
-    const myAdv = materialAdv(c, st);
-
-    if (this.goal === 'win' && ((sp >= 500 && myAdv >= Math.max(4, this.startAdv + 3)) || (sp >= 750 && this.moves >= 4))) {
-      return this._finish(true, 'Decisive advantage — that position is a clean win.');
-    }
-    let promoTo = null;
-    if (this.goal === 'promote' && mv.promotion) promoTo = mv.to;
-    if (this.goal === 'draw' && sp <= -500 && -myAdv >= Math.max(5, -this.startAdv + 3)) {
-      return this._finish(false, 'Your opponent has broken through — that position is lost.');
-    }
-    if ((this.goal === 'win' || this.goal === 'promote') && this.startCp != null && this.startCp >= 150 && Math.abs(sp) <= 30 && res.lines[0]?.score?.mate == null) {
-      this.drawish++;
-      if (this.drawish >= 2) return this._finish(false, 'The win has slipped away — this is a draw now.');
-    } else this.drawish = 0;
-
-    // Opponent move: depth-limited best move, or a human-like move at the coach's playing strength.
-    let reply;
-    if (this.engineCfg?.depth) {
-      reply = res.bestmove;
-    } else {
-      try {
-        const bot = { engine: strengthFor(store.get('coach.playRating') || 800), book: { type: 'none' } };
-        reply = (await botMove(fen, bot, { plyCount: 99 })).uci;
-      } catch { return; }
-      if (ep !== this.epoch || this.dead) return;
-    }
-    if (!reply || reply === '(none)') return;
-    const wait = 450 - (Date.now() - t0);
-    if (wait > 0) await sleep(wait);
-    if (ep !== this.epoch || this.dead) return;
-    const em = c.move({ from: reply.slice(0, 2), to: reply.slice(2, 4), promotion: reply[4] });
-    this.board.playMove({ from: em.from, to: em.to, promotion: em.promotion });
-    moveSound(em, c);
-    if (c.isCheckmate()) return this._finish(false, 'You were checkmated.');
-    if (c.isDraw()) {
-      return this.goal === 'draw' ? this._finish(true, `${drawReason(c)} — you held the draw.`) : this._finish(false, `${drawReason(c)} — that's only a draw.`);
-    }
-    if (promoTo) {
-      if (em.to === promoTo) return this._finish(false, 'You promoted, but the new piece was captured straight away.');
-      return this._finish(true, 'Promoted — and the new piece is safe.');
-    }
-    if (this.goal === 'promote' && !c.board().some((row) => row.some((p) => p && p.type === 'p' && p.color === st))) {
-      return this._finish(false, 'Your last pawn is gone, so there is nothing left to promote.');
-    }
-    if (this.moves >= this.maxMoves) {
-      return this.goal === 'draw'
-        ? this._finish(true, `You survived ${this.maxMoves} moves — draw secured.`)
-        : this._finish(false, `Out of moves — the goal needed to be reached within ${this.maxMoves} moves.`);
-    }
-    this.busy = false;
-    this.board.setInteractive(st === 'w' ? 'white' : 'black');
-    this._status();
-  }
-
-  _finish(ok, reason) {
-    this.ended = true;
-    this.busy = false;
-    this.board.setInteractive('none');
-    sound.play(ok ? 'correct' : 'wrong');
-    this.onEnd?.({ ok, reason, moves: this.moves });
-  }
-
-  /** Progressive hint for the student's current move → {text, level, fen, pv} (marks/arrows drawn on the board). */
-  async hint() {
-    if (this.ended || this.busy) return null;
-    const ep = this.epoch;
-    const fen = this.chess.fen();
-    if (!this.hintBest) {
-      let res;
-      try { res = await Engine.shared().analyse(fen, { depth: 12 }); } catch { return null; }
-      if (ep !== this.epoch || this.dead || this.chess.fen() !== fen) return null;
-      this.hintBest = { uci: res.bestmove, pv: res.lines[0]?.pv || [res.bestmove] };
-    }
-    const list = engineHints(fen, this.hintBest);
-    const level = Math.min(this.hintLevel, list.length - 1);
-    const step = list[level];
-    this.hintLevel = Math.min(this.hintLevel + 1, list.length - 1);
-    this.board.setMarks(step.marks || []);
-    this.board.setArrows(step.arrows || []);
-    if (step.marks?.[0]) this.board.pulse(step.marks[0].square);
-    return { ...step, level, fen, pv: this.hintBest.pv || [] };
-  }
-
-  /** Fetch the engine's best continuation from the current (or starting) position for visual playback. */
-  async bestLine(useStart = false) {
-    const fen = useStart ? this.startFen : this.chess.fen();
-    if (!useStart && this.hintBest?.pv?.length) return { fen, pv: this.hintBest.pv };
-    try {
-      const res = await Engine.shared().analyse(fen, { depth: 11 });
-      const pv = res.lines[0]?.pv || (res.bestmove ? [res.bestmove] : []);
-      return pv.length ? { fen, pv } : null;
-    } catch {
-      return null;
-    }
-  }
-
-  giveUp() {
-    if (this.ended) return;
-    this.epoch++;
-    Engine.shared().stop();
-    this._finish(false, 'You gave up on this one.');
-  }
-
-  destroy() {
-    this.dead = true;
-    this.epoch++;
-    try { Engine.shared().stop(); } catch { /* engine never started */ }
-    if (this.board) { this.board.onMove = null; }
-  }
-}
 
 // ------------------------------------------------------------------ lesson player ---
 
@@ -434,33 +168,19 @@ async function renderLesson(root, { id }, query = {}) {
   const panel = h('div', { class: 'lesson-panel' }, coachRow, extra, actions);
   const screen = h('div', { class: 'screen lesson-screen' });
   const board = new Board(boardEl, { fen: starts[0], interactive: 'none', ...boardSettings() });
+  // An exercise in progress says how a planned move is played on the board: {canCommit, commitColor, onCommit}.
+  let exercise = null;
+  let pauseDemo = null;
   const plan = createPlanMode({
     board,
     screenEl: screen,
+    onEnter: () => pauseDemo?.(),
     onChange: (on) => { planBtn.classList.toggle('plan-active', on); },
-    getState: () => {
-      if (finished) return null;
-      const canPlay = !!(board.onMove && board._interactive && board._interactive !== 'none');
-      const commitColor = board._interactive === 'white' ? 'w' : board._interactive === 'black' ? 'b' : null;
-      const savedOnMove = board.onMove;
-      return {
-        fen: board.fen,
-        lastMove: board._lastMove ? [...board._lastMove] : null,
-        interactive: board._interactive,
-        onMove: savedOnMove,
-        canCommit: canPlay,
-        commitColor,
-        onCommit: (mv) => {
-          if (savedOnMove) {
-            const played = board.playMove({ from: mv.from, to: mv.to, promotion: mv.promotion }, { animate: true });
-            if (played) savedOnMove(mv);
-          }
-        },
-      };
-    },
+    getState: () => (finished || play ? null : { fen: board.fen, lastMove: board._lastMove, ...exercise?.() }),
   });
   planBtn.onclick = () => plan.toggle();
-  const stage = h('div', { class: 'lesson-stage' }, progress, plan.barEl, h('div', { class: 'lesson-board-wrap' }, boardEl), panel);
+  const gameHost = h('div', { class: 'lesson-game', hidden: true });
+  const stage = h('div', { class: 'lesson-stage' }, progress, h('div', { class: 'lesson-board-wrap' }, boardEl), plan.el, panel, gameHost);
   screen.append(header, stage);
   root.append(screen);
 
@@ -469,7 +189,7 @@ async function renderLesson(root, { id }, query = {}) {
   const stats = { mistakes: 0, hints: 0, showMe: 0, t0: Date.now() };
   let idx = 0;
   let token = 0;
-  let play = null;
+  let play = null; // cleanup of the game an exercise is played out on
   let finished = false;
   const timers = new Set();
   const later = (fn, ms) => { const t = setTimeout(() => { timers.delete(t); fn(); }, ms); timers.add(t); return t; };
@@ -502,11 +222,19 @@ async function renderLesson(root, { id }, query = {}) {
 
   function teardownStep() {
     token++;
-    if (plan.active) plan.exit({ restoreBoard: false });
+    exercise = null;
+    pauseDemo = null;
+    if (plan.active) plan.exit();
     for (const t of timers) clearTimeout(t);
     timers.clear();
-    if (play) { play.destroy(); play = null; }
-    try { Engine.shared().stop(); } catch { /* not started */ }
+    if (play) {
+      play();
+      play = null;
+      gameHost.replaceChildren();
+      gameHost.hidden = true;
+      stage.classList.remove('playing');
+      planBtn.hidden = speakerBtn.hidden = false;
+    }
     board.onMove = null;
     board.onSquareTap = null;
     board.setInteractive('none');
@@ -587,6 +315,7 @@ async function renderLesson(root, { id }, query = {}) {
         return note;
       };
       const stopAuto = () => { autoSeq++; playing = false; playB.replaceChildren(icon('play', 20)); };
+      pauseDemo = stopAuto;
       const alive = (my) => my === autoSeq && tk === token;
       const autoplay = async (fromStart) => {
         const my = ++autoSeq;
@@ -638,6 +367,11 @@ async function renderLesson(root, { id }, query = {}) {
       setActions(hintB, showB);
       say(step.say || 'Find the best move.');
       board.setInteractive(student);
+      exercise = () => ({
+        canCommit: board.interactive !== 'none' && board.fen === curFen,
+        commitColor: student === 'white' ? 'w' : 'b',
+        onCommit: (m) => { if (board.playMove(m)) board.onMove(m); },
+      });
       board.onMove = ({ from, to, promotion }) => {
         if (tk !== token) return false;
         const c = new Chess(curFen);
@@ -810,45 +544,35 @@ async function renderLesson(root, { id }, query = {}) {
       };
     },
 
-    play(step, fen, tk) {
+    /** Play it out: the bot game screen takes the place of the lesson board until the student moves on. */
+    play(step, fen) {
       const goal = step.goal || 'win';
-      const info = h('div', { class: 'lesson-play-info' });
-      extra.append(info);
-      const intro = step.say || `${GOAL_LABEL[goal] || 'Play it out'}.`;
-      const playing = () => setActions(
-        btn([icon('lightbulb', 18), 'Hint'], async () => { const hnt = await play?.hint(); if (hnt) { stats.hints++; say(hnt.text); } }),
-        btn([icon('refresh', 18), 'Restart'], () => { stats.mistakes++; begin(); }),
-        btn([icon('flag', 18), 'Give up'], () => play?.giveUp(), 'ghost'),
-      );
-      const begin = () => {
-        if (play) play.destroy();
-        say(intro);
-        playing();
-        play = new PlaySession({
-          board, fen, goal, maxMoves: step.maxMoves, engine: step.engine,
-          onStatus: ({ moves, maxMoves, thinking }) => {
-            if (tk !== token) return;
-            info.replaceChildren(
-              h('span', { class: 'pill lesson-goal' }, GOAL_LABEL[goal] || goal),
-              h('span', { class: 'muted' }, `Move ${Math.min(moves + 1, maxMoves)} of ${maxMoves}`),
-              ...(thinking ? [h('span', { class: 'lesson-thinking' }, 'Thinking…')] : []));
+      const next = () => goStep(idx + 1);
+      stage.classList.add('playing');
+      planBtn.hidden = speakerBtn.hidden = true; // the game has its own
+      gameHost.hidden = false;
+      let result = {};
+      play = mountGame(gameHost, {
+        fen,
+        embedded: true,
+        goal: {
+          type: goal,
+          maxMoves: step.maxMoves || 40,
+          engine: step.engine,
+          title: lesson.title,
+          intro: step.say || `${GOAL_LABEL[goal] || 'Play it out'}.`,
+          onHint: () => { stats.hints++; },
+          onRestart: () => { stats.mistakes++; },
+          onEnd: (r) => {
+            result = r;
+            return r.ok ? step.ok || 'Great technique.' : step.no || 'Let us try that again.';
           },
-          onEnd: ({ ok, reason }) => {
-            if (tk !== token) return;
-            if (ok) {
-              say(`${reason} ${step.ok || 'Goal achieved — great technique.'}`, { kind: 'good' });
-              setActions(nextBtn(idx === steps.length - 1 ? 'Finish' : 'Continue'));
-            } else {
-              stats.mistakes++;
-              say(`${reason} ${step.no || 'Let us try that again.'}`, { kind: 'bad' });
-              setActions(btn([icon('refresh', 18), 'Try again'], () => begin(), 'primary'),
-                btn('Skip', () => { stats.showMe++; goStep(idx + 1); }, 'ghost'));
-            }
+          next: {
+            get label() { return !result.ok ? 'Skip' : idx === steps.length - 1 ? 'Finish' : 'Continue'; },
+            run: () => { if (!result.ok) stats.showMe++; next(); },
           },
-        });
-        play.start();
-      };
-      begin();
+        },
+      });
     },
   };
 

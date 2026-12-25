@@ -1,11 +1,9 @@
 // /js/board.js — interactive chess board (chess.com-style), vanilla ES module, no build step.
 import { Chess } from '/js/vendor/chess.js';
-import { h } from '/js/ui.js';
-import { CLASSIFICATIONS } from '/js/ui.js';
+import { h, pieceUrl, CLASSIFICATIONS } from '/js/ui.js';
 
 export const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 
-const PIECE_DIR = '/img/pieces/cburnett/';
 const PROMO_ORDER = ['q', 'n', 'r', 'b'];
 
 function parseFenBoard(fen) {
@@ -80,6 +78,8 @@ export class Board {
     this._hoverSquare = null;
     this._dragRect = null;
     this._dropVisual = null; // { to, el, px, py } when user just dropped a piece onto `to`
+    this._overlay = null;
+    this._onPosition = null;
 
     this._onPointerDown = this._onPointerDown.bind(this);
     this.resize = this.resize.bind(this);
@@ -211,7 +211,7 @@ export class Board {
   _createPieceEl(code) {
     const el = h('div', { class: 'piece' });
     el.style.width = el.style.height = this.squareSize + 'px';
-    el.style.backgroundImage = `url(${PIECE_DIR}${code}.svg)`;
+    el.style.backgroundImage = `url(${pieceUrl(code)})`;
     el.dataset.code = code;
     this.piecesLayer.appendChild(el);
     return el;
@@ -219,7 +219,7 @@ export class Board {
 
   _syncElImage(el, code) {
     if (el.dataset.code === code) return;
-    el.style.backgroundImage = `url(${PIECE_DIR}${code}.svg)`;
+    el.style.backgroundImage = `url(${pieceUrl(code)})`;
     el.dataset.code = code;
   }
 
@@ -429,6 +429,16 @@ export class Board {
   setOrientation(color) {
     this._orientation = color;
     this.layout();
+    this._overlay?.setOrientation(color);
+  }
+
+  /**
+   * Plan mode lays a scratch board over this one. This board keeps working underneath: the overlay follows
+   * its orientation, and onPosition runs whenever its position changes. Call with null to take it off.
+   */
+  setOverlay(board, onPosition = null) {
+    this._overlay = board;
+    this._onPosition = onPosition;
   }
 
   flip() {
@@ -637,6 +647,7 @@ export class Board {
     this._renderMarksLayer();
     this._renderLegalDots();
     this._renderBadge();
+    this._onPosition?.();
   }
 
   _selectSquare(square) {
@@ -820,7 +831,7 @@ export class Board {
         style: {
           transform: `translate3d(${colX}px,${y}px,0)`,
           width: this.squareSize + 'px', height: this.squareSize + 'px',
-          backgroundImage: `url(${PIECE_DIR}${code}.svg)`,
+          backgroundImage: `url(${pieceUrl(code)})`,
         },
         onclick: (e) => { e.stopPropagation(); cleanup(); onChoose(p); },
       });

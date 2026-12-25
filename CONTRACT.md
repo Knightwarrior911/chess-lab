@@ -36,7 +36,7 @@ Classification badge glyphs: brilliant `!!`, great `!`, best `★`, excellent `�
 | Lessons content (4 owners by unit range) | `public/data/lessons/<lessonId>.json`, `public/data/lessons/units/<unitId>.json` |
 | Openings content (2 owners) | `public/data/openings/courses/<courseId>.json` |
 | Shell (wave 2) | `public/index.html`, `public/js/main.js`, `public/js/router.js`, `public/js/screens/home.js`, `public/js/screens/me.js`, `public/css/screens/shell.css`, `public/css/screens/phone.css` (phones only, loaded last), `public/data/tips.json` |
-| Play (wave 2) | `public/js/screens/bots.js`, `public/js/screens/game.js`, `public/js/screens/review.js`, `public/js/screens/analysis.js`, `public/css/screens/play.css` |
+| Play (wave 2) | `public/js/screens/bots.js`, `public/js/screens/game.js`, `public/js/screens/review.js`, `public/js/screens/analysis.js`, `public/js/plan.js`, `public/js/controls.js`, `public/js/goal.js`, `public/css/screens/play.css` |
 | Coach (wave 2) | `public/js/screens/coach.js`, `public/js/screens/lesson.js`, `public/js/screens/masters.js`, `public/css/screens/coach.css`, `public/data/drills.json` |
 | Puzzles (wave 2) | `public/js/screens/puzzles.js`, `public/js/glicko.js`, `public/css/screens/puzzles.css` |
 | Openings (wave 2) | `public/js/screens/openings.js`, `public/css/screens/openings.css` |
@@ -56,6 +56,8 @@ export function avatar(src, size=40) → Node
 export function badge(kind) → Node   // move-classification pill with glyph + color
 export function progressRing(pct, size) → Node
 export function icon(name) → SVG Node  // inline-SVG icon set: home, coach, bot, puzzle, book, user, back, flip, hint, undo, redo, play, pause, settings, star, flame, trophy, clock, check, close, chevron, mic, volume, volume-off, lightbulb, analysis, share, search, lock, refresh, flag, handshake, first, prev, next, last
+export function pieceUrl(code) → '/img/pieces/cburnett/wK.svg'   // the only place that knows where the pieces are
+export function sideKing(side) → Node                            // king(s) for a 'white' | 'black' | 'random' colour choice
 export const CLASSIFICATIONS  // { brilliant:{label:'Brilliant', glyph:'!!', color:'var(--c-brilliant)'}, great, best, excellent, good, book, inaccuracy, mistake, miss, blunder }
 ```
 CSS component classes in app.css: `.btn` `.btn-primary` (chess.com green, chunky bottom border) `.btn-secondary` `.btn-ghost` `.card` `.list` `.list-item` `.chip` `.chip.active` `.screen` `.screen-header` (back button + title) `.tabbar` `.pill` `.muted` `.grid-2` `.stat` `.eval-bar` `.move-list` `.player-strip` `.coach-bubble`.
@@ -85,7 +87,27 @@ export class Board {
 }
 export const START_FEN
 ```
-Pieces: cburnett SVG set at `/img/pieces/cburnett/{wK,wQ,wR,wB,wN,wP,bK,...}.svg`. Tap-to-move and drag-to-move both supported; promotion picker overlay (unless autoQueen). Coordinates inside edge squares like chess.com.
+`setOverlay(board, onPosition)` stacks a second board on top (plan mode); it follows the orientation, and `onPosition` fires when the board underneath changes.
+Pieces: one set for the whole app (cburnett, identical to Lichess), at `/img/pieces/cburnett/{wK,wQ,wR,wB,wN,wP,bK,...}.svg`; always build the address with `pieceUrl(code)`. Tap-to-move and drag-to-move both supported; promotion picker overlay (unless autoQueen). Coordinates inside edge squares like chess.com.
+
+### Playing screens: `/js/controls.js`, `/js/plan.js`, `/js/goal.js` (Play)
+Every playing mode offers the same things in the same place. Build new modes from these, never a private copy.
+```js
+// controls.js
+export function playBar({plan, options, hint, takeback, back, forward}) → {el, sync({hint, takeback, back, forward, hintLabel})}   // plan = createPlanMode(); leave a handler out to drop that button
+export function showVerdict(card, {kind, title, san, text, note, actions})   // the card after a move: badge, reason, Show better / Show why / Take back
+export function optionsSheet({buttons, flip, toggles, meta})                 // the Options sheet
+export function renderMoveList(...) ; export function moveTrail({board, canBrowse, onView})   // move list; list plus back/forward through what was played
+// plan.js
+export function createPlanMode({board, screenEl, backLabel, getState, onEnter, onExit, onChange}) → {el, enter, exit({playFirst}), toggle, step, reset, active, plies, cursor, fen, destroy}
+   // getState() → {fen, lastMove, canCommit?, commitColor?, onCommit?(move)}
+export function createCoachLinePlayer(...)                                   // a demonstrated line, with Pause / Replay / Back
+// goal.js — rules for playing a position out to 'mate' | 'win' | 'draw' | 'promote'
+export const GOAL_LABEL ; export function goalAtGameEnd / goalAfterStudent / goalAfterReply → {ok, ...} | null
+```
+- Plan mode has its **own board laid over the live one**. It never moves, locks or restores the live board, so it can open at any moment (opponent thinking, hint loading, after the end) and leaving it cannot freeze anything. A planned move is played only if the position is still the one it was planned on.
+- Plan and demonstrations open under the board, in place of the text and buttons there. The board never moves or resizes.
+- Exceptions on purpose: Puzzle Rush has no help; opening practice and master games have no Takeback (nothing is on the board to take back); puzzles have no evaluation bar or arrows (they would give the answer away); the analysis board has no Plan (it already moves both sides freely).
 
 ### `/js/sound.js` (BoardUI)
 `export const sound = { play(kind), setEnabled(bool), unlock() }` kinds: `move capture check castle promote start end illegal correct wrong notify tick`. Synthesised with WebAudio (no copyrighted samples). `export function soundForMove(chessJsMove, inCheckAfter)` → kind.
@@ -114,6 +136,7 @@ export function searchBudget(kind /* 'live'|'move'|'review'|'hint'|'analysis' */
 - `human: true, elo` (every bot below 2000, the coach below 2000, all `human` category bots): `/js/human.js` `humanMove()`. One multi-line search records each root move's score per depth; the bot plays what a player of that `elo` would have seen (calculation depth, misjudgement, occasional lapse). `safe` in `LEVELS` is the depth every candidate is always checked to: a move seen to lose more than 1.3 pawns there is never played (fractions blend two depths; 0 = no check). A root move that leaves the listed lines is worth at most the worst line still listed, never its earlier score. Judge changes by blunder rate next to real players of the same rating, not by match results alone plus its `traits` (`attack`, `trade`, `quiet`, `pawns`, `queen`, about -1.5…1.5). `speed` scales thinking time. `resigns: true` lets it resign when about a queen down after move 20. A mate in one is always played.
 - `bot.repertoire` (`{white: ["d4 d5 Bf4"], black: [...]}`, canonical SAN) is followed before the book while the game matches a line. `botMove` returns `{uci, san, from, to, promotion, source, thinkMs?, resign?}`.
 - `full: true` → full strength, `movetime` (default 1000).
+- `depth: n` → full strength, fixed depth (the opponent in drills and lesson exercises).
 - `thinkMs: [min, max]` artificial delay range (applied by caller UI, not engine.js).
 - `bot.book = {type: 'explorer'|'legend'|'none', id?, depth: plies, minGames}`: while `plyCount < depth`, choose a book move weighted by game count (legend book first, then explorer), ignoring moves with fewer than `minGames` games; fall back to engine when out of book.
 
@@ -144,8 +167,9 @@ export function quietPurpose(fen, move, pv, prev?) → {tag, text} | null
 export function quietDamage(fen, move, replyPv) → {tag, text} | null
 export function plans(fen, color) → [{score, tag, text}]
 // explain.js — words
-export function explainMove({ fenBefore, uci, kind, best, evalBefore, evalAfter, color, replyPv, secondBest, prev }) → { text, short, arrows, marks, tag, cause, lesson }
+export function explainMove({ fenBefore, uci, kind, best, evalBefore, evalAfter, color, replyPv, secondBest, prev }) → { text, short, arrows, marks, tag, cause, lesson, fault }
    // prev = the move before, {to, captured}. cause = key of HABITS (bad moves only), lesson = its tip
+   // fault = what is wrong with the move without naming the better one (use it wherever the student may try again)
 export const HABITS                                              // cause → {name, tip}
 export function threats(fen, line?) → { text, arrows, marks, threatUci, pv }   // line = engine {pv, score} for the null-move position; static scan without it
 export function describePosition(fen, score?, {color, student, best}?) → { text, items: [{label, value}], plans }

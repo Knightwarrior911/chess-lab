@@ -167,10 +167,13 @@
 .op-ctl-main .icon { fill: currentColor; }
 .op-ctl-wide { flex-direction: column; gap: 2px; font-size: 11px; line-height: 1.1; color: var(--text-2); white-space: nowrap; }
 .op-ctl-wide span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.op-play > .play-demo-bar { margin: 4px 10px 0; max-width: calc(100% - 20px); flex-shrink: 0; }
-.planning .op-board { width: min(100%, calc(100dvh - 425px)); }
-.demoing .op-board .board { box-shadow: 0 0 0 2.5px var(--green), 0 8px 20px rgba(95, 154, 62, .22); border-radius: 4px; }
-.demoing-bad .op-board .board { box-shadow: 0 0 0 2.5px var(--c-blunder), 0 8px 20px rgba(220, 53, 34, .22); }
+@media (orientation: portrait) {
+  .op-play:has(> .play-moves) > .op-board-wrap { max-width: min(100%, 620px, calc(100dvh - 375px)); }
+}
+.op-play > .play-moves { flex-shrink: 0; margin: 0; border-bottom: 1px solid var(--line); }
+.op-play > :is(.op-panel, .play-demo-bar, .play-plan-banner) { order: 1; } /* the move list goes right under the board */
+.op-play > :is(.play-bar, .op-controls) { order: 2; }
+.op-end-actions .btn-sm { white-space: nowrap; }
 .op-status { flex-shrink: 0; display: flex; align-items: center; gap: 10px; padding: 8px 14px; background: var(--panel); border-bottom: 1px solid var(--line); min-height: 48px; }
 .op-status-main { flex: 1; min-width: 0; }
 .op-status-title { font-weight: 800; font-size: 14.5px; }
@@ -285,10 +288,11 @@
     grid-template-rows: auto auto 1fr auto;
     height: 100%;
   }
-  .op-play > *:first-child { grid-column: 2; grid-row: 1; }
-  .op-play > .op-strip { grid-column: 2; grid-row: 2; }
-  .op-play > .op-panel { grid-column: 2; grid-row: 3; min-height: 0; }
-  .op-play > .op-controls { grid-column: 2; grid-row: 4; }
+  .op-play > :is(.op-strip, .op-status, .op-spar-banner) { grid-column: 2; grid-row: 1; }
+  .op-play > .play-moves { grid-column: 2; grid-row: 2; }
+  .op-play > :is(.op-panel, .play-demo-bar, .play-plan-banner) { grid-column: 2; grid-row: 3; min-height: 0; }
+  .op-play > :is(.play-demo-bar, .play-plan-banner) { align-self: start; }
+  .op-play > :is(.op-controls, .play-bar) { grid-column: 2; grid-row: 4; }
   .op-play > .op-board-wrap {
     grid-column: 1;
     grid-row: 1 / 5;

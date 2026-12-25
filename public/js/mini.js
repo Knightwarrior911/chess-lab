@@ -1,9 +1,7 @@
 // Static mini board thumbnail (no interaction) and an SVG sparkline/line chart, shared by list screens.
-import { h, svg } from '/js/ui.js';
+import { h, svg, pieceUrl } from '/js/ui.js';
 
-const PIECE = { p: 'P', n: 'N', b: 'B', r: 'R', q: 'Q', k: 'K' };
-
-/** miniBoard(fen, {orientation, size}) → element (CSS grid of 64 squares with piece backgrounds). */
+/** miniBoard(fen, {orientation, size, lastMove}) → element (CSS grid of 64 squares with piece backgrounds). `size: null` leaves the size to CSS. */
 export function miniBoard(fen, { orientation = 'white', size = 92, lastMove = null } = {}) {
   const rows = (fen || '').split(' ')[0].split('/');
   const cells = [];
@@ -26,11 +24,11 @@ export function miniBoard(fen, { orientation = 'white', size = 92, lastMove = nu
     const light = (r + c) % 2 === 0;
     const hl = lastMove && (lastMove[0] === name || lastMove[1] === name);
     const style = {};
-    if (p) style.backgroundImage = `url(/img/pieces/cburnett/${p === p.toUpperCase() ? 'w' : 'b'}${PIECE[p.toLowerCase()]}.svg)`;
+    if (p) style.backgroundImage = `url(${pieceUrl((p === p.toUpperCase() ? 'w' : 'b') + p.toUpperCase())})`;
     if (hl) style.backgroundColor = light ? 'var(--hl-light)' : 'var(--hl-dark)';
     squares.push(h('div', { class: light ? 'l' : 'd', style }));
   }
-  return h('div', { class: 'mini-board', style: { width: size + 'px', height: size + 'px' } }, squares);
+  return h('div', { class: 'mini-board', style: size ? { width: size + 'px', height: size + 'px' } : {} }, squares);
 }
 
 /** sparkline(values, {width, height}) → svg element. */

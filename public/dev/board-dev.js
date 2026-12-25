@@ -1,7 +1,7 @@
 // /dev/board-dev.js — manual QA harness for board.js / sound.js / ui.js / app.css.
 import { Chess } from '/js/vendor/chess.js';
 import { Board, START_FEN } from '/js/board.js';
-import { h, toast, sheet, confirmDialog, toggle, avatar, CLASSIFICATIONS } from '/js/ui.js';
+import { h, toast, sheet, confirmDialog, toggle, avatar, pieceUrl, CLASSIFICATIONS } from '/js/ui.js';
 import { sound, soundForMove } from '/js/sound.js';
 
 function $(id) { return document.getElementById(id); }
@@ -203,7 +203,7 @@ renderMoveList(sampleMoves.length - 1);
 function renderPlayerStrip(host, { name, rating, captured, clock }) {
   host.innerHTML = '';
   const capturedEl = h('div', { class: 'player-strip-captured' },
-    captured.map((code) => h('img', { src: `/img/pieces/cburnett/${code}.svg`, alt: '' })),
+    captured.map((code) => h('img', { src: pieceUrl(code), alt: '' })),
     captured.length ? h('span', { class: 'player-strip-diff' }, `+${captured.length}`) : null,
   );
   host.appendChild(h('div', { class: 'player-strip' },

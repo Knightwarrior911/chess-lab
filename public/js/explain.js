@@ -402,7 +402,8 @@ const SHORT = { best: 'Best', excellent: 'Excellent', good: 'Good', book: 'Book'
  * replyPv (optional): engine best line from the position AFTER the played move (opponent to move) —
  * used to explain why a bad move fails. secondBest (optional): score of the second-best move before.
  * prev (optional): the opponent's move before this one, {to, captured}, so recaptures are called recaptures.
- * → { text, short, arrows, marks, tag, cause, lesson }: cause/lesson (keys and tips of HABITS) only for bad moves.
+ * → { text, short, arrows, marks, tag, cause, lesson, fault }: cause/lesson (keys and tips of HABITS) and fault only
+ * for bad moves. fault says what is wrong with the move without naming the better one, for a student about to retry.
  */
 export function explainMove({ fenBefore, uci, kind, best, evalBefore, evalAfter, color, replyPv, secondBest, prev = null }) {
   const played = tryMove(new Chess(fenBefore), uci);
@@ -418,6 +419,7 @@ export function explainMove({ fenBefore, uci, kind, best, evalBefore, evalAfter,
   const marks = [];
   const parts = [];
   let cause = null;
+  let fault = null;
 
   const reason = bad ? null : goodMoveReason(fenBefore, played, isBest ? best.pv : [uci, ...(replyPv || [])], isBest ? evalBefore : evalAfter, prev);
   const bestReason = bestObj && !isBest ? goodMoveReason(fenBefore, bestObj, best.pv || [best.uci], evalBefore, prev) : null;
@@ -455,11 +457,13 @@ export function explainMove({ fenBefore, uci, kind, best, evalBefore, evalAfter,
         `The trouble with ${san} is that ${why.text}.`,
       ], seed + 'w'));
       showBest();
+      fault = why.saidBest ? `${san} loses nothing by force, but it lets a much stronger move go by.` : parts.join(' ');
       if (!why.saidBest) parts.push(bestPhrase());
       break;
     }
     case 'miss': {
       cause = 'missed';
+      fault = `${san} lets a big chance go by. There is a much stronger move.`;
       const mate = moverMate(evalBefore, moverColor);
       if (mate != null && mate > 0 && bestSan) {
         parts.push(mate === 1
@@ -529,7 +533,7 @@ export function explainMove({ fenBefore, uci, kind, best, evalBefore, evalAfter,
   if (played.san.endsWith('#') && !parts.join(' ').includes('checkmate')) parts.push("And that's checkmate — game over!");
   return {
     text: capitalize(parts.filter(Boolean).join(' ').replace(/\s+/g, ' ').trim()),
-    short: SHORT[kind] || kind, arrows, marks, tag: reason?.tag || bestReason?.tag || null, cause, lesson: cause ? HABITS[cause].tip : null,
+    short: SHORT[kind] || kind, arrows, marks, tag: reason?.tag || bestReason?.tag || null, cause, lesson: cause ? HABITS[cause].tip : null, fault,
   };
 }
 

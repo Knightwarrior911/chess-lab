@@ -4,12 +4,13 @@
 // games to the local Game Archive for immediate Game Review with Coach Elias.
 import { Chess } from '/js/vendor/chess.js';
 import { Board, START_FEN } from '/js/board.js';
-import { h, icon, avatar, toast, sheet, confirmDialog, toggle } from '/js/ui.js';
+import { h, icon, avatar, toast, sheet, confirmDialog, toggle, sideKing } from '/js/ui.js';
+import { playBar, optionsSheet, renderMoveList } from '/js/controls.js';
 import { store } from '/js/store.js';
 import { sound, soundForMove } from '/js/sound.js';
 import { navigate, back, frame, buildPath } from '/js/router.js';
 import {
-  boardSettings, capturedRow, renderMoveList, setKids, copyText, colorName,
+  boardSettings, capturedRow, setKids, copyText, colorName,
 } from '/js/screens/game.js';
 import { pgnOf } from '/js/screens/me.js';
 import { createPlanMode } from '/js/plan.js';
@@ -238,7 +239,6 @@ async function renderLobby(root, params, query = {}) {
   nameInput.addEventListener('input', () => { name = nameInput.value; });
 
   const colorOpts = ['white', 'random', 'black'];
-  const king = (c) => h('span', { class: `setup-king ${c}`, style: c === 'random' ? null : { backgroundImage: `url(/img/pieces/cburnett/${c === 'white' ? 'w' : 'b'}K.svg)` } });
   const colorBtns = colorOpts.map((c) => h('button', {
     class: `setup-color${color === c ? ' active' : ''}`,
     type: 'button',
@@ -246,7 +246,7 @@ async function renderLobby(root, params, query = {}) {
       color = c;
       colorBtns.forEach((b, i) => b.classList.toggle('active', colorOpts[i] === c));
     },
-  }, king(c), c[0].toUpperCase() + c.slice(1)));
+  }, sideKing(c), c[0].toUpperCase() + c.slice(1)));
 
   const tcChips = TCS.map((t) => h('button', {
     class: `chip${tc === t.id ? ' active' : ''}`,
@@ -369,12 +369,11 @@ async function renderRoom(root, params) {
   // Layout
   const titleEl = h('div', { class: 'play-title-main' }, 'Play a Friend');
   const subEl = h('div', { class: 'play-title-sub' }, `Room ${fmtCode(code)}`);
-  const planHeadBtn = h('button', { class: 'screen-header-btn', 'aria-label': 'Plan moves', title: 'Plan mode' }, icon('compass', 20));
   const flipBtn = h('button', { class: 'screen-header-btn', 'aria-label': 'Flip board' }, icon('flip', 20));
   const header = h('header', { class: 'screen-header' },
     h('button', { class: 'screen-header-back', 'aria-label': 'Back', onclick: () => leaveRoom() }, icon('back')),
     h('div', { class: 'screen-header-title play-title' }, titleEl, subEl),
-    h('div', { class: 'screen-header-right' }, planHeadBtn, flipBtn));
+    h('div', { class: 'screen-header-right' }, flipBtn));
 
   const waitPanel = h('div', { class: 'mp-wait-panel', hidden: true });
   const bannerEl = h('div', { class: 'mp-offer-banner', hidden: true });
@@ -383,7 +382,6 @@ async function renderRoom(root, params) {
   const boardEl = h('div', { class: 'play-board' });
   const moveListEl = h('div', { class: 'move-list play-moves' });
   const overInline = h('div', { class: 'play-feedback', hidden: true });
-  const barEl = h('div', { class: 'play-bar' });
   const screenEl = h('div', { class: 'screen play-screen mp-screen' });
 
   const board = new Board(boardEl, {
@@ -394,7 +392,7 @@ async function renderRoom(root, params) {
     onMove: (m) => tryCommitLocalMove(m, { animateBoard: false }),
     onSquareTap: () => {
       // Never let a player feel stuck because they accidentally tapped an earlier move in the move list!
-      if (!plan.active && room && room.status === 'playing' && room.turn === myColor && viewPly < plies.length && !sendingMove) {
+      if (room && room.status === 'playing' && room.turn === myColor && viewPly < plies.length && !sendingMove) {
         browse(plies.length);
         toast('Returned to live position — your turn', { kind: 'info' });
       }
@@ -404,30 +402,8 @@ async function renderRoom(root, params) {
   const plan = createPlanMode({
     board,
     screenEl,
-    onChange: (on) => {
-      planHeadBtn.classList.toggle('plan-active', on);
-      renderBar();
-    },
-    onExit: ({ committed } = {}) => {
-      // CRITICAL: If opponent moved (or game ended/changed) while in Plan Mode, plan.js restored
-      // the pre-plan baseFen and savedInteractive='none'. Always re-sync to the live room state!
-      if (dead || !room) return;
-      if (!committed || !sendingMove) {
-        const targetFen = fens[viewPly] || START_FEN;
-        const lp = plies[viewPly - 1];
-        if (board.fen !== targetFen) {
-          board.setPosition(targetFen, { animate: true, lastMove: lp ? [lp.from, lp.to] : null });
-        } else if (lp) {
-          board.setLastMove(lp.from, lp.to);
-        }
-        updateHeader();
-        updateInteractive();
-        renderStrips();
-        renderMoves();
-        renderWaitAndBanners();
-        renderBar();
-      }
-    },
+    backLabel: 'Back to game',
+    onChange: () => renderBar(),
     getState: () => {
       if (!room || room.status === 'waiting') return null;
       const isLive = viewPly === plies.length;
@@ -436,8 +412,6 @@ async function renderRoom(root, params) {
       return {
         fen: fens[viewPly] || START_FEN,
         lastMove: lp ? [lp.from, lp.to] : null,
-        interactive: myTurn ? (myColor === 'w' ? 'white' : 'black') : 'none',
-        onMove: (m) => tryCommitLocalMove(m, { animateBoard: false }),
         canCommit: myTurn,
         commitColor: myColor,
         onCommit: (mv) => tryCommitLocalMove(mv, { animateBoard: true }),
@@ -445,21 +419,28 @@ async function renderRoom(root, params) {
     },
   });
 
-  planHeadBtn.onclick = () => {
-    if (!room || room.status === 'waiting') return;
-    plan.toggle();
-  };
-  flipBtn.onclick = () => { board.flip(); renderStrips(); };
+  const flip = () => { board.flip(); renderStrips(); };
+  flipBtn.onclick = flip;
+  const controls = playBar({
+    plan,
+    options: () => openOptions(),
+    takeback: () => sendAction({ type: 'takeback_offer' }),
+    back: () => browse(viewPly - 1),
+    forward: () => browse(viewPly + 1),
+  });
+  // Shown while looking back at earlier moves, so the way back to the current position is one tap.
+  const liveBtn = h('button', { class: 'play-bar-btn mp-live-btn', type: 'button', hidden: true, onclick: () => browse(plies.length) }, icon('last'), h('span', 'Live'));
+  controls.el.append(liveBtn);
 
   screenEl.append(
     header,
     waitPanel,
     bannerEl,
-    plan.barEl,
     h('div', { class: 'play-main' }, topStrip, h('div', { class: 'play-board-row' }, boardEl), botStrip),
     moveListEl,
     overInline,
-    barEl,
+    plan.el,
+    controls.el,
   );
   root.append(screenEl);
 
@@ -547,7 +528,6 @@ async function renderRoom(root, params) {
   }
 
   function updateInteractive() {
-    if (plan.active) return;
     const ok = !!(room && room.status === 'playing' && myColor && room.turn === myColor && viewPly === plies.length && !sendingMove);
     board.setInteractive(ok ? (myColor === 'w' ? 'white' : 'black') : 'none');
   }
@@ -565,7 +545,7 @@ async function renderRoom(root, params) {
     if (!room) return;
     const opp = myColor === 'w' ? room.black?.name : room.white?.name;
     titleEl.textContent = opp ? `vs ${opp}` : 'Play a Friend';
-    if (room.status === 'playing' && viewPly < plies.length && !plan.active) {
+    if (room.status === 'playing' && viewPly < plies.length) {
       subEl.textContent = room.turn === myColor
         ? `Viewing move ${Math.ceil(viewPly / 2)} · Your turn (tap board or Live)`
         : `Viewing move ${Math.ceil(viewPly / 2)} of ${Math.ceil(plies.length / 2)}`;
@@ -579,7 +559,6 @@ async function renderRoom(root, params) {
   }
 
   function browse(i) {
-    if (plan.active) plan.exit({ restoreBoard: false });
     i = Math.max(0, Math.min(plies.length, i));
     viewPly = i;
     const lp = plies[i - 1];
@@ -645,44 +624,29 @@ async function renderRoom(root, params) {
   }
 
   function renderBar() {
-    const mk = (ic, label, fn, cls = '', disabled = false) =>
-      h('button', { class: `play-bar-btn ${cls}`, onclick: fn, disabled }, icon(ic), h('span', label));
-    if (plan.active) {
-      setKids(barEl, mk('compass', 'Back to game', () => plan.exit(), 'plan-on'));
-      return;
-    }
-    const canAct = !!(room && room.status === 'playing' && myColor);
-    const liveBtn = viewPly < plies.length ? mk('last', 'Live', () => browse(plies.length), 'mp-live-btn') : null;
-    setKids(barEl,
-      mk('settings', 'Options', () => openOptions()),
-      mk('compass', 'Plan', () => plan.toggle(), '', !room || room.status === 'waiting'),
-      room?.allowTakebacks && canAct ? mk('undo', 'Takeback', () => sendAction({ type: 'takeback_offer' }), '', plies.length === 0) : null,
-      liveBtn || mk('prev', 'Back', () => browse(viewPly - 1), '', viewPly === 0),
-      mk('next', 'Forward', () => browse(viewPly + 1), '', viewPly >= plies.length),
-    );
+    controls.sync({
+      plan: !!room && room.status !== 'waiting',
+      takeback: !!(room?.allowTakebacks && room.status === 'playing' && myColor && plies.length),
+      back: viewPly > 0,
+      forward: viewPly < plies.length,
+    });
+    liveBtn.hidden = plan.active || viewPly >= plies.length;
   }
 
   function openOptions() {
     if (!room) return;
-    const actions = [];
-    if (room.status === 'playing' && myColor) {
-      actions.push({ label: 'Offer draw', kind: 'secondary', onClick: () => { s.close(); sendAction({ type: 'draw_offer' }); } });
-      if (room.allowTakebacks && plies.length > 0) {
-        actions.push({ label: 'Request takeback', kind: 'secondary', onClick: () => { s.close(); sendAction({ type: 'takeback_offer' }); } });
-      }
-      actions.push({
-        label: 'Resign', kind: 'danger',
-        onClick: async () => {
-          s.close();
-          if (await confirmDialog('Resign this game?', { ok: 'Resign' })) sendAction({ type: 'resign' });
+    const playing = room.status === 'playing' && !!myColor;
+    optionsSheet({
+      buttons: [
+        {
+          icon: 'flag', label: 'Resign', disabled: !playing,
+          run: async () => { if (await confirmDialog('Resign this game?', { ok: 'Resign' })) sendAction({ type: 'resign' }); },
         },
-      });
-    }
-    actions.push({ label: 'Share invite link', kind: 'secondary', onClick: () => { s.close(); shareInvite(code, saved?.name); } });
-    const s = sheet({
-      title: `Room ${fmtCode(code)}`,
-      body: h('div', { class: 'muted', style: { fontSize: '13.5px' } }, `${room.tc?.label || 'No clock'}${room.allowTakebacks ? ' · Friendly takebacks enabled' : ''}`),
-      actions,
+        { icon: 'handshake', label: 'Offer draw', disabled: !playing, run: () => sendAction({ type: 'draw_offer' }) },
+        { icon: 'share', label: 'Share invite', run: () => shareInvite(code, saved?.name) },
+      ],
+      flip,
+      meta: [`Room ${fmtCode(code)}`, room.tc?.label || 'No clock', room.allowTakebacks ? 'Takebacks allowed' : null].filter(Boolean).join(' · '),
     });
   }
 
@@ -895,14 +859,8 @@ async function renderRoom(root, params) {
       toast(`${opp || 'Your friend'} joined — game on!`, { kind: 'good' });
     }
 
-    if (plan.active) {
-      if (newLen > prevLen && !local) {
-        const last = plies[newLen - 1];
-        sound.play('notify');
-        toast(`${opp || 'Friend'} played ${last.san} — tap Back to see`, { kind: 'info' });
-      }
-      viewPly = newLen;
-    } else if (wasAtLive || initial || newLen !== prevLen) {
+    if (plan.active && newLen > prevLen && !local) toast(`${opp || 'Friend'} played ${plies[newLen - 1].san}`, { kind: 'info' });
+    if (wasAtLive || initial || newLen !== prevLen) {
       viewPly = newLen;
       const last = plies[newLen - 1];
       const targetFen = fens[viewPly];
@@ -924,7 +882,7 @@ async function renderRoom(root, params) {
       sound.play('end');
       clearInterval(clockTimer);
       clockTimer = null;
-      if (plan.active) plan.exit({ restoreBoard: true });
+      if (plan.active) plan.exit();
       if (!local && room.reason === 'resignation') {
         const won = (room.result === '1-0' && myColor === 'w') || (room.result === '0-1' && myColor === 'b');
         if (won) toast(`${opp || 'Opponent'} resigned — You won!`, { kind: 'good' });
