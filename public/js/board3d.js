@@ -15,12 +15,15 @@ const CABINET_OUT = FRAME_OUT + 0.012;      // 0.524 m outer stepped plinth
 
 const PROMO_ORDER = ['q', 'n', 'r', 'b'];
 
-// Singletons cached across screen navigations so opening any new game is instantaneous (0 ms).
+// Singletons cached across screen navigations so opening any new game is instantaneous (< 8 ms).
 let _threePromise = null;
 let _assetsPromise = null;
 let _cachedThree = null;
 let _cachedAssets = null;
 let _texCache = null;
+let _sharedMats = null;
+let _tileGeos = null;
+const _rendererPool = []; // up to 2 warm WebGLRenderer + PMREM slots (live board + Plan Mode)
 
 // 14° Telephoto Portrait Optics:
 // Pulling the camera far back with a long 14° lens eliminates extreme perspective distortion:
@@ -28,9 +31,9 @@ let _texCache = null;
 //   (~54° vs ~60°), so your own pieces show full standing silhouettes just like the opponent's!
 // - Eliminates trapezoid shrinkage, filling the canvas tightly with ZERO wasted brown void behind Rank 8!
 export const CAMERA_PRESETS = {
-  low:    { polar: 0.75, fov: 14, distMul: 0.96, lookZ: 0.008, aspectH: 0.76 },
-  seated: { polar: 0.64, fov: 14, distMul: 0.97, lookZ: 0.004, aspectH: 0.82 },
-  top:    { polar: 0.22, fov: 14, distMul: 0.98, lookZ: 0.0,   aspectH: 0.96 },
+  low:    { polar: 0.62, fov: 14, distMul: 0.96, lookZ: 0.005, aspectH: 1.0 },
+  seated: { polar: 0.48, fov: 14, distMul: 0.96, lookZ: 0.008, aspectH: 1.0 },
+  top:    { polar: 0.16, fov: 14, distMul: 0.97, lookZ: 0.0,   aspectH: 1.0 },
 };
 
 export function board3DAspectFor(angle = 'seated') {
@@ -216,6 +219,7 @@ export async function preload3D() {
     const THREE = await ensureThree();
     const assets = await ensureStauntonTemplates(THREE);
     getSharedAssets(THREE);
+    warmRendererPool(THREE, assets.templates, assets.cabinet);
     return { THREE, templates: assets.templates, cabinet: assets.cabinet };
   } catch {
     return null;
@@ -247,8 +251,8 @@ function vnoise2(x, y, px, py, seed) {
 }
 
 function fbmTile(u, v, fx, fy, seed) {
-  let sum = 0, amp = 0.54, norm = 0;
-  for (let o = 0; o < 4; o++) {
+  let sum = 0, amp = 0.56, norm = 0;
+  for (let o = 0; o < 3; o++) {
     const m = 1 << o;
     sum += vnoise2(u * fx * m, v * fy * m, fx * m, fy * m, seed + o * 17) * amp;
     norm += amp;
@@ -277,9 +281,9 @@ function makePhotorealWood(THREE, {
   earlyRgb, lateRgb, poreRgb, ringFreq = 9.0, warp = 1.65,
   poreStrength = 0.22, roughBase = 0.38, roughSpan = 0.22,
   normalStrength = 2.4, seed = 42, repeat = 1, vertical = false,
-  latheGrooves = 0,
+  latheGrooves = 0, size = 128,
 }) {
-  const N = 256; // 256x256 per-pixel FBM + Sobel RGB normals builds in ~18ms total & looks silky with anisotropy=4!
+  const N = size;
   const diffC = document.createElement('canvas');
   diffC.width = diffC.height = N;
   const dctx = diffC.getContext('2d');
@@ -419,7 +423,7 @@ function makeContactAOTexture(THREE) {
 }
 
 function makeCoordTexture(THREE, orientation = 'white') {
-  const w = 1024, h = 1024;
+  const w = 512, h = 512;
   const c = document.createElement('canvas');
   c.width = w;
   c.height = h;
@@ -511,16 +515,16 @@ function buildStudioEnv(THREE, renderer) {
 
 function getSharedAssets(THREE) {
   if (_texCache) return _texCache;
-  // Genuine FBM domain-warped hardwoods with tangent-space RGB normal maps!
+  // Calm satin maple & walnut board squares: authentic real wood grain with ZERO glaring streaks!
   const lightSq = makePhotorealWood(THREE, {
-    earlyRgb: [226, 198, 154], lateRgb: [186, 146, 98], poreRgb: [138, 100, 58],
-    ringFreq: 7.0, warp: 1.7, poreStrength: 0.20, roughBase: 0.44, roughSpan: 0.20,
-    normalStrength: 1.9, seed: 101,
+    earlyRgb: [226, 200, 158], lateRgb: [198, 166, 122], poreRgb: [164, 130, 88],
+    ringFreq: 5.5, warp: 1.4, poreStrength: 0.12, roughBase: 0.54, roughSpan: 0.12,
+    normalStrength: 1.0, seed: 101,
   });
   const darkSq = makePhotorealWood(THREE, {
-    earlyRgb: [122, 72, 42], lateRgb: [70, 36, 18], poreRgb: [34, 15, 7],
-    ringFreq: 8.5, warp: 2.0, poreStrength: 0.34, roughBase: 0.38, roughSpan: 0.24,
-    normalStrength: 2.5, seed: 202,
+    earlyRgb: [118, 72, 43], lateRgb: [92, 54, 31], poreRgb: [72, 40, 22],
+    ringFreq: 5.2, warp: 1.35, poreStrength: 0.14, roughBase: 0.58, roughSpan: 0.12,
+    normalStrength: 0.95, seed: 202,
   });
   const frameWood = makePhotorealWood(THREE, {
     earlyRgb: [82, 46, 26], lateRgb: [42, 21, 11], poreRgb: [20, 9, 4],
@@ -531,23 +535,307 @@ function getSharedAssets(THREE) {
   const boxwood = makePhotorealWood(THREE, {
     earlyRgb: [240, 214, 168], lateRgb: [184, 138, 82], poreRgb: [126, 84, 42],
     ringFreq: 9.0, warp: 1.5, poreStrength: 0.18, roughBase: 0.38, roughSpan: 0.18,
-    normalStrength: 1.8, seed: 404, vertical: true, latheGrooves: 0,
+    normalStrength: 1.8, seed: 404, vertical: true, latheGrooves: 0, size: 192,
   });
   // Authentic hand-oiled dark Indian Rosewood (deep dark espresso with subtle mahogany grain veins!)
   const rosewood = makePhotorealWood(THREE, {
     earlyRgb: [62, 28, 16], lateRgb: [22, 9, 5], poreRgb: [10, 4, 2],
     ringFreq: 9.5, warp: 1.7, poreStrength: 0.28, roughBase: 0.32, roughSpan: 0.18,
-    normalStrength: 2.1, seed: 505, vertical: true, latheGrooves: 0,
+    normalStrength: 2.1, seed: 505, vertical: true, latheGrooves: 0, size: 192,
   });
   // Subtle dark espresso pedestal surface so any tiny margin around the cabinet fades seamlessly
   const tableWood = makePhotorealWood(THREE, {
     earlyRgb: [34, 22, 15], lateRgb: [22, 14, 9], poreRgb: [12, 7, 4],
     ringFreq: 9.0, warp: 1.6, poreStrength: 0.22, roughBase: 0.78, roughSpan: 0.16,
-    normalStrength: 1.4, seed: 606, repeat: 5.5,
+    normalStrength: 1.4, seed: 606, repeat: 5.5, size: 128,
   });
   const aoTex = makeContactAOTexture(THREE);
-  _texCache = { lightSq, darkSq, frameWood, boxwood, rosewood, tableWood, aoTex };
+  const coordTexWhite = makeCoordTexture(THREE, 'white');
+  const coordTexBlack = makeCoordTexture(THREE, 'black');
+  _texCache = { lightSq, darkSq, frameWood, boxwood, rosewood, tableWood, aoTex, coordTexWhite, coordTexBlack };
   return _texCache;
+}
+
+function getMergedTileGeos(THREE) {
+  if (_tileGeos) return _tileGeos;
+  const base = new THREE.BoxGeometry(SQ - 0.0008, 0.0009, SQ - 0.0008);
+  const bPos = base.attributes.position.array;
+  const bNrm = base.attributes.normal.array;
+  const bUv = base.attributes.uv.array;
+  const bIdx = base.index.array;
+  const vCount = base.attributes.position.count;
+  const iCount = bIdx.length;
+
+  const buildSet = (wantLight) => {
+    const pos = new Float32Array(32 * vCount * 3);
+    const nrm = new Float32Array(32 * vCount * 3);
+    const uv = new Float32Array(32 * vCount * 2);
+    const idx = new Uint32Array(32 * iCount);
+    const rand = seededRand(wantLight ? 777 : 778);
+    let slot = 0;
+    for (let r = 0; r < 8; r++) {
+      for (let f = 0; f < 8; f++) {
+        if (((f + r) % 2 === 1) !== wantLight) continue;
+        const tx = (f - 3.5) * SQ;
+        const ty = -0.00045;
+        const tz = (3.5 - r) * SQ;
+        const ox = rand() * 0.62;
+        const oy = rand() * 0.62;
+        const scale = 0.28 + rand() * 0.14;
+        const vOff = slot * vCount;
+        for (let i = 0; i < vCount; i++) {
+          pos[(vOff + i) * 3]     = bPos[i * 3] + tx;
+          pos[(vOff + i) * 3 + 1] = bPos[i * 3 + 1] + ty;
+          pos[(vOff + i) * 3 + 2] = bPos[i * 3 + 2] + tz;
+          nrm[(vOff + i) * 3]     = bNrm[i * 3];
+          nrm[(vOff + i) * 3 + 1] = bNrm[i * 3 + 1];
+          nrm[(vOff + i) * 3 + 2] = bNrm[i * 3 + 2];
+          uv[(vOff + i) * 2]      = bUv[i * 2] * scale + ox;
+          uv[(vOff + i) * 2 + 1]  = bUv[i * 2 + 1] * scale + oy;
+        }
+        const iOff = slot * iCount;
+        for (let i = 0; i < iCount; i++) idx[iOff + i] = bIdx[i] + vOff;
+        slot++;
+      }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    g.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
+    g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    g.setIndex(new THREE.BufferAttribute(idx, 1));
+    return g;
+  };
+
+  _tileGeos = {
+    light: buildSet(true),
+    dark: buildSet(false),
+    aoGeo: new THREE.PlaneGeometry(SQ * 0.98, SQ * 0.98),
+    tableGeo: new THREE.PlaneGeometry(3.2, 3.2),
+    bedGeo: new THREE.PlaneGeometry(BOARD_SPAN + 0.001, BOARD_SPAN + 0.001),
+    coordGeo: new THREE.PlaneGeometry(FRAME_OUT, FRAME_OUT),
+  };
+  base.dispose();
+  return _tileGeos;
+}
+
+function getSharedMaterials(THREE) {
+  if (_sharedMats) return _sharedMats;
+  const tex = getSharedAssets(THREE);
+  _sharedMats = {
+    whiteWood: new THREE.MeshPhysicalMaterial({
+      color: 0xffffff, vertexColors: true,
+      map: tex.boxwood.map, normalMap: tex.boxwood.normalMap, normalScale: new THREE.Vector2(0.55, 0.55),
+      roughnessMap: tex.boxwood.roughnessMap, roughness: 0.96, metalness: 0.01,
+      clearcoat: 0.26, clearcoatRoughness: 0.34, envMapIntensity: 0.76,
+    }),
+    blackWood: new THREE.MeshPhysicalMaterial({
+      color: 0xffffff, vertexColors: true,
+      map: tex.rosewood.map, normalMap: tex.rosewood.normalMap, normalScale: new THREE.Vector2(0.62, 0.62),
+      roughnessMap: tex.rosewood.roughnessMap, roughness: 0.92, metalness: 0.02,
+      clearcoat: 0.42, clearcoatRoughness: 0.24, envMapIntensity: 1.02,
+    }),
+    felt: new THREE.MeshStandardMaterial({ color: 0x17482c, roughness: 0.96, metalness: 0.0, envMapIntensity: 0.30 }),
+    table: new THREE.MeshStandardMaterial({
+      map: tex.tableWood.map, normalMap: tex.tableWood.normalMap, normalScale: new THREE.Vector2(0.55, 0.55),
+      roughnessMap: tex.tableWood.roughnessMap, roughness: 0.96, metalness: 0.01, envMapIntensity: 0.45,
+    }),
+    outer: new THREE.MeshPhysicalMaterial({
+      map: tex.frameWood.map, normalMap: tex.frameWood.normalMap, normalScale: new THREE.Vector2(0.70, 0.70),
+      roughnessMap: tex.frameWood.roughnessMap, roughness: 0.94, metalness: 0.02,
+      clearcoat: 0.28, clearcoatRoughness: 0.34, envMapIntensity: 0.76,
+    }),
+    lip: new THREE.MeshPhysicalMaterial({
+      color: 0xd8c3b0, map: tex.frameWood.map, normalMap: tex.frameWood.normalMap, normalScale: new THREE.Vector2(0.55, 0.55),
+      roughnessMap: tex.frameWood.roughnessMap, roughness: 0.94, metalness: 0.01,
+      clearcoat: 0.14, clearcoatRoughness: 0.52, envMapIntensity: 0.62,
+    }),
+    ebony: new THREE.MeshStandardMaterial({ color: 0x130904, roughness: 0.52, metalness: 0.04 }),
+    brass: new THREE.MeshStandardMaterial({ color: 0xdab66b, metalness: 0.84, roughness: 0.26, envMapIntensity: 1.05 }),
+    tileLight: new THREE.MeshPhysicalMaterial({
+      map: tex.lightSq.map, normalMap: tex.lightSq.normalMap, normalScale: new THREE.Vector2(0.24, 0.24),
+      roughnessMap: tex.lightSq.roughnessMap, roughness: 0.96, metalness: 0.0,
+      clearcoat: 0.08, clearcoatRoughness: 0.62, envMapIntensity: 0.45,
+    }),
+    tileDark: new THREE.MeshPhysicalMaterial({
+      map: tex.darkSq.map, normalMap: tex.darkSq.normalMap, normalScale: new THREE.Vector2(0.22, 0.22),
+      roughnessMap: tex.darkSq.roughnessMap, roughness: 0.98, metalness: 0.0,
+      clearcoat: 0.08, clearcoatRoughness: 0.66, envMapIntensity: 0.40,
+    }),
+  };
+  return _sharedMats;
+}
+
+function acquireRendererSlot(THREE, w, hPx, cabinet = null) {
+  let slot = _rendererPool.pop();
+  if (slot) {
+    slot.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2.0));
+    slot.renderer.setSize(w, hPx, false);
+    return slot;
+  }
+  const tex = getSharedAssets(THREE);
+  const mats = getSharedMaterials(THREE);
+  const geos = getMergedTileGeos(THREE);
+
+  const canvas = h('canvas', { class: 'board3d-canvas' });
+  const renderer = new THREE.WebGLRenderer({
+    canvas,
+    antialias: true,
+    alpha: false,
+    preserveDrawingBuffer: true,
+    powerPreference: 'high-performance',
+  });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2.0));
+  renderer.setSize(w, hPx, false);
+  renderer.outputEncoding = THREE.sRGBEncoding;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.06;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  const envMap = buildStudioEnv(THREE, renderer);
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x160f0a);
+  scene.environment = envMap;
+
+  const camera = new THREE.PerspectiveCamera(14, w / Math.max(1, hPx), 0.7, 10);
+
+  // True side-raking studio window light: carves deep 3D wood chiaroscuro on BOTH Rank 1 & Rank 8!
+  const keyLight = new THREE.DirectionalLight(0xfff0d6, 1.38);
+  keyLight.position.set(-1.08, 0.72, -0.14);
+  keyLight.castShadow = true;
+  keyLight.shadow.mapSize.set(1024, 1024);
+  keyLight.shadow.camera.near = 0.2;
+  keyLight.shadow.camera.far = 2.6;
+  const sd = 0.36;
+  keyLight.shadow.camera.left = -sd;
+  keyLight.shadow.camera.right = sd;
+  keyLight.shadow.camera.top = sd;
+  keyLight.shadow.camera.bottom = -sd;
+  keyLight.shadow.bias = -0.0003;
+  keyLight.shadow.normalBias = 0.0036;
+  scene.add(keyLight);
+
+  const hemi = new THREE.HemisphereLight(0xf6ede0, 0x2e1a0e, 0.34);
+  scene.add(hemi);
+
+  const rim = new THREE.DirectionalLight(0xffddb4, 0.78);
+  rim.position.set(0.76, 0.52, -0.66);
+  scene.add(rim);
+
+  const boardGroup = new THREE.Group();
+  const marksGroup = new THREE.Group();
+  const dotsGroup = new THREE.Group();
+  const arrowsGroup = new THREE.Group();
+  const piecesGroup = new THREE.Group();
+  scene.add(boardGroup, marksGroup, dotsGroup, arrowsGroup, piecesGroup);
+
+  const table = new THREE.Mesh(geos.tableGeo, mats.table);
+  table.rotation.x = -Math.PI / 2;
+  table.position.y = -0.0322;
+  table.receiveShadow = true;
+  boardGroup.add(table);
+
+  if (cabinet && cabinet.frame_outer) {
+    const addCab = (geo, mat, cast = true) => {
+      if (!geo) return;
+      const m = new THREE.Mesh(geo, mat);
+      m.castShadow = cast;
+      m.receiveShadow = true;
+      boardGroup.add(m);
+    };
+    addCab(cabinet.frame_outer, mats.outer, true);
+    addCab(cabinet.frame_lip, mats.lip, false);
+    addCab(cabinet.inlay_ebony, mats.ebony, false);
+    addCab(cabinet.inlay_brass, mats.brass, false);
+    addCab(cabinet.feet, mats.ebony, true);
+  } else {
+    const base = new THREE.Mesh(new THREE.BoxGeometry(FRAME_OUT, 0.030, FRAME_OUT), mats.outer);
+    base.position.y = -0.0155;
+    base.receiveShadow = true;
+    base.castShadow = true;
+    boardGroup.add(base);
+  }
+
+  const bed = new THREE.Mesh(geos.bedGeo, mats.ebony);
+  bed.rotation.x = -Math.PI / 2;
+  bed.position.y = -0.00075;
+  bed.receiveShadow = true;
+  boardGroup.add(bed);
+
+  const lightMesh = new THREE.Mesh(geos.light, mats.tileLight);
+  lightMesh.receiveShadow = true;
+  const darkMesh = new THREE.Mesh(geos.dark, mats.tileDark);
+  darkMesh.receiveShadow = true;
+  boardGroup.add(lightMesh, darkMesh);
+
+  const coordMat = new THREE.MeshBasicMaterial({
+    map: tex.coordTexWhite,
+    transparent: true,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -4,
+    polygonOffsetUnits: -4,
+  });
+  const coordMesh = new THREE.Mesh(geos.coordGeo, coordMat);
+  coordMesh.rotation.x = -Math.PI / 2;
+  coordMesh.position.y = 0.0021;
+  boardGroup.add(coordMesh);
+
+  return { canvas, renderer, envMap, scene, camera, keyLight, hemi, rim, boardGroup, coordMesh, marksGroup, dotsGroup, arrowsGroup, piecesGroup };
+}
+
+function releaseRendererSlot(slot) {
+  if (!slot) return;
+  if (_rendererPool.length < 2) {
+    slot.canvas.remove();
+    _rendererPool.push(slot);
+  } else {
+    slot.coordMesh?.material?.dispose?.();
+    slot.envMap?.dispose?.();
+    slot.renderer?.dispose?.();
+    slot.canvas.remove();
+  }
+}
+
+function warmRendererPool(THREE, templates, cabinet) {
+  if (_rendererPool.length > 0) return;
+  try {
+    const slot = acquireRendererSlot(THREE, 360, 360, cabinet);
+    const mats = getSharedMaterials(THREE);
+    const tex = getSharedAssets(THREE);
+    const geos = getMergedTileGeos(THREE);
+    const dummies = [];
+    for (const type of ['K', 'Q', 'R', 'B', 'N', 'P']) {
+      const tpl = templates?.[type];
+      if (!tpl?.wood) continue;
+      const wM = new THREE.Mesh(tpl.wood, mats.whiteWood);
+      wM.castShadow = wM.receiveShadow = true;
+      const bM = new THREE.Mesh(tpl.wood, mats.blackWood);
+      bM.castShadow = bM.receiveShadow = true;
+      slot.piecesGroup.add(wM, bM);
+      dummies.push(wM, bM);
+      if (tpl.felt) {
+        const f = new THREE.Mesh(tpl.felt, mats.felt);
+        slot.piecesGroup.add(f);
+        dummies.push(f);
+      }
+    }
+    const ao = new THREE.Mesh(geos.aoGeo, new THREE.MeshBasicMaterial({ map: tex.aoTex, transparent: true, depthWrite: false }));
+    ao.rotation.x = -Math.PI / 2;
+    slot.piecesGroup.add(ao);
+    dummies.push(ao);
+    slot.camera.position.set(0, 1.5, 1.0);
+    slot.camera.lookAt(0, 0, 0);
+    // Execute 1 real offscreen frame so EVERY shader, shadow FBO, PMREM cubemap, and piece VBO is GPU-hot!
+    slot.renderer.render(slot.scene, slot.camera);
+    for (const d of dummies) slot.piecesGroup.remove(d);
+    ao.material.dispose();
+    _rendererPool.push(slot);
+  } catch { /* ignore headless/software edge cases */ }
+}
+
+function uiColor(THREE, hex) {
+  return new THREE.Color(hex).convertSRGBToLinear();
 }
 
 // --------------------------------------------------------- helpers --------
@@ -642,19 +930,19 @@ export class Board3D {
     this._onPointerDown = this._onPointerDown.bind(this);
     this._tick = this._tick.bind(this);
 
-    this._initDom();
     this._initScene();
+    this._initDom();
     this._buildMaterials();
     this._buildBoardMesh();
     this._updateCamera();
     this._hardRebuild(parseFenBoard(this.owner.game.fen()));
     this.syncAnnotations();
     this.renderOnce();
+    requestAnimationFrame(() => { if (!this._disposed) this.renderOnce(); });
   }
 
   _initDom() {
     this.root = h('div', { class: 'board3d-layer' });
-    this.canvas = h('canvas', { class: 'board3d-canvas' });
     this.badgeHost = h('div', { class: 'board3d-badge-host' });
     this.promoHost = h('div', { class: 'board3d-promo-host' });
     this.root.append(this.canvas, this.badgeHost, this.promoHost);
@@ -668,58 +956,20 @@ export class Board3D {
     const w = this.host.clientWidth || 352;
     const hPx = this.host.clientHeight || w;
 
-    this.renderer = new THREE.WebGLRenderer({
-      canvas: this.canvas,
-      antialias: true,
-      alpha: false,
-      powerPreference: 'high-performance',
-    });
-    const isSmall = Math.min(window.innerWidth, window.innerHeight) < 650;
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2.0));
-    this.renderer.setSize(w, hPx, false);
-    this.renderer.outputEncoding = THREE.sRGBEncoding;
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.06;
-    this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-
-    this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0x160f0a);
-    this.scene.environment = buildStudioEnv(THREE, this.renderer);
-
-    this.camera = new THREE.PerspectiveCamera(14, w / Math.max(1, hPx), 0.7, 10);
-
-    // True side-raking studio window light: carves deep 3D wood chiaroscuro on BOTH Rank 1 & Rank 8!
-    this.keyLight = new THREE.DirectionalLight(0xfff0d6, 1.38);
-    this.keyLight.position.set(-1.08, 0.72, -0.14);
-    this.keyLight.castShadow = true;
-    const shadowRes = isSmall ? 1024 : 2048;
-    this.keyLight.shadow.mapSize.set(shadowRes, shadowRes);
-    this.keyLight.shadow.camera.near = 0.2;
-    this.keyLight.shadow.camera.far = 2.6;
-    const sd = 0.36;
-    this.keyLight.shadow.camera.left = -sd;
-    this.keyLight.shadow.camera.right = sd;
-    this.keyLight.shadow.camera.top = sd;
-    this.keyLight.shadow.camera.bottom = -sd;
-    this.keyLight.shadow.bias = -0.0003;
-    this.keyLight.shadow.normalBias = 0.0036;
-    this.scene.add(this.keyLight);
-
-    this.hemi = new THREE.HemisphereLight(0xf6ede0, 0x2e1a0e, 0.34);
-    this.scene.add(this.hemi);
-
-    // Crisp warm back-right rim light so rosewood & boxwood crowns separate cleanly from squares
-    this.rim = new THREE.DirectionalLight(0xffddb4, 0.78);
-    this.rim.position.set(0.76, 0.52, -0.66);
-    this.scene.add(this.rim);
-
-    this.boardGroup = new THREE.Group();
-    this.marksGroup = new THREE.Group();
-    this.dotsGroup = new THREE.Group();
-    this.arrowsGroup = new THREE.Group();
-    this.piecesGroup = new THREE.Group();
-    this.scene.add(this.boardGroup, this.marksGroup, this.dotsGroup, this.arrowsGroup, this.piecesGroup);
+    this._slot = acquireRendererSlot(THREE, w, hPx, this.cabinet);
+    this.canvas = this._slot.canvas;
+    this.renderer = this._slot.renderer;
+    this.scene = this._slot.scene;
+    this.camera = this._slot.camera;
+    this.keyLight = this._slot.keyLight;
+    this.hemi = this._slot.hemi;
+    this.rim = this._slot.rim;
+    this.boardGroup = this._slot.boardGroup;
+    this._coordMesh = this._slot.coordMesh;
+    this.marksGroup = this._slot.marksGroup;
+    this.dotsGroup = this._slot.dotsGroup;
+    this.arrowsGroup = this._slot.arrowsGroup;
+    this.piecesGroup = this._slot.piecesGroup;
 
     this.raycaster = new THREE.Raycaster();
     this.boardPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
@@ -728,189 +978,23 @@ export class Board3D {
   _buildMaterials() {
     const THREE = this.THREE;
     const tex = getSharedAssets(THREE);
-
-    // Real hand-oiled turned Boxwood (satin wood finish with real RGB normal pores — NOT glossy toy!)
-    this.matWhiteWood = new THREE.MeshPhysicalMaterial({
-      color: 0xffffff,
-      vertexColors: true,
-      map: tex.boxwood.map,
-      normalMap: tex.boxwood.normalMap,
-      normalScale: new THREE.Vector2(0.55, 0.55),
-      roughnessMap: tex.boxwood.roughnessMap,
-      roughness: 0.96,
-      metalness: 0.01,
-      clearcoat: 0.26,
-      clearcoatRoughness: 0.34,
-      envMapIntensity: 0.76,
-    });
-
-    // Real hand-rubbed dark Indian Rosewood (deep dark espresso wood with satin oil gleam!)
-    this.matBlackWood = new THREE.MeshPhysicalMaterial({
-      color: 0xffffff,
-      vertexColors: true,
-      map: tex.rosewood.map,
-      normalMap: tex.rosewood.normalMap,
-      normalScale: new THREE.Vector2(0.62, 0.62),
-      roughnessMap: tex.rosewood.roughnessMap,
-      roughness: 0.92,
-      metalness: 0.02,
-      clearcoat: 0.42,
-      clearcoatRoughness: 0.24,
-      envMapIntensity: 1.02,
-    });
-
-    this.matFelt = new THREE.MeshStandardMaterial({
-      color: 0x17482c,
-      roughness: 0.96,
-      metalness: 0.0,
-      envMapIntensity: 0.30,
-    });
-
-    this.aoGeo = new THREE.PlaneGeometry(SQ * 0.98, SQ * 0.98);
+    const mats = getSharedMaterials(THREE);
+    const geos = getMergedTileGeos(THREE);
+    this.matWhiteWood = mats.whiteWood;
+    this.matBlackWood = mats.blackWood;
+    this.matFelt = mats.felt;
+    this.aoGeo = geos.aoGeo;
     this.aoTex = tex.aoTex;
   }
 
   _buildBoardMesh() {
-    const THREE = this.THREE;
-    const tex = getSharedAssets(THREE);
-
-    // Rich dark walnut study tabletop under the lifted heirloom cabinet
-    const tableGeo = new THREE.PlaneGeometry(3.2, 3.2);
-    const tableMat = new THREE.MeshStandardMaterial({
-      map: tex.tableWood.map,
-      normalMap: tex.tableWood.normalMap,
-      normalScale: new THREE.Vector2(0.55, 0.55),
-      roughnessMap: tex.tableWood.roughnessMap,
-      roughness: 0.96,
-      metalness: 0.01,
-      envMapIntensity: 0.45,
-    });
-    const table = new THREE.Mesh(tableGeo, tableMat);
-    table.rotation.x = -Math.PI / 2;
-    table.position.y = -0.0322;
-    table.receiveShadow = true;
-    this.boardGroup.add(table);
-
-    // Real Bob-sculpted multi-layered stepped-molding wooden board cabinet!
-    const outerMat = new THREE.MeshPhysicalMaterial({
-      map: tex.frameWood.map,
-      normalMap: tex.frameWood.normalMap,
-      normalScale: new THREE.Vector2(0.70, 0.70),
-      roughnessMap: tex.frameWood.roughnessMap,
-      roughness: 0.94,
-      metalness: 0.02,
-      clearcoat: 0.28,
-      clearcoatRoughness: 0.34,
-      envMapIntensity: 0.76,
-    });
-    const lipMat = new THREE.MeshPhysicalMaterial({
-      color: 0xd8c3b0,
-      map: tex.frameWood.map,
-      normalMap: tex.frameWood.normalMap,
-      normalScale: new THREE.Vector2(0.55, 0.55),
-      roughnessMap: tex.frameWood.roughnessMap,
-      roughness: 0.94,
-      metalness: 0.01,
-      clearcoat: 0.14,
-      clearcoatRoughness: 0.52,
-      envMapIntensity: 0.62,
-    });
-    const ebonyMat = new THREE.MeshStandardMaterial({ color: 0x130904, roughness: 0.52, metalness: 0.04 });
-    const brassMat = new THREE.MeshStandardMaterial({ color: 0xdab66b, metalness: 0.84, roughness: 0.26, envMapIntensity: 1.05 });
-
-    if (this.cabinet && this.cabinet.frame_outer) {
-      const addCab = (geo, mat, cast = true) => {
-        if (!geo) return;
-        const m = new THREE.Mesh(geo, mat);
-        m.castShadow = cast;
-        m.receiveShadow = true;
-        this.boardGroup.add(m);
-      };
-      addCab(this.cabinet.frame_outer, outerMat, true);
-      addCab(this.cabinet.frame_lip, lipMat, false);
-      addCab(this.cabinet.inlay_ebony, ebonyMat, false);
-      addCab(this.cabinet.inlay_brass, brassMat, false);
-      addCab(this.cabinet.feet, ebonyMat, true);
-    } else {
-      // Safe fallback cabinet if GLB unavailable
-      const base = new THREE.Mesh(new THREE.BoxGeometry(FRAME_OUT, 0.030, FRAME_OUT), outerMat);
-      base.position.y = -0.0155;
-      base.receiveShadow = true;
-      base.castShadow = true;
-      this.boardGroup.add(base);
+    const tex = getSharedAssets(this.THREE);
+    this._coordTexWhite = tex.coordTexWhite;
+    this._coordTexBlack = tex.coordTexBlack;
+    if (this._coordMesh) {
+      this._coordMesh.material.map = this.owner.orientation === 'white' ? this._coordTexWhite : this._coordTexBlack;
+      this._coordMesh.material.needsUpdate = true;
     }
-
-    // 64 individually inlaid raised wooden veneer tiles (real 0.8mm relief + subtle dark joinery bevel!)
-    const tileMatLight = new THREE.MeshPhysicalMaterial({
-      map: tex.lightSq.map,
-      normalMap: tex.lightSq.normalMap,
-      normalScale: new THREE.Vector2(0.55, 0.55),
-      roughnessMap: tex.lightSq.roughnessMap,
-      roughness: 0.96,
-      metalness: 0.01,
-      clearcoat: 0.20,
-      clearcoatRoughness: 0.38,
-      envMapIntensity: 0.70,
-    });
-    const tileMatDark = new THREE.MeshPhysicalMaterial({
-      map: tex.darkSq.map,
-      normalMap: tex.darkSq.normalMap,
-      normalScale: new THREE.Vector2(0.65, 0.65),
-      roughnessMap: tex.darkSq.roughnessMap,
-      roughness: 0.92,
-      metalness: 0.02,
-      clearcoat: 0.28,
-      clearcoatRoughness: 0.30,
-      envMapIntensity: 0.80,
-    });
-
-    // Dark recessed veneer bedding plate right under the 64 wooden tiles (creates authentic hairline marquetry seams!)
-    const bed = new THREE.Mesh(new THREE.PlaneGeometry(BOARD_SPAN + 0.001, BOARD_SPAN + 0.001), ebonyMat);
-    bed.rotation.x = -Math.PI / 2;
-    bed.position.y = -0.00075;
-    bed.receiveShadow = true;
-    this.boardGroup.add(bed);
-
-    const tileGeo = new THREE.BoxGeometry(SQ - 0.0008, 0.0009, SQ - 0.0008);
-    const rand = seededRand(777);
-    for (let r = 0; r < 8; r++) {
-      for (let f = 0; f < 8; f++) {
-        const isLight = (f + r) % 2 === 1;
-        const g = tileGeo.clone();
-        const uv = g.attributes.uv;
-        const ox = rand() * 0.62;
-        const oy = rand() * 0.62;
-        const scale = 0.30 + rand() * 0.16;
-        const rot90 = Math.floor(rand() * 2) === 1;
-        for (let i = 0; i < uv.count; i++) {
-          let u = uv.getX(i) * scale;
-          let v = uv.getY(i) * scale;
-          if (rot90) { const tmp = u; u = v; v = tmp; }
-          uv.setXY(i, u + ox, v + oy);
-        }
-        const m = new THREE.Mesh(g, isLight ? tileMatLight : tileMatDark);
-        m.position.set((f - 3.5) * SQ, -0.00045, (3.5 - r) * SQ);
-        m.receiveShadow = true;
-        this.boardGroup.add(m);
-      }
-    }
-
-    // Crisp engraved satin-brass coordinates sitting flush on top of the beveled cabinet lip
-    this._coordTexWhite = makeCoordTexture(THREE, 'white');
-    this._coordTexBlack = makeCoordTexture(THREE, 'black');
-    const coordGeo = new THREE.PlaneGeometry(FRAME_OUT, FRAME_OUT);
-    const coordMat = new THREE.MeshBasicMaterial({
-      map: this.owner.orientation === 'white' ? this._coordTexWhite : this._coordTexBlack,
-      transparent: true,
-      depthWrite: false,
-      polygonOffset: true,
-      polygonOffsetFactor: -4,
-      polygonOffsetUnits: -4,
-    });
-    this._coordMesh = new THREE.Mesh(coordGeo, coordMat);
-    this._coordMesh.rotation.x = -Math.PI / 2;
-    this._coordMesh.position.y = 0.0021;
-    this.boardGroup.add(this._coordMesh);
   }
 
   // ------------------------------------------------------------- camera ---
@@ -941,14 +1025,14 @@ export class Board3D {
     const polar = preset.polar;
 
     const halfW = CABINET_OUT * 0.502;
-    const halfH = CABINET_OUT * 0.502 * Math.cos(polar) + 0.044 * Math.sin(polar);
+    const halfH = CABINET_OUT * 0.502 * Math.cos(polar) + 0.056 * Math.sin(polar);
 
-    const distW = halfW / Math.tan(hFovRad / 2) + halfW * Math.sin(polar) * 0.38;
-    const distH = halfH / Math.tan(vFovRad / 2) + halfW * Math.sin(polar) * 0.38;
+    const distW = halfW / Math.tan(hFovRad / 2) + halfW * Math.sin(polar) * 0.36;
+    const distH = halfH / Math.tan(vFovRad / 2) + halfW * Math.sin(polar) * 0.36;
     const dist = Math.max(distW, distH) * preset.distMul;
 
-    // Frame board tightly from top Rank-8 King cross to bottom walnut plinth (zero empty top void!)
-    const lookY = 0.004 * Math.sin(polar);
+    // Pack the 3D board edge-to-edge inside the full 1:1 2D footprint (zero empty top void!)
+    const lookY = 0.006 * Math.sin(polar);
     this.camera.position.set(0, Math.cos(polar) * dist + lookY, Math.sin(polar) * dist + preset.lookZ);
     this.camera.lookAt(0, lookY, preset.lookZ);
     this.camera.updateMatrixWorld();
@@ -1094,6 +1178,7 @@ export class Board3D {
     this._hardRebuild(parseFenBoard(this.owner.game.fen()));
     this.syncAnnotations();
     this.renderOnce();
+    requestAnimationFrame(() => { if (!this._disposed) this.renderOnce(); });
   }
 
   setPosition(fen, { animate = true } = {}) {
@@ -1332,19 +1417,23 @@ export class Board3D {
     const orient = o.orientation;
 
     this._clearGroup(this.marksGroup);
+    const uiMat = (colorHex, opacity) => new THREE.MeshBasicMaterial({
+      color: uiColor(THREE, colorHex),
+      transparent: true,
+      opacity,
+      depthWrite: false,
+      toneMapped: false,
+    });
     const addSqFill = (sq, colorHex, opacity, y = 0.00065) => {
       const { x, z } = squareWorldXZ(sq, orient);
-      const m = new THREE.Mesh(
-        new THREE.PlaneGeometry(SQ * 0.99, SQ * 0.99),
-        new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity, depthWrite: false }),
-      );
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(SQ * 0.99, SQ * 0.99), uiMat(colorHex, opacity));
       m.rotation.x = -Math.PI / 2;
       m.position.set(x, y, z);
       this.marksGroup.add(m);
     };
-    const addSqBorder = (sq, colorHex, opacity = 0.94, thickness = 0.0036, y = 0.00135) => {
+    const addSqBorder = (sq, colorHex, opacity = 0.94, thickness = 0.0038, y = 0.00145) => {
       const { x, z } = squareWorldXZ(sq, orient);
-      const mat = new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity, depthWrite: false });
+      const mat = uiMat(colorHex, opacity);
       const span = SQ * 0.97;
       const off = (span - thickness) / 2;
       [
@@ -1362,26 +1451,26 @@ export class Board3D {
 
     if (o._lastMove) {
       for (const sq of o._lastMove) {
-        addSqFill(sq, isLightSquare(sq) ? 0xf7cf28 : 0xe4b618, 0.62, 0.00072);
-        addSqBorder(sq, 0xffea75, 0.88, 0.0028, 0.0012);
+        addSqFill(sq, isLightSquare(sq) ? 0xf2c61f : 0xdca710, 0.56, 0.00072);
+        addSqBorder(sq, 0xffe46b, 0.90, 0.0030, 0.00125);
       }
     }
     const markColors = {
-      g: [0x6cc930, 0xa8f26b],
-      o: [0xf7991e, 0xffca6b],
-      r: [0xeb443b, 0xff8a82],
-      b: [0x3b96eb, 0x8cc8ff],
-      y: [0xf6c924, 0xffef8a],
-      sel: [0xffe135, 0xfff5a8],
+      g: [0x2eb83b, 0x7eff7a],
+      o: [0xf28713, 0xffc65c],
+      r: [0xe0281e, 0xff6e66],
+      b: [0x2684e6, 0x80c4ff],
+      y: [0xf2be16, 0xffec73],
+      sel: [0xffcc1a, 0xfff380],
     };
     for (const mk of (o._marks || [])) {
       const [fillCol, rimCol] = markColors[mk.color] || markColors.y;
-      addSqFill(mk.square, fillCol, 0.76, 0.0011);
-      addSqBorder(mk.square, rimCol, 0.98, 0.0046, 0.0018);
+      addSqFill(mk.square, fillCol, 0.68, 0.0011);
+      addSqBorder(mk.square, rimCol, 0.98, 0.0048, 0.0018);
     }
     if (o._selected) {
-      addSqFill(o._selected, 0xffe033, 0.72, 0.00090);
-      addSqBorder(o._selected, 0xfff8b8, 0.98, 0.0044, 0.00155);
+      addSqFill(o._selected, 0xffcc1a, 0.68, 0.00095);
+      addSqBorder(o._selected, 0xfff48a, 0.99, 0.0048, 0.00165);
     }
     if (o._checkSquare) {
       const { x, z } = squareWorldXZ(o._checkSquare, orient);
@@ -1397,12 +1486,12 @@ export class Board3D {
       const tex = new THREE.CanvasTexture(c);
       const m = new THREE.Mesh(
         new THREE.PlaneGeometry(SQ * 1.24, SQ * 1.24),
-        new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false }),
+        new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, toneMapped: false }),
       );
       m.rotation.x = -Math.PI / 2;
       m.position.set(x, 0.00095, z);
       this.marksGroup.add(m);
-      addSqBorder(o._checkSquare, 0xff5a50, 0.95, 0.0038, 0.0015);
+      addSqBorder(o._checkSquare, 0xff3b30, 0.98, 0.0044, 0.0016);
     }
 
     this._clearGroup(this.dotsGroup);
@@ -1414,42 +1503,56 @@ export class Board3D {
         const isCap = !!mv.captured || (mv.flags && mv.flags.includes('e'));
         const { x, z } = squareWorldXZ(mv.to, orient);
         if (isCap) {
-          const ring = new THREE.Mesh(
-            new THREE.RingGeometry(SQ * 0.34, SQ * 0.48, 36),
-            new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.92, depthWrite: false }),
-          );
+          // Vivid crimson capture highlight (zero ACES washout!) visible clearly around ANY enemy piece!
+          const capFill = new THREE.Mesh(new THREE.PlaneGeometry(SQ * 0.99, SQ * 0.99), uiMat(0xd9261c, 0.62));
+          capFill.rotation.x = -Math.PI / 2;
+          capFill.position.set(x, 0.0010, z);
+          this.dotsGroup.add(capFill);
+
+          const bMat = uiMat(0xff382b, 0.99);
+          const span = SQ * 0.97;
+          const th = 0.0052;
+          const off = (span - th) / 2;
+          [
+            [span, th, 0, -off],
+            [span, th, 0, off],
+            [th, span - th * 2, -off, 0],
+            [th, span - th * 2, off, 0],
+          ].forEach(([bw, bd, ox, oz]) => {
+            const bar = new THREE.Mesh(new THREE.PlaneGeometry(bw, bd), bMat);
+            bar.rotation.x = -Math.PI / 2;
+            bar.position.set(x + ox, 0.00185, z + oz);
+            this.dotsGroup.add(bar);
+          });
+
+          const ring = new THREE.Mesh(new THREE.RingGeometry(SQ * 0.37, SQ * 0.47, 36), uiMat(0xffe14d, 0.96));
           ring.rotation.x = -Math.PI / 2;
-          ring.position.set(x, 0.00135, z);
+          ring.position.set(x, 0.0016, z);
           this.dotsGroup.add(ring);
         } else {
-          const rim = new THREE.Mesh(
-            new THREE.CircleGeometry(SQ * 0.19, 24),
-            new THREE.MeshBasicMaterial({ color: 0xfff6dc, transparent: true, opacity: 0.58, depthWrite: false }),
-          );
+          // Crisp high-contrast emerald target dot with luminous ivory halo!
+          const rim = new THREE.Mesh(new THREE.CircleGeometry(SQ * 0.21, 24), uiMat(0xfff8e6, 0.86));
           rim.rotation.x = -Math.PI / 2;
-          rim.position.set(x, 0.0011, z);
-          const dot = new THREE.Mesh(
-            new THREE.CircleGeometry(SQ * 0.145, 24),
-            new THREE.MeshBasicMaterial({ color: 0x1a110a, transparent: true, opacity: 0.68, depthWrite: false }),
-          );
+          rim.position.set(x, 0.00135, z);
+          const dot = new THREE.Mesh(new THREE.CircleGeometry(SQ * 0.158, 24), uiMat(0x1f7a3d, 0.92));
           dot.rotation.x = -Math.PI / 2;
-          dot.position.set(x, 0.0012, z);
+          dot.position.set(x, 0.00148, z);
           this.dotsGroup.add(rim, dot);
         }
       }
     }
 
     if (this._hoveredSq) {
-      addSqFill(this._hoveredSq, 0xfff2bf, 0.44, 0.00125);
-      addSqBorder(this._hoveredSq, 0xffffff, 0.95, 0.0040, 0.00165);
+      addSqFill(this._hoveredSq, 0xfff0a6, 0.48, 0.00125);
+      addSqBorder(this._hoveredSq, 0xffffff, 0.96, 0.0042, 0.0017);
     }
 
     this._clearGroup(this.arrowsGroup);
-    const arrowHex = { g: 0x6ec92a, o: 0xff9b14, r: 0xf04438, b: 0x3498f0, y: 0xf7c926 };
+    const arrowHex = { g: 0x3eb828, o: 0xf78c10, r: 0xe63529, b: 0x2684e6, y: 0xf2be16 };
     for (const a of (o._arrows || [])) {
-      const col = arrowHex[a.color || 'g'] || 0x6ec92a;
-      const mat = new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: a.opacity ?? 0.94, depthWrite: false });
-      const shMat = new THREE.MeshBasicMaterial({ color: 0x140b05, transparent: true, opacity: 0.34, depthWrite: false });
+      const col = arrowHex[a.color || 'g'] || 0x3eb828;
+      const mat = uiMat(col, a.opacity ?? 0.94);
+      const shMat = uiMat(0x140b05, 0.34);
       const p1 = squareWorldXZ(a.from, orient);
       const p2 = squareWorldXZ(a.to, orient);
       const pts = isKnightMove(a.from, a.to)
@@ -1847,13 +1950,8 @@ export class Board3D {
     this._clearGroup(this.marksGroup);
     this._clearGroup(this.dotsGroup);
     this._clearGroup(this.arrowsGroup);
-    this._coordTexWhite?.dispose?.();
-    this._coordTexBlack?.dispose?.();
-    this.matWhiteWood?.dispose?.();
-    this.matBlackWood?.dispose?.();
-    this.matFelt?.dispose?.();
-    this.aoGeo?.dispose?.();
-    this.renderer?.dispose?.();
+    releaseRendererSlot(this._slot);
+    this._slot = null;
     this.root.remove();
   }
 }

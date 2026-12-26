@@ -2209,7 +2209,8 @@ export const routes = [
   {
     path: '/play', tab: 'bots', title: 'Play', hideTabbar: true,
     render(root, params, query) {
-      return mountGame(root, { ...query });
+      const g = mountGame(root, { ...query });
+      return () => g?.destroy?.();
     },
   },
 ];

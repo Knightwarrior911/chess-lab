@@ -289,11 +289,8 @@ export class Board {
     const w = this.container.clientWidth || this.container.getBoundingClientRect().width || 352;
     this.squareSize = Math.max(1, Math.floor(w / 8));
     const size = this.squareSize * 8;
-    const is3d = this.container.classList.contains('has-3d');
-    const angle = this._b3d?.angle || (typeof document !== 'undefined' && document.documentElement?.dataset?.board3dAngle) || 'seated';
-    const aspectH = is3d ? (_board3dMod?.board3DAspectFor?.(angle) ?? (angle === 'low' ? 0.80 : angle === 'top' ? 0.98 : 0.88)) : 1;
     this.boardEl.style.width = size + 'px';
-    this.boardEl.style.height = Math.round(size * aspectH) + 'px';
+    this.boardEl.style.height = size + 'px';
 
     for (const [square, el] of this._squareEls) {
       const { x, y, col, row } = this._squareXY(square);
