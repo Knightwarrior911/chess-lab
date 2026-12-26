@@ -1,7 +1,7 @@
 // /js/controls.js — the controls every board screen shares, so bots, coach, drills and puzzles work the same way:
 // bottom bar, verdict card, options sheet, move list and the browsable record of moves on a training board.
 import { START_FEN } from '/js/board.js';
-import { h, icon, badge, sheet, toggle, CLASSIFICATIONS } from '/js/ui.js';
+import { h, icon, badge, sheet, toggle, segmented, CLASSIFICATIONS } from '/js/ui.js';
 import { store } from '/js/store.js';
 import { voice } from '/js/voice.js';
 
@@ -80,12 +80,20 @@ export function optionsSheet({ buttons = [], flip, toggles = [], meta = '' }) {
     class: `btn btn-secondary${b.wide ? ' wide' : ''}`, type: 'button', disabled: !!b.disabled,
     onclick: () => { sh.close(); b.run(); },
   }, icon(b.icon, 20), b.label);
+  const angleRow = h('div', { class: 'stack', style: { gap: '6px' }, hidden: s.boardTheme !== 'wood3d' },
+    h('div', { class: 'field-label', style: { marginTop: '2px' } }, '3D camera angle'),
+    segmented([
+      { value: 'low', label: 'Low' },
+      { value: 'seated', label: 'Seated' },
+      { value: 'top', label: 'Top' },
+    ], s.board3dAngle || 'seated', (v) => store.set('settings.board3dAngle', v)));
   const sh = sheet({
     title: 'Options',
     body: h('div', { class: 'stack play-options' },
       h('div', { class: 'play-options-grid' }, [...buttons, { icon: 'flip', label: 'Flip board', run: flip }].map(button)),
       toggles.map((t) => toggle(t.label, t.on, t.set)),
       toggle('Real 3D wood board', s.boardTheme === 'wood3d', (v) => {
+        angleRow.hidden = !v;
         if (v) {
           if (s.boardTheme && s.boardTheme !== 'wood3d') store.set('settings.last2dBoardTheme', s.boardTheme);
           store.set('settings.boardTheme', 'wood3d');
@@ -93,6 +101,7 @@ export function optionsSheet({ buttons = [], flip, toggles = [], meta = '' }) {
           store.set('settings.boardTheme', store.get('settings.last2dBoardTheme') || 'brown');
         }
       }),
+      angleRow,
       toggle('Sound', s.sound !== false, (v) => store.set('settings.sound', v)),
       toggle('Coach voice', s.voice !== false, (v) => { store.set('settings.voice', v); if (!v) voice.stop(); }),
       meta ? h('div', { class: 'muted play-options-meta' }, meta) : null),

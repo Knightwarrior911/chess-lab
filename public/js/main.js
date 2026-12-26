@@ -98,10 +98,21 @@ function resolveTheme(pref) {
 }
 
 function applySettings() {
-  const s = store.get('settings') || {};
+  let s = store.get('settings') || {};
+  // One-time v32 upgrade: activate Real 3D Staunton wood board by default on existing installs
+  // (stamps updatedAt.settings so cloud sync propagates it; any later user switch is preserved).
+  if (!s.boardThemeV32) {
+    store.update('settings', (cur) => ({
+      ...(cur || {}),
+      boardTheme: 'wood3d',
+      board3dAngle: cur?.board3dAngle || 'seated',
+      boardThemeV32: true,
+    }));
+    s = store.get('settings') || s;
+  }
   const resolved = resolveTheme(s.theme || 'light');
   document.documentElement.dataset.theme = resolved;
-  document.documentElement.dataset.boardTheme = s.boardTheme || 'green';
+  document.documentElement.dataset.boardTheme = s.boardTheme || 'wood3d';
   document.documentElement.dataset.board3dAngle = s.board3dAngle || 'seated';
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) meta.setAttribute('content', resolved === 'dark' ? '#252320' : '#f4f3ef');

@@ -232,7 +232,7 @@ function renderSettings(root) {
     { id: 'grey', label: 'Stone', l: '#e2e2e0', d: '#868684' },
     { id: 'purple', label: 'Royal', l: '#f0eef7', d: '#8877b7' },
   ];
-  const curTheme = S('boardTheme') || 'green';
+  const curTheme = S('boardTheme') || 'wood3d';
   const angleWrap = h('div', { class: 'stack', style: { gap: '6px' }, hidden: curTheme !== 'wood3d' },
     h('div', { class: 'field-label' }, '3D camera angle'),
     segmented([

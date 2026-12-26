@@ -18,7 +18,7 @@ function defaultState() {
     settings: {
       theme: 'light', sound: true, voice: true, voiceName: null, voiceRate: 1.0, captions: true,
       coords: true, legal: true, autoQueen: false, evalBar: true,
-      boardTheme: 'green', board3dAngle: 'seated', moveFeedback: true,
+      boardTheme: 'wood3d', board3dAngle: 'seated', moveFeedback: true,
     },
     profile: { name: 'You', createdAt: Date.now() },
     puzzles: {

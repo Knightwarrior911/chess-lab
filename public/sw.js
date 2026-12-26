@@ -1,18 +1,18 @@
 // Chess Lab service worker — offline-first shell + assets, network-first HTML,
 // never caches /api/ (progress sync must always hit the network or fail loudly).
 
-const VERSION = 'v31';
+const VERSION = 'v32';
 const CACHE = `chesslab-${VERSION}`;
 const PRECACHE_URLS = [
   '/',
   '/index.html',
-  '/css/app.css?v=31',
-  '/css/screens/shell.css?v=31',
-  '/css/screens/play.css?v=31',
-  '/css/screens/coach.css?v=31',
-  '/css/screens/puzzles.css?v=31',
-  '/css/screens/openings.css?v=31',
-  '/css/screens/phone.css?v=31',
+  '/css/app.css?v=32',
+  '/css/screens/shell.css?v=32',
+  '/css/screens/play.css?v=32',
+  '/css/screens/coach.css?v=32',
+  '/css/screens/puzzles.css?v=32',
+  '/css/screens/openings.css?v=32',
+  '/css/screens/phone.css?v=32',
   '/img/coach.svg',
   '/data/drills.json',
   '/data/lessons/index.json',
@@ -23,7 +23,7 @@ const PRECACHE_URLS = [
   '/js/engine/stockfish-19-lite-single.js',
   '/js/engine/stockfish-19-lite-single.wasm',
   '/js/vendor/chess.js',
-  '/js/main.js?v=31',
+  '/js/main.js?v=32',
   '/js/ui.js',
   '/js/store.js',
   '/js/board.js',
