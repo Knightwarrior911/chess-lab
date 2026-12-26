@@ -142,6 +142,7 @@
 
   .mp-screen > .mp-wait-panel { grid-row: 3; }
   .mp-screen > .mp-offer-banner { grid-row: 4; }
+  .cam-screen > .cam-dock { grid-row: 3; padding: 2px 12px; }
   .mp-screen > .play-feedback { grid-row: 6; }
   .mp-screen > .move-list { grid-row: 7; }
 

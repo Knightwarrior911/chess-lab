@@ -6,7 +6,7 @@ import { voice } from '/js/voice.js';
 import { currentPath, onRouteChange, parse, navigate } from '/js/router.js';
 import { registerBoard3DModule } from '/js/board.js';
 
-const SCREENS = ['home', 'me', 'bots', 'game', 'review', 'analysis', 'coach', 'lesson', 'masters', 'puzzles', 'openings', 'weaknesses', 'multiplayer'];
+const SCREENS = ['home', 'me', 'bots', 'game', 'review', 'analysis', 'coach', 'lesson', 'masters', 'puzzles', 'openings', 'weaknesses', 'multiplayer', 'camera'];
 const TABS = [
   { id: 'home', label: 'Home', icon: 'home', path: '/' },
   { id: 'coach', label: 'Coach', icon: 'coach', path: '/coach' },

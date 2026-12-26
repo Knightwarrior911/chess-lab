@@ -25,6 +25,7 @@ Reverse-engineered from the chess.com iOS app's offline features. Read together 
 | `/me`, `/me/games`, `/settings` | Shell | Profile & stats, game archive, settings & sync |
 | `/bots` | Play | Bot selection |
 | `/play` | Play | Game. Query: `bot=<id>` or `coach=1`; `color=white\|black\|random`; `mode=challenge\|friendly\|custom`; `assist=hints,takebacks,eval,feedback` (custom); `tc=none\|<minutes>+<inc>`; `fen=<FEN>`; `moves=<SAN space-separated>` (start after these moves); `from=<label>` (e.g. opening course name). Arrows are not in `assist`: they follow the saved `settings.arrowBest` (green), `arrowSecond` (blue), `arrowThreats` (red), off by default, in every mode except Challenge |
+| `/play/camera` | Play | Real board: line the board up in the camera picture ("Mirror picture" undoes a selfie camera's flip), then every move made on it appears in the game. Evaluation bar and move ratings (Brilliant … Blunder) for both players, on the same switches as bot games (`settings.evalBar`, `settings.moveFeedback`). Asks when unsure; moves can also be made or taken back on the screen. No Plan or Hint here, because the board must stay on the live position |
 | `/review` | Play | Game review. Query `game=<id>` (from store.games) `narrate=1` (coach voice walkthrough) |
 | `/analysis` | Play | Analysis board. Query `fen=` and/or `moves=` (SAN, space-separated), `orient=` |
 | `/coach`, `/coach/unit/:id`, `/coach/drills` | Coach | Coach home, unit detail, drills |

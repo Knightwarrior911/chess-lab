@@ -246,6 +246,17 @@ export async function daily(dateISO) → Puzzle
 ```
 Data files: `/data/puzzles/manifest.json`, `/data/puzzles/rated/r{band}.json`, `/data/puzzles/themes/{theme}/r{band}.json`, `/data/puzzles/daily.json` (rows are compact arrays; puzzledb.js hides the format). `/data/openings/catalog.json`. `/data/explorer/meta.json` + `/data/explorer/{xx}.json` (`{key: [[uci, n, w, d, b], ...]}`). `/data/legends/index.json` (`[{id, name, years, games, style, bio}]`) + `/data/legends/{id}.json` (`{book: {key: [[uci, n]]}}`). `/data/masters/index.json` (`[{id, name, description, count, file}]`) + collection files (`[{id, white, black, event, site, year, result, eco, opening, whiteElo, blackElo, moves: 'SAN SAN …'}]`).
 
+### `/js/vision.js` (Real board) — reads a real chessboard from a fixed camera
+```js
+export function orderCorners(points) → clockwise corners | null
+export function orient(corners, imageData, fen) → {corners /* a8 h8 h1 a1 */, accuracy, wrong, squaresOk}  // which way round the board lies
+export function makeSampler(corners, width, height) → sample(imageData) → patches
+export class StillDetector { feed(patches, now) → ms without movement }
+export class BoardReader { constructor(corners, w, h); calibrate(patches, fen) → {accuracy, wrong}; accept(patches, fen);
+  judge(patches, fen, previousFen) → {type: 'same'|'moves'|'replace'|'undo'|'unclear'|'shifted', moves, suggestions, changed, margin, rim} }
+```
+Pieces are not recognised by shape: the position is known, so a still picture only has to pick the legal move that explains it. A doubtful picture is `unclear` (the screen asks) and never a guess. The game state belongs to the screen (`/js/screens/camera.js`), which calls `accept` once screen and board agree. An unfinished game is kept in `localStorage['chesslab:cameraGame']`; finished ones go to `store.games` with `mode: 'friend'`. `getUserMedia` needs https or 127.0.0.1.
+
 ## Content schemas
 
 ### Bots — `/data/bots.json`

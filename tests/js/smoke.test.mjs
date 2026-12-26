@@ -223,6 +223,7 @@ const analysisMod = await import('/js/screens/analysis.js');
 const homeMod = await import('/js/screens/home.js');
 const weaknessesMod = await import('/js/screens/weaknesses.js');
 const multiplayerMod = await import('/js/screens/multiplayer.js');
+const cameraMod = await import('/js/screens/camera.js');
 const puzzlesMod = await import('/js/screens/puzzles.js');
 
 function findRoute(mod, routePath) {
@@ -553,6 +554,14 @@ test('Universal Plan Mode toggles cleanly in Drills, Puzzles, Openings Practice,
   assert.ok(mRoot.textContent.includes('Create Private Room'));
   assert.ok(mRoot.textContent.includes('Have a room code?'));
   mClean?.();
+
+  // Real board explains itself when the browser offers no camera
+  const kRoot = new FakeNode('main');
+  const kClean = await findRoute(cameraMod, '/play/camera').render(kRoot, {}, {});
+  await new Promise((r) => setTimeout(r, 20));
+  assert.ok(kRoot.textContent.includes('Start game'));
+  assert.ok(kRoot.textContent.includes('cannot use the camera'));
+  kClean?.();
 
   // Openings Course shows Structure by line switcher + Handle off-book surprises CTA, and Spar route mounts cleanly
   const rCourse = findRoute(openingsMod, '/openings/course/:id');
