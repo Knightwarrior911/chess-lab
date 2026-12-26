@@ -22,10 +22,13 @@ let _cachedThree = null;
 let _cachedTemplates = null;
 let _texCache = null;
 
+// Ergonomic tournament viewing angles:
+// - seated (default): ~65° down (polar 0.44) — full 3D depth with zero tall-piece occlusion,
+//   razor-straight diagonals from the corner of your eye, and ~95% screen fill!
 const CAMERA_PRESETS = {
-  low:    { polar: 0.94, distMul: 0.92, fov: 34, lookZ: 0.018 },
-  seated: { polar: 0.74, distMul: 0.93, fov: 35, lookZ: 0.012 },
-  top:    { polar: 0.30, distMul: 0.92, fov: 33, lookZ: 0.0 },
+  low:    { polar: 0.72, distMul: 0.90, fov: 33, lookZ: -0.004 },
+  seated: { polar: 0.44, distMul: 0.89, fov: 32, lookZ: -0.006 },
+  top:    { polar: 0.18, distMul: 0.89, fov: 31, lookZ: 0.0 },
 };
 
 function loadScript(src) {
@@ -104,40 +107,34 @@ function prepareWoodGeometry(THREE, geo, type) {
     // Gentle vertical warmth (slightly deeper near base, clearer silhouette at crown)
     shade *= 0.90 + 0.13 * Math.pow(yn, 0.7);
 
-    // Piece-specific sculptural accents so EVERY silhouette reads in 0.1s!
+    // Piece-specific sculptural accents so EVERY silhouette reads from the corner of your eye on iPhone!
     if (type === 'K') {
-      // Darken under the flared collar & cross neck so the royal cross stands out sharply
-      if (yn > 0.56 && yn < 0.70 && r < 0.0115) shade *= 0.74;
-      if (yn > 0.85 && yn < 0.91 && r < 0.0055) shade *= 0.72;
+      if (yn > 0.54 && yn < 0.70 && r < 0.012) shade *= 0.62;
+      if (yn > 0.82 && yn < 0.91 && r < 0.0065) shade *= 0.56;
+      if (yn >= 0.91 && ny < 0.35) shade *= 0.74;
     } else if (type === 'Q') {
-      // Darken deep inner coronet bowl so the 8 crown points gleam with dramatic contrast
-      if (yn > 0.80 && r < 0.0112) shade *= 0.60;
-      if (yn > 0.60 && yn < 0.72 && r < 0.010) shade *= 0.75;
+      if (yn > 0.77 && r < 0.0125) shade *= 0.42;
+      if (yn > 0.58 && yn < 0.72 && r < 0.0108) shade *= 0.64;
     } else if (type === 'B') {
-      // Darken the interior walls of the diagonal mitre cleft so the slash is unmistakable!
       const radialDot = r > 0.0005 ? (x * nx + z * nz) / r : 0;
-      if (yn > 0.70 && yn < 0.93 && radialDot < 0.28) shade *= 0.54;
-      if (yn > 0.56 && yn < 0.66 && r < 0.009) shade *= 0.76;
+      if (yn > 0.66 && yn < 0.95 && radialDot < 0.36) shade *= 0.34;
+      if (yn > 0.54 && yn < 0.66 && r < 0.0095) shade *= 0.64;
     } else if (type === 'R') {
-      // Darken the recessed inner turret courtyard & battlement notches!
       const radialDot = r > 0.0005 ? (x * nx + z * nz) / r : 0;
-      if (yn > 0.76 && (r < 0.0102 || radialDot < 0.25)) shade *= 0.56;
-      if (yn > 0.65 && yn < 0.74 && r < 0.0115) shade *= 0.78;
+      if (yn > 0.70 && (r < 0.0108 || radialDot < 0.32)) shade *= 0.40;
+      if (yn > 0.64 && yn < 0.74 && r < 0.012) shade *= 0.68;
     } else if (type === 'N') {
-      // Darken under-jaw throat recess, carved eye sockets, mouth cleft, and mane grooves!
-      if (yn > 0.50 && yn < 0.68 && ny < -0.25) shade *= 0.66;
-      if (yn > 0.45 && r < 0.0068) shade *= 0.78;
-      if (yn > 0.24 && yn < 0.34 && r < 0.013) shade *= 0.80;
+      if (yn > 0.46 && yn < 0.68 && ny < -0.18) shade *= 0.54;
+      if (yn > 0.40 && r < 0.0074) shade *= 0.70;
+      if (yn > 0.22 && yn < 0.34 && r < 0.0135) shade *= 0.72;
     } else if (type === 'P') {
-      // Crisp collar shadow under the pawn sphere
-      if (yn > 0.58 && yn < 0.72 && r < 0.0068) shade *= 0.74;
+      if (yn > 0.56 && yn < 0.72 && r < 0.0074) shade *= 0.64;
     }
 
-    const s = Math.max(0.46, Math.min(1.03, shade));
-    // Subtle warm sepia tint inside crevices (looks like real hand-waxed wood polish!)
+    const s = Math.max(0.32, Math.min(1.04, shade));
     colors[i * 3]     = Math.min(1, s * 1.01);
-    colors[i * 3 + 1] = Math.min(1, s * (0.96 + 0.04 * s));
-    colors[i * 3 + 2] = Math.min(1, s * (0.90 + 0.10 * s));
+    colors[i * 3 + 1] = Math.min(1, s * (0.94 + 0.06 * s));
+    colors[i * 3 + 2] = Math.min(1, s * (0.86 + 0.14 * s));
   }
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
 }
@@ -191,8 +188,9 @@ function seededRand(seed) {
 }
 
 function makeWoodTextures(THREE, {
-  baseRgb, darkRgb, highlightRgb, streakCount = 42, poreAlpha = 0.08,
+  baseRgb, darkRgb, highlightRgb, streakCount = 48, poreAlpha = 0.08,
   roughBase = 92, roughVar = 26, seed = 42, repeat = 1, vertical = false,
+  cathedral = false,
 }) {
   const size = 512;
   const rand = seededRand(seed);
@@ -215,19 +213,43 @@ function makeWoodTextures(THREE, {
   rctx.fillStyle = `rgb(${roughBase},${roughBase},${roughBase})`;
   rctx.fillRect(0, 0, size, size);
 
-  for (let i = 0; i < 14; i++) {
+  for (let i = 0; i < 16; i++) {
     const pos = rand() * size;
-    const width = 22 + rand() * 72;
+    const width = 20 + rand() * 76;
     const grad = vertical
       ? dctx.createLinearGradient(pos - width, 0, pos + width, 0)
       : dctx.createLinearGradient(0, pos - width, 0, pos + width);
     const col = i % 2 === 0 ? darkRgb : highlightRgb;
-    const alpha = 0.08 + rand() * 0.15;
+    const alpha = 0.09 + rand() * 0.16;
     grad.addColorStop(0, `rgba(${col[0]},${col[1]},${col[2]},0)`);
     grad.addColorStop(0.5, `rgba(${col[0]},${col[1]},${col[2]},${alpha})`);
     grad.addColorStop(1, `rgba(${col[0]},${col[1]},${col[2]},0)`);
     dctx.fillStyle = grad;
     dctx.fillRect(0, 0, size, size);
+  }
+
+  if (cathedral) {
+    for (let k = 0; k < 3; k++) {
+      const cx = (0.2 + rand() * 0.6) * size;
+      const cy = (0.15 + rand() * 0.7) * size;
+      for (let ring = 1; ring <= 14; ring++) {
+        const rx = ring * (26 + rand() * 5);
+        const ry = ring * (7 + rand() * 2.5);
+        const col = ring % 2 === 0 ? darkRgb : highlightRgb;
+        const al = 0.08 + rand() * 0.11;
+        dctx.strokeStyle = `rgba(${col[0]},${col[1]},${col[2]},${al.toFixed(3)})`;
+        dctx.lineWidth = 1.2 + rand() * 2.2;
+        dctx.beginPath();
+        dctx.ellipse(cx, cy, rx, ry, (rand() - 0.5) * 0.12, 0, Math.PI * 2);
+        dctx.stroke();
+
+        bctx.strokeStyle = 'rgba(92,92,92,0.38)';
+        bctx.lineWidth = 1.1;
+        bctx.beginPath();
+        bctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+        bctx.stroke();
+      }
+    }
   }
 
   for (let i = 0; i < streakCount; i++) {
@@ -237,8 +259,8 @@ function makeWoodTextures(THREE, {
     const phase = rand() * Math.PI * 2;
     const dark = rand() > 0.22;
     const col = dark ? darkRgb : highlightRgb;
-    const lw = 0.9 + rand() * 3.2;
-    const al = (dark ? 0.16 : 0.10) + rand() * 0.22;
+    const lw = 0.9 + rand() * 3.4;
+    const al = (dark ? 0.18 : 0.11) + rand() * 0.22;
 
     dctx.beginPath();
     bctx.beginPath();
@@ -254,33 +276,33 @@ function makeWoodTextures(THREE, {
     dctx.lineWidth = lw;
     dctx.stroke();
 
-    const bv = dark ? Math.max(40, 118 - Math.round(al * 95)) : 145;
-    bctx.strokeStyle = `rgba(${bv},${bv},${bv},0.55)`;
+    const bv = dark ? Math.max(36, 114 - Math.round(al * 105)) : 148;
+    bctx.strokeStyle = `rgba(${bv},${bv},${bv},0.58)`;
     bctx.lineWidth = Math.max(0.8, lw * 0.85);
     bctx.stroke();
 
     const rv = dark
-      ? Math.min(235, roughBase + Math.round(roughVar * (0.4 + rand() * 0.9)))
-      : Math.max(40, roughBase - Math.round(roughVar * 0.45));
-    rctx.strokeStyle = `rgba(${rv},${rv},${rv},0.55)`;
+      ? Math.min(240, roughBase + Math.round(roughVar * (0.4 + rand() * 0.95)))
+      : Math.max(36, roughBase - Math.round(roughVar * 0.5));
+    rctx.strokeStyle = `rgba(${rv},${rv},${rv},0.58)`;
     rctx.lineWidth = Math.max(1.0, lw);
     rctx.stroke();
   }
 
-  for (let i = 0; i < 620; i++) {
+  for (let i = 0; i < 900; i++) {
     const px = rand() * size;
     const py = rand() * size;
-    const len = 8 + rand() * 28;
-    const alpha = poreAlpha * (0.4 + rand() * 0.9);
+    const len = 6 + rand() * 26;
+    const alpha = poreAlpha * (0.45 + rand() * 0.95);
     dctx.strokeStyle = `rgba(${darkRgb[0]},${darkRgb[1]},${darkRgb[2]},${alpha.toFixed(3)})`;
-    dctx.lineWidth = 0.7;
+    dctx.lineWidth = 0.75;
     dctx.beginPath();
     dctx.moveTo(px, py);
     dctx.lineTo(vertical ? px : px + len, vertical ? py + len : py);
     dctx.stroke();
 
-    bctx.strokeStyle = 'rgba(70,70,70,0.35)';
-    bctx.lineWidth = 0.7;
+    bctx.strokeStyle = 'rgba(62,62,62,0.42)';
+    bctx.lineWidth = 0.75;
     bctx.beginPath();
     bctx.moveTo(px, py);
     bctx.lineTo(vertical ? px : px + len, vertical ? py + len : py);
@@ -415,32 +437,32 @@ function buildStudioEnv(THREE, renderer) {
 
 function getSharedAssets(THREE) {
   if (_texCache) return _texCache;
-  // Slightly warmer, lower-glare maple squares so warm honey boxwood pieces pop clearly!
+  // World-Championship board luminance separation:
+  // Mid-tone toasted Maple & warm Sienna-Walnut squares sit cleanly BETWEEN
+  // luminous Ivory Boxwood white pieces and deep Ebonized Rosewood black pieces!
   const lightSq = makeWoodTextures(THREE, {
-    baseRgb: [224, 195, 148], darkRgb: [176, 136, 86], highlightRgb: [240, 220, 184],
-    streakCount: 44, poreAlpha: 0.065, roughBase: 92, roughVar: 24, seed: 101,
+    baseRgb: [208, 172, 118], darkRgb: [158, 118, 68], highlightRgb: [228, 198, 152],
+    streakCount: 54, poreAlpha: 0.085, roughBase: 92, roughVar: 26, seed: 101, cathedral: true,
   });
   const darkSq = makeWoodTextures(THREE, {
-    baseRgb: [102, 58, 34], darkRgb: [50, 25, 12], highlightRgb: [144, 86, 50],
-    streakCount: 52, poreAlpha: 0.11, roughBase: 82, roughVar: 28, seed: 202,
+    baseRgb: [122, 72, 42], darkRgb: [68, 36, 18], highlightRgb: [162, 100, 60],
+    streakCount: 58, poreAlpha: 0.125, roughBase: 82, roughVar: 30, seed: 202, cathedral: true,
   });
   const frameWood = makeWoodTextures(THREE, {
-    baseRgb: [60, 32, 18], darkRgb: [28, 14, 7], highlightRgb: [96, 54, 32],
-    streakCount: 56, poreAlpha: 0.11, roughBase: 88, roughVar: 28, seed: 303, repeat: 1.6,
+    baseRgb: [56, 29, 16], darkRgb: [24, 11, 5], highlightRgb: [94, 52, 30],
+    streakCount: 62, poreAlpha: 0.12, roughBase: 86, roughVar: 30, seed: 303, repeat: 1.6, cathedral: true,
   });
-  // Warm antique honey-boxwood (richer contrast so every carved feature reads sharply!)
   const boxwood = makeWoodTextures(THREE, {
-    baseRgb: [224, 190, 134], darkRgb: [164, 120, 64], highlightRgb: [244, 224, 184],
-    streakCount: 62, poreAlpha: 0.065, roughBase: 76, roughVar: 24, seed: 404, vertical: true,
+    baseRgb: [242, 224, 184], darkRgb: [168, 126, 70], highlightRgb: [252, 240, 212],
+    streakCount: 64, poreAlpha: 0.075, roughBase: 76, roughVar: 24, seed: 404, vertical: true,
   });
-  // Sumptuous oiled Indian Rosewood with warm reddish-amber highlights (never flat dead black)
   const rosewood = makeWoodTextures(THREE, {
-    baseRgb: [68, 33, 20], darkRgb: [24, 10, 6], highlightRgb: [132, 66, 36],
-    streakCount: 60, poreAlpha: 0.085, roughBase: 58, roughVar: 24, seed: 505, vertical: true,
+    baseRgb: [36, 18, 12], darkRgb: [12, 5, 3], highlightRgb: [94, 46, 24],
+    streakCount: 62, poreAlpha: 0.09, roughBase: 54, roughVar: 24, seed: 505, vertical: true,
   });
   const tableWood = makeWoodTextures(THREE, {
-    baseRgb: [62, 42, 29], darkRgb: [36, 23, 15], highlightRgb: [88, 62, 44],
-    streakCount: 44, poreAlpha: 0.10, roughBase: 146, roughVar: 30, seed: 606, repeat: 2.2,
+    baseRgb: [54, 35, 24], darkRgb: [28, 17, 11], highlightRgb: [78, 52, 36],
+    streakCount: 48, poreAlpha: 0.11, roughBase: 146, roughVar: 30, seed: 606, repeat: 2.2, cathedral: true,
   });
   const aoTex = makeContactAOTexture(THREE);
   _texCache = { lightSq, darkSq, frameWood, boxwood, rosewood, tableWood, aoTex };
@@ -589,7 +611,7 @@ export class Board3D {
     this.camera = new THREE.PerspectiveCamera(35, w / Math.max(1, hPx), 0.05, 6);
 
     // Side-angled warm window light casts crisp sculptural shadows across every collar, crown & face
-    this.keyLight = new THREE.DirectionalLight(0xfff1dc, 1.38);
+    this.keyLight = new THREE.DirectionalLight(0xfff1dc, 1.24);
     this.keyLight.position.set(-0.78, 0.72, 0.36);
     this.keyLight.castShadow = true;
     const shadowRes = isSmall ? 1024 : 2048;
@@ -706,24 +728,49 @@ export class Board3D {
     base.castShadow = true;
     this.boardGroup.add(base);
 
+    // Double ebony-and-brass marquetry pin-stripe framing the 64 inlaid squares
     const stripeMat = new THREE.MeshStandardMaterial({
-      color: 0xc9a86a,
+      color: 0xd4b270,
       metalness: 0.78,
-      roughness: 0.28,
-      envMapIntensity: 0.95,
+      roughness: 0.26,
+      envMapIntensity: 1.0,
     });
-    const stripeW = 0.0028;
-    const stripeSpan = BOARD_SPAN + stripeW * 2;
-    const mkBar = (w, d, x, z) => {
-      const m = new THREE.Mesh(new THREE.BoxGeometry(w, 0.0014, d), stripeMat);
-      m.position.set(x, -0.0001, z);
-      m.receiveShadow = true;
-      this.boardGroup.add(m);
+    const ebonyMat = new THREE.MeshStandardMaterial({
+      color: 0x160c06,
+      roughness: 0.55,
+      metalness: 0.05,
+    });
+    const mkFrameLines = (span, w, y, mat) => {
+      const full = span + w * 2;
+      const off = (span + w) / 2;
+      [
+        [full, w, 0, -off],
+        [full, w, 0, off],
+        [w, span, -off, 0],
+        [w, span, off, 0],
+      ].forEach(([bw, bd, bx, bz]) => {
+        const m = new THREE.Mesh(new THREE.BoxGeometry(bw, 0.0014, bd), mat);
+        m.position.set(bx, y, bz);
+        m.receiveShadow = true;
+        this.boardGroup.add(m);
+      });
     };
-    mkBar(stripeSpan, stripeW, 0, -(BOARD_SPAN + stripeW) / 2);
-    mkBar(stripeSpan, stripeW, 0, (BOARD_SPAN + stripeW) / 2);
-    mkBar(stripeW, BOARD_SPAN, -(BOARD_SPAN + stripeW) / 2, 0);
-    mkBar(stripeW, BOARD_SPAN, (BOARD_SPAN + stripeW) / 2, 0);
+    mkFrameLines(BOARD_SPAN, 0.0020, -0.0001, ebonyMat);
+    mkFrameLines(BOARD_SPAN + 0.0040, 0.0026, -0.00005, stripeMat);
+    mkFrameLines(BOARD_SPAN + 0.0092, 0.0016, -0.0001, ebonyMat);
+
+    // Subtle inlaid wooden veneer joinery grid seams between the 64 individual squares!
+    const seamMat = new THREE.MeshBasicMaterial({ color: 0x221208, transparent: true, opacity: 0.24, depthWrite: false });
+    for (let i = 1; i < 8; i++) {
+      const p = (i - 4) * SQ;
+      const hLine = new THREE.Mesh(new THREE.PlaneGeometry(BOARD_SPAN, 0.0009), seamMat);
+      hLine.rotation.x = -Math.PI / 2;
+      hLine.position.set(0, 0.00022, p);
+      const vLine = new THREE.Mesh(new THREE.PlaneGeometry(0.0009, BOARD_SPAN), seamMat);
+      vLine.rotation.x = -Math.PI / 2;
+      vLine.position.set(p, 0.00022, 0);
+      this.boardGroup.add(hLine, vLine);
+    }
 
     const sqGeo = new THREE.PlaneGeometry(SQ, SQ);
     const lightMat = new THREE.MeshPhysicalMaterial({
@@ -807,15 +854,16 @@ export class Board3D {
     this.camera.fov = aspect < 0.9 ? preset.fov + 3 : preset.fov;
     this.camera.updateProjectionMatrix();
 
+    // Tight edge-to-edge framing that fills ~95% of the canvas with minimal wasted top space!
     const vFovRad = (this.camera.fov * Math.PI) / 180;
     const hFovRad = 2 * Math.atan(Math.tan(vFovRad / 2) * aspect);
-    const fitHalfW = (FRAME_OUT * 0.54) / Math.max(0.18, Math.sin(hFovRad / 2));
+    const fitHalfW = (FRAME_OUT * 0.51) / Math.max(0.18, Math.sin(hFovRad / 2));
     const polar = preset.polar;
-    const fitHalfH = ((FRAME_OUT * 0.54 * Math.cos(polar) + 0.09) / Math.max(0.18, Math.sin(vFovRad / 2)));
+    const fitHalfH = ((FRAME_OUT * 0.51 * Math.cos(polar) + 0.056) / Math.max(0.18, Math.sin(vFovRad / 2)));
     const dist = Math.max(fitHalfW, fitHalfH) * preset.distMul;
 
     this.camera.position.set(0, Math.cos(polar) * dist, Math.sin(polar) * dist + preset.lookZ);
-    this.camera.lookAt(0, preset.lookZ, -0.008);
+    this.camera.lookAt(0, 0.006, preset.lookZ);
     this.camera.updateMatrixWorld();
   }
 
@@ -870,13 +918,13 @@ export class Board3D {
       group.add(feltMesh);
     }
 
-    // Heroic sideways 68° Knight profile facing toward center so snout, jaw, mane & ears read instantly!
+    // Heroic sideways 74° Knight profile facing toward center so snout, jaw, mane & ears read instantly!
     if (type === 'N') {
       const orient = this.owner.orientation;
       const facesUp = (color === 'w' && orient === 'white') || (color === 'b' && orient === 'black');
       const file = square ? (square.charCodeAt(0) - 97) : 1;
       const onLeftSide = orient === 'white' ? file < 4 : file >= 4;
-      const turn = onLeftSide ? -1.18 : 1.18; // ~68 deg crisp equestrian side profile!
+      const turn = onLeftSide ? -1.29 : 1.29; // ~74 deg crisp equestrian side profile!
       group.rotation.y = (facesUp ? 0 : Math.PI) + (facesUp ? turn : -turn);
     }
     // Aim Bishop's wide diagonal mitre cut toward the player's viewing angle so the slash pops!
@@ -1200,7 +1248,7 @@ export class Board3D {
     const o = this.owner;
     const orient = o.orientation;
 
-    // 1) Square highlights (last move, marks, selected, check)
+    // 1) High-contrast square highlights (last move, marks, selected, check) with crisp raised borders!
     this._clearGroup(this.marksGroup);
     const addSqFill = (sq, colorHex, opacity, y = 0.00065) => {
       const { x, z } = squareWorldXZ(sq, orient);
@@ -1212,39 +1260,70 @@ export class Board3D {
       m.position.set(x, y, z);
       this.marksGroup.add(m);
     };
+    const addSqBorder = (sq, colorHex, opacity = 0.94, thickness = 0.0036, y = 0.00135) => {
+      const { x, z } = squareWorldXZ(sq, orient);
+      const mat = new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity, depthWrite: false });
+      const span = SQ * 0.97;
+      const off = (span - thickness) / 2;
+      [
+        [span, thickness, 0, -off],
+        [span, thickness, 0, off],
+        [thickness, span - thickness * 2, -off, 0],
+        [thickness, span - thickness * 2, off, 0],
+      ].forEach(([bw, bd, ox, oz]) => {
+        const bar = new THREE.Mesh(new THREE.PlaneGeometry(bw, bd), mat);
+        bar.rotation.x = -Math.PI / 2;
+        bar.position.set(x + ox, y, z + oz);
+        this.marksGroup.add(bar);
+      });
+    };
 
     if (o._lastMove) {
       for (const sq of o._lastMove) {
-        addSqFill(sq, isLightSquare(sq) ? 0xf2d65c : 0xc9ab34, 0.44);
+        addSqFill(sq, isLightSquare(sq) ? 0xf7cf28 : 0xe4b618, 0.62, 0.00072);
+        addSqBorder(sq, 0xffea75, 0.88, 0.0028, 0.0012);
       }
     }
-    const markColors = { g: 0x6ba638, o: 0xee9522, r: 0xd9443c, b: 0x3b93df, y: 0xe6b830, sel: 0xf6de58 };
+    const markColors = {
+      g: [0x6cc930, 0xa8f26b],
+      o: [0xf7991e, 0xffca6b],
+      r: [0xeb443b, 0xff8a82],
+      b: [0x3b96eb, 0x8cc8ff],
+      y: [0xf6c924, 0xffef8a],
+      sel: [0xffe135, 0xfff5a8],
+    };
     for (const mk of (o._marks || [])) {
-      addSqFill(mk.square, markColors[mk.color] || 0xf6de58, 0.48, 0.00072);
+      const [fillCol, rimCol] = markColors[mk.color] || markColors.y;
+      addSqFill(mk.square, fillCol, 0.66, 0.00084);
+      addSqBorder(mk.square, rimCol, 0.96, 0.0040, 0.00145);
     }
-    if (o._selected) addSqFill(o._selected, 0xffe45c, 0.56, 0.00076);
+    if (o._selected) {
+      addSqFill(o._selected, 0xffe033, 0.72, 0.00090);
+      addSqBorder(o._selected, 0xfff8b8, 0.98, 0.0044, 0.00155);
+    }
     if (o._checkSquare) {
       const { x, z } = squareWorldXZ(o._checkSquare, orient);
       const c = document.createElement('canvas');
       c.width = c.height = 128;
       const ctx = c.getContext('2d');
       const g = ctx.createRadialGradient(64, 64, 10, 64, 64, 62);
-      g.addColorStop(0, 'rgba(235, 58, 46, 0.94)');
-      g.addColorStop(0.5, 'rgba(220, 48, 38, 0.58)');
-      g.addColorStop(1, 'rgba(220, 48, 38, 0)');
+      g.addColorStop(0, 'rgba(242, 46, 36, 0.98)');
+      g.addColorStop(0.55, 'rgba(224, 42, 32, 0.68)');
+      g.addColorStop(1, 'rgba(224, 42, 32, 0)');
       ctx.fillStyle = g;
       ctx.fillRect(0, 0, 128, 128);
       const tex = new THREE.CanvasTexture(c);
       const m = new THREE.Mesh(
-        new THREE.PlaneGeometry(SQ * 1.18, SQ * 1.18),
+        new THREE.PlaneGeometry(SQ * 1.24, SQ * 1.24),
         new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false }),
       );
       m.rotation.x = -Math.PI / 2;
-      m.position.set(x, 0.0008, z);
+      m.position.set(x, 0.00095, z);
       this.marksGroup.add(m);
+      addSqBorder(o._checkSquare, 0xff5a50, 0.95, 0.0038, 0.0015);
     }
 
-    // 2) Crystal-clear legal move dots & golden capture target collars!
+    // 2) Crystal-clear legal move dots & glowing golden capture collars!
     this._clearGroup(this.dotsGroup);
     if (o._selected && o.showLegal) {
       const seen = new Set();
@@ -1254,28 +1333,26 @@ export class Board3D {
         const isCap = !!mv.captured || (mv.flags && mv.flags.includes('e'));
         const { x, z } = squareWorldXZ(mv.to, orient);
         if (isCap) {
-          // Bold high-contrast capture collar hugging enemy base so capture targets scream "tappable!"
           const ring = new THREE.Mesh(
-            new THREE.RingGeometry(SQ * 0.35, SQ * 0.47, 36),
-            new THREE.MeshBasicMaterial({ color: 0xf4c842, transparent: true, opacity: 0.82, depthWrite: false }),
+            new THREE.RingGeometry(SQ * 0.34, SQ * 0.48, 36),
+            new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.92, depthWrite: false }),
           );
           ring.rotation.x = -Math.PI / 2;
-          ring.position.set(x, 0.0011, z);
+          ring.position.set(x, 0.00135, z);
           this.dotsGroup.add(ring);
         } else {
-          // Dual-tone carved legal dot (crisp dark core + warm ivory rim visible on light & dark wood!)
           const rim = new THREE.Mesh(
-            new THREE.CircleGeometry(SQ * 0.175, 24),
-            new THREE.MeshBasicMaterial({ color: 0xfff3d4, transparent: true, opacity: 0.42, depthWrite: false }),
+            new THREE.CircleGeometry(SQ * 0.19, 24),
+            new THREE.MeshBasicMaterial({ color: 0xfff6dc, transparent: true, opacity: 0.58, depthWrite: false }),
           );
           rim.rotation.x = -Math.PI / 2;
-          rim.position.set(x, 0.00095, z);
+          rim.position.set(x, 0.0011, z);
           const dot = new THREE.Mesh(
-            new THREE.CircleGeometry(SQ * 0.135, 24),
-            new THREE.MeshBasicMaterial({ color: 0x1d130b, transparent: true, opacity: 0.56, depthWrite: false }),
+            new THREE.CircleGeometry(SQ * 0.145, 24),
+            new THREE.MeshBasicMaterial({ color: 0x1a110a, transparent: true, opacity: 0.68, depthWrite: false }),
           );
           dot.rotation.x = -Math.PI / 2;
-          dot.position.set(x, 0.00105, z);
+          dot.position.set(x, 0.0012, z);
           this.dotsGroup.add(rim, dot);
         }
       }
@@ -1283,29 +1360,31 @@ export class Board3D {
 
     // 3) Drag hover highlight frame
     if (this._hoveredSq) {
-      addSqFill(this._hoveredSq, 0xfff0c2, 0.36, 0.00115);
+      addSqFill(this._hoveredSq, 0xfff2bf, 0.44, 0.00125);
+      addSqBorder(this._hoveredSq, 0xffffff, 0.95, 0.0040, 0.00165);
     }
 
-    // 4) Raised sleek 3D arrows (Coach / Engine / Analysis)
+    // 4) High-visibility beveled 3D arrows with dark underside shadow (Coach / Hint / Engine / Analysis)
     this._clearGroup(this.arrowsGroup);
-    const arrowHex = { g: 0x72b832, o: 0xf59718, r: 0xe6453e, b: 0x3596e8, y: 0xebc028 };
+    const arrowHex = { g: 0x6ec92a, o: 0xff9b14, r: 0xf04438, b: 0x3498f0, y: 0xf7c926 };
     for (const a of (o._arrows || [])) {
-      const col = arrowHex[a.color || 'g'] || 0x72b832;
-      const mat = new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: a.opacity ?? 0.90, depthWrite: false });
+      const col = arrowHex[a.color || 'g'] || 0x6ec92a;
+      const mat = new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: a.opacity ?? 0.94, depthWrite: false });
+      const shMat = new THREE.MeshBasicMaterial({ color: 0x140b05, transparent: true, opacity: 0.34, depthWrite: false });
       const p1 = squareWorldXZ(a.from, orient);
       const p2 = squareWorldXZ(a.to, orient);
       const pts = isKnightMove(a.from, a.to)
         ? [p1, Math.abs(p2.x - p1.x) > Math.abs(p2.z - p1.z) ? { x: p2.x, z: p1.z } : { x: p1.x, z: p2.z }, p2]
         : [p1, p2];
-      const y = 0.0046;
+      const y = 0.0058;
       const last = pts[pts.length - 1];
       const prev = pts[pts.length - 2];
       const dx = last.x - prev.x, dz = last.z - prev.z;
       const len = Math.hypot(dx, dz) || 1;
       const ux = dx / len, uz = dz / len;
-      const headLen = SQ * 0.40;
-      const headW = SQ * 0.36;
-      const shaftW = SQ * 0.16;
+      const headLen = SQ * 0.44;
+      const headW = SQ * 0.42;
+      const shaftW = SQ * 0.19;
 
       for (let i = 0; i < pts.length - 1; i++) {
         const a0 = pts[i];
@@ -1313,21 +1392,35 @@ export class Board3D {
         const sdx = b0.x - a0.x, sdz = b0.z - a0.z;
         const slen = Math.hypot(sdx, sdz);
         if (slen < 0.001) continue;
-        const bar = new THREE.Mesh(new THREE.BoxGeometry(shaftW, 0.0018, slen), mat);
-        bar.position.set((a0.x + b0.x) / 2, y, (a0.z + b0.z) / 2);
-        bar.rotation.y = Math.atan2(sdx, sdz);
-        this.arrowsGroup.add(bar);
+        const rotY = Math.atan2(sdx, sdz);
+        const cx = (a0.x + b0.x) / 2, cz = (a0.z + b0.z) / 2;
+        const sh = new THREE.Mesh(new THREE.PlaneGeometry(shaftW * 1.18, slen), shMat);
+        sh.rotation.order = 'YXZ';
+        sh.rotation.y = rotY;
+        sh.rotation.x = -Math.PI / 2;
+        sh.position.set(cx, 0.0022, cz);
+        const bar = new THREE.Mesh(new THREE.BoxGeometry(shaftW, 0.0022, slen), mat);
+        bar.position.set(cx, y, cz);
+        bar.rotation.y = rotY;
+        this.arrowsGroup.add(sh, bar);
       }
       const shape = new THREE.Shape();
-      shape.moveTo(0, headLen * 0.52);
-      shape.lineTo(-headW / 2, -headLen * 0.48);
-      shape.lineTo(headW / 2, -headLen * 0.48);
+      shape.moveTo(0, headLen * 0.54);
+      shape.lineTo(-headW / 2, -headLen * 0.46);
+      shape.lineTo(headW / 2, -headLen * 0.46);
       shape.closePath();
-      const head = new THREE.Mesh(new THREE.ShapeGeometry(shape), mat);
+      const headGeo = new THREE.ShapeGeometry(shape);
+      const hRotZ = -Math.atan2(ux, -uz);
+      const hx = last.x - ux * headLen * 0.42, hz = last.z - uz * headLen * 0.42;
+      const hSh = new THREE.Mesh(headGeo, shMat);
+      hSh.rotation.x = -Math.PI / 2;
+      hSh.rotation.z = hRotZ;
+      hSh.position.set(hx, 0.0023, hz);
+      const head = new THREE.Mesh(headGeo, mat);
       head.rotation.x = -Math.PI / 2;
-      head.rotation.z = -Math.atan2(ux, -uz);
-      head.position.set(last.x - ux * headLen * 0.42, y + 0.0005, last.z - uz * headLen * 0.42);
-      this.arrowsGroup.add(head);
+      head.rotation.z = hRotZ;
+      head.position.set(hx, y + 0.0006, hz);
+      this.arrowsGroup.add(hSh, head);
     }
 
     this._updateBadgeScreenPos();
@@ -1361,23 +1454,48 @@ export class Board3D {
     }, k.glyph));
   }
 
+  /** Unmistakable multi-wave luminous gold hint beacon (1.8s glow + expanding rings). */
   pulse(square) {
+    const THREE = this.THREE;
     const { x, z } = squareWorldXZ(square, this.owner.orientation);
-    const ring = new this.THREE.Mesh(
-      new this.THREE.RingGeometry(SQ * 0.30, SQ * 0.46, 32),
-      new this.THREE.MeshBasicMaterial({ color: 0xffe05a, transparent: true, opacity: 0.92, depthWrite: false }),
+    const fill = new THREE.Mesh(
+      new THREE.PlaneGeometry(SQ * 0.98, SQ * 0.98),
+      new THREE.MeshBasicMaterial({ color: 0xffdd33, transparent: true, opacity: 0.78, depthWrite: false }),
     );
-    ring.rotation.x = -Math.PI / 2;
-    ring.position.set(x, 0.0025, z);
-    this.dotsGroup.add(ring);
-    this._addAnim(720, (t) => {
-      const s = 0.75 + t * 0.72;
-      ring.scale.set(s, s, 1);
-      ring.material.opacity = 0.92 * (1 - t);
+    fill.rotation.x = -Math.PI / 2;
+    fill.position.set(x, 0.0018, z);
+
+    const ring1 = new THREE.Mesh(
+      new THREE.RingGeometry(SQ * 0.34, SQ * 0.50, 36),
+      new THREE.MeshBasicMaterial({ color: 0xfff078, transparent: true, opacity: 0.96, depthWrite: false }),
+    );
+    ring1.rotation.x = -Math.PI / 2;
+    ring1.position.set(x, 0.0028, z);
+
+    const ring2 = new THREE.Mesh(
+      new THREE.RingGeometry(SQ * 0.30, SQ * 0.46, 36),
+      new THREE.MeshBasicMaterial({ color: 0x6ec92a, transparent: true, opacity: 0.92, depthWrite: false }),
+    );
+    ring2.rotation.x = -Math.PI / 2;
+    ring2.position.set(x, 0.0030, z);
+
+    this.dotsGroup.add(fill, ring1, ring2);
+    this._addAnim(1750, (t) => {
+      const wave = 0.5 + 0.5 * Math.sin(t * Math.PI * 3.5);
+      fill.material.opacity = (0.28 + 0.52 * wave) * (1 - t * 0.75);
+      const s1 = 0.75 + Math.min(1, t * 1.6) * 0.85;
+      ring1.scale.set(s1, s1, 1);
+      ring1.material.opacity = Math.max(0, 0.95 * (1 - t * 1.4));
+      const t2 = Math.max(0, (t - 0.28) / 0.72);
+      const s2 = 0.72 + t2 * 0.92;
+      ring2.scale.set(s2, s2, 1);
+      ring2.material.opacity = t < 0.28 ? 0 : Math.max(0, 0.92 * (1 - t2));
     }, () => {
-      this.dotsGroup.remove(ring);
-      ring.geometry.dispose();
-      ring.material.dispose();
+      for (const obj of [fill, ring1, ring2]) {
+        this.dotsGroup.remove(obj);
+        obj.geometry.dispose();
+        obj.material.dispose();
+      }
     });
   }
 
@@ -1400,53 +1518,83 @@ export class Board3D {
   }
 
   /**
-   * Smart 3D piece + board picker:
-   * - Raycasts actual 3D piece meshes FIRST so tapping a piece's head/body picks THAT piece
-   *   instead of the empty floor square behind it.
-   * - When a piece is already selected, prioritizes any legal capture target hit by the ray,
-   *   then legal empty floor squares, then friendly piece re-selection.
+   * Smart moveability-aware 3D piece + board picker (iPhone-thumb perfected!):
+   * - Raycasts actual 3D piece meshes AND the board floor plane.
+   * - When selecting a piece, skips blocked front-rank pieces (e.g. grazing King e1's cross
+   *   when tapping Pawn e2!) and picks the actual movable friendly piece underneath/behind!
+   * - When a piece IS selected, prioritizes legal capture targets & legal destination squares.
+   * - Includes a small 9px touch-slop ring so small-screen thumbs never miss a pawn edge!
    */
   _pickSquare(clientX, clientY) {
-    if (!this._setRayFromClient(clientX, clientY)) return null;
-    const meshes = [];
-    for (const info of this._pieceMap.values()) {
-      if (info.woodMesh && info.woodMesh.userData.square) meshes.push(info.woodMesh);
-    }
-    const hits = meshes.length ? this.raycaster.intersectObjects(meshes, false) : [];
-    const hitSquares = [];
-    for (const h of hits) {
-      const sq = h.object?.userData?.square;
-      if (sq && !hitSquares.includes(sq)) hitSquares.push(sq);
-    }
-
-    const planePt = new this.THREE.Vector3();
-    const planeSq = this.raycaster.ray.intersectPlane(this.boardPlane, planePt)
-      ? worldXZToSquare(planePt.x, planePt.z, this.owner.orientation)
-      : null;
-
     const o = this.owner;
+    const game = o.game;
+    const side = game.turn();
+    const isMovableFriendly = (sq) => {
+      if (!sq) return false;
+      const p = game.get(sq);
+      if (!p || p.color !== side || !o._canMoveColor(p.color)) return false;
+      return game.moves({ square: sq }).length > 0;
+    };
+
+    const sampleAt = (cx, cy) => {
+      if (!this._setRayFromClient(cx, cy)) return { hitSquares: [], planeSq: null };
+      const meshes = [];
+      for (const info of this._pieceMap.values()) {
+        if (info.woodMesh && info.woodMesh.userData.square) meshes.push(info.woodMesh);
+      }
+      const hits = meshes.length ? this.raycaster.intersectObjects(meshes, false) : [];
+      const hitSquares = [];
+      for (const h of hits) {
+        const sq = h.object?.userData?.square;
+        if (sq && !hitSquares.includes(sq)) hitSquares.push(sq);
+      }
+      const planePt = new this.THREE.Vector3();
+      const planeSq = this.raycaster.ray.intersectPlane(this.boardPlane, planePt)
+        ? worldXZToSquare(planePt.x, planePt.z, o.orientation)
+        : null;
+      return { hitSquares, planeSq };
+    };
+
+    const { hitSquares, planeSq } = sampleAt(clientX, clientY);
+
     if (o._selected && o._legalMoves?.length) {
       const legalTos = new Set(o._legalMoves.map((m) => m.to));
       // 1) Tapping a capturable enemy piece mesh -> ALWAYS capture it!
       for (const sq of hitSquares) {
         if (legalTos.has(sq)) return sq;
       }
-      // 2) Tapping the floor of a legal destination square (even slightly behind another piece's tall top)
+      // 2) Tapping the floor of a legal destination square
       if (planeSq && legalTos.has(planeSq)) return planeSq;
       // 3) Tapping the currently selected piece again -> deselect
-      if (hitSquares[0] === o._selected) return o._selected;
-      // 4) Tapping another movable friendly piece -> switch selection cleanly
-      const side = o.game.turn();
+      if (hitSquares[0] === o._selected || planeSq === o._selected) return o._selected;
+      // 4) Switching selection to another movable friendly piece (skipping blocked Rank-1 tall tops!)
       for (const sq of hitSquares) {
-        const p = o.game.get(sq);
-        if (p && p.color === side && o._canMoveColor(p.color)) return sq;
+        if (isMovableFriendly(sq)) return sq;
       }
+      if (isMovableFriendly(planeSq)) return planeSq;
       return planeSq || hitSquares[0] || null;
     }
 
-    // Nothing selected: prefer nearest hit 3D piece mesh so tapping piece heads always selects cleanly!
-    if (hitSquares.length) return hitSquares[0];
-    return planeSq;
+    // Nothing selected yet: prefer first hit friendly piece with actual legal moves,
+    // or the board square directly under the finger if it holds a movable friendly piece!
+    for (const sq of hitSquares) {
+      if (isMovableFriendly(sq)) return sq;
+    }
+    if (isMovableFriendly(planeSq)) return planeSq;
+
+    // Gentle 9px touch-slop ring so narrow iPhone thumbs never miss a pawn edge!
+    if (o.interactive !== 'none') {
+      const offsets = [[0, -9], [0, 9], [-9, 0], [9, 0]];
+      for (const [ox, oy] of offsets) {
+        const s = sampleAt(clientX + ox, clientY + oy);
+        for (const sq of s.hitSquares) {
+          if (isMovableFriendly(sq)) return sq;
+        }
+        if (isMovableFriendly(s.planeSq)) return s.planeSq;
+      }
+    }
+
+    return planeSq || hitSquares[0] || null;
   }
 
   _onPointerDown(e) {

@@ -999,11 +999,14 @@ a.card:active, button.card:active, .card.tap:active {
 .screen-header-btn.plan-active { background: var(--plan-soft); color: var(--plan-ink); }
 
 /* ----------------------------------------------------- Real 3D Wood Board */
-.board-host.has-3d .board {
+.board-host.has-3d > .board {
   box-shadow: 0 12px 34px rgba(24, 13, 6, .42), 0 0 0 1px rgba(201, 168, 106, .28);
   background: #2a1e16;
 }
-.board-host.has-3d .board > :not(.board3d-layer) { visibility: hidden; pointer-events: none; }
+.board-host.has-3d > .board > :not(.board3d-layer) { visibility: hidden; pointer-events: none; }
+.plan-board.has-3d > .board {
+  box-shadow: 0 0 0 3px var(--plan), 0 10px 28px rgba(44, 108, 184, .34);
+}
 .board3d-layer {
   position: absolute;
   inset: 0;

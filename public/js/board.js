@@ -9,7 +9,7 @@ export function registerBoard3DModule(mod) { _board3dMod = mod; }
 
 function wants3D(container) {
   if (typeof document === 'undefined' || typeof window === 'undefined') return false;
-  if (!container || container.classList?.contains('plan-board')) return false;
+  if (!container) return false;
   if (document.documentElement?.dataset?.boardTheme !== 'wood3d') return false;
   return typeof window.WebGLRenderingContext !== 'undefined';
 }
