@@ -1,9 +1,10 @@
 // /js/board3d.js — Museum-grade real-time 3D Staunton wooden chess board & pieces.
 // Powered by self-hosted Three.js + Bob-authored staunton.glb + procedural PBR wood textures.
-// Lazy-loaded ONLY when 3D board theme is active; zero idle GPU usage (renders strictly on demand).
+// Zero idle GPU usage (renders strictly on demand), true 3D piece-mesh raycast picking,
+// baked sculptural crevice shading, and smooth sliding / knight-hop / capture physics.
 
 import { h, pieceUrl, CLASSIFICATIONS } from '/js/ui.js';
-import { sound, soundForMove } from '/js/sound.js';
+import { sound } from '/js/sound.js';
 
 const SQ = 0.055;           // FIDE tournament 55 mm square
 const BOARD_SPAN = SQ * 8;  // 0.440 m playing field
@@ -14,15 +15,17 @@ const BOARD_THICK = 0.028;
 
 const PROMO_ORDER = ['q', 'n', 'r', 'b'];
 
-// Singletons cached across screen navigations so opening a new game is instantaneous.
+// Singletons cached across screen navigations so opening any new game is instantaneous (0 ms).
 let _threePromise = null;
 let _glbPromise = null;
+let _cachedThree = null;
+let _cachedTemplates = null;
 let _texCache = null;
 
 const CAMERA_PRESETS = {
-  low:    { polar: 0.96, distMul: 0.92, fov: 34, lookZ: 0.018 },
-  seated: { polar: 0.76, distMul: 0.93, fov: 35, lookZ: 0.012 },
-  top:    { polar: 0.32, distMul: 0.92, fov: 33, lookZ: 0.0 },
+  low:    { polar: 0.94, distMul: 0.92, fov: 34, lookZ: 0.018 },
+  seated: { polar: 0.74, distMul: 0.93, fov: 35, lookZ: 0.012 },
+  top:    { polar: 0.30, distMul: 0.92, fov: 33, lookZ: 0.0 },
 };
 
 function loadScript(src) {
@@ -43,18 +46,104 @@ function loadScript(src) {
   });
 }
 
+export function getCached3D() {
+  if (_cachedThree && _cachedTemplates) return { THREE: _cachedThree, templates: _cachedTemplates };
+  return null;
+}
+
 export function ensureThree() {
+  if (_cachedThree) return Promise.resolve(_cachedThree);
   if (_threePromise) return _threePromise;
   _threePromise = (async () => {
     if (!window.THREE) await loadScript('/js/vendor/three.min.js');
     if (!window.THREE?.GLTFLoader) await loadScript('/js/vendor/GLTFLoader.js');
-    return window.THREE;
+    _cachedThree = window.THREE;
+    return _cachedThree;
   })();
   _threePromise.catch(() => { _threePromise = null; });
   return _threePromise;
 }
 
+/**
+ * Bakes sculptural crevice ambient occlusion into vertex colors so collars,
+ * crown bowls, bishop mitre slashes, rook battlements, and knight facial cuts
+ * pop with crisp hand-carved depth even on light boxwood pieces!
+ */
+function prepareWoodGeometry(THREE, geo, type) {
+  geo.computeVertexNormals();
+  geo.computeBoundingBox();
+  const pos = geo.attributes.position;
+  const nrm = geo.attributes.normal;
+  const bb = geo.boundingBox;
+  const minY = bb.min.y;
+  const maxY = bb.max.y;
+  const hSpan = Math.max(0.001, maxY - minY);
+
+  // 1) Organic oblique lathe-grain UVs
+  if (!geo.attributes.uv) {
+    const uvs = new Float32Array(pos.count * 2);
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+      const theta = Math.atan2(x, z) / (Math.PI * 2) + 0.5;
+      uvs[i * 2] = theta * 1.45 + x * 6.5;
+      uvs[i * 2 + 1] = y * 10.0 + z * 5.0;
+    }
+    geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+  }
+
+  // 2) Sculptural crevice darkening (vertex color multiplier)
+  const colors = new Float32Array(pos.count * 3);
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+    const nx = nrm.getX(i), ny = nrm.getY(i), nz = nrm.getZ(i);
+    const r = Math.hypot(x, z);
+    const yn = (y - minY) / hSpan; // 0 = base, 1 = top finial
+
+    // Base grounding + subtle downward under-collar occlusion
+    let shade = 0.88 + 0.14 * Math.max(0, ny) - 0.19 * Math.max(0, -ny);
+    // Gentle vertical warmth (slightly deeper near base, clearer silhouette at crown)
+    shade *= 0.90 + 0.13 * Math.pow(yn, 0.7);
+
+    // Piece-specific sculptural accents so EVERY silhouette reads in 0.1s!
+    if (type === 'K') {
+      // Darken under the flared collar & cross neck so the royal cross stands out sharply
+      if (yn > 0.56 && yn < 0.70 && r < 0.0115) shade *= 0.74;
+      if (yn > 0.85 && yn < 0.91 && r < 0.0055) shade *= 0.72;
+    } else if (type === 'Q') {
+      // Darken deep inner coronet bowl so the 8 crown points gleam with dramatic contrast
+      if (yn > 0.80 && r < 0.0112) shade *= 0.60;
+      if (yn > 0.60 && yn < 0.72 && r < 0.010) shade *= 0.75;
+    } else if (type === 'B') {
+      // Darken the interior walls of the diagonal mitre cleft so the slash is unmistakable!
+      const radialDot = r > 0.0005 ? (x * nx + z * nz) / r : 0;
+      if (yn > 0.70 && yn < 0.93 && radialDot < 0.28) shade *= 0.54;
+      if (yn > 0.56 && yn < 0.66 && r < 0.009) shade *= 0.76;
+    } else if (type === 'R') {
+      // Darken the recessed inner turret courtyard & battlement notches!
+      const radialDot = r > 0.0005 ? (x * nx + z * nz) / r : 0;
+      if (yn > 0.76 && (r < 0.0102 || radialDot < 0.25)) shade *= 0.56;
+      if (yn > 0.65 && yn < 0.74 && r < 0.0115) shade *= 0.78;
+    } else if (type === 'N') {
+      // Darken under-jaw throat recess, carved eye sockets, mouth cleft, and mane grooves!
+      if (yn > 0.50 && yn < 0.68 && ny < -0.25) shade *= 0.66;
+      if (yn > 0.45 && r < 0.0068) shade *= 0.78;
+      if (yn > 0.24 && yn < 0.34 && r < 0.013) shade *= 0.80;
+    } else if (type === 'P') {
+      // Crisp collar shadow under the pawn sphere
+      if (yn > 0.58 && yn < 0.72 && r < 0.0068) shade *= 0.74;
+    }
+
+    const s = Math.max(0.46, Math.min(1.03, shade));
+    // Subtle warm sepia tint inside crevices (looks like real hand-waxed wood polish!)
+    colors[i * 3]     = Math.min(1, s * 1.01);
+    colors[i * 3 + 1] = Math.min(1, s * (0.96 + 0.04 * s));
+    colors[i * 3 + 2] = Math.min(1, s * (0.90 + 0.10 * s));
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+}
+
 export function ensureStauntonTemplates(THREE) {
+  if (_cachedTemplates) return Promise.resolve(_cachedTemplates);
   if (_glbPromise) return _glbPromise;
   _glbPromise = new Promise((resolve, reject) => {
     const loader = new THREE.GLTFLoader();
@@ -65,30 +154,30 @@ export function ensureStauntonTemplates(THREE) {
         const m = /^([KQRBNP])_(wood|felt)$/.exec(obj.name);
         if (!m) return;
         const [, type, part] = m;
-        obj.geometry.computeVertexNormals();
-        // Generate organic lathe-grain cylindrical UVs for wood parts (Bob GLB omits UVs).
-        if (part === 'wood' && !obj.geometry.attributes.uv) {
-          const pos = obj.geometry.attributes.position;
-          const uvs = new Float32Array(pos.count * 2);
-          for (let i = 0; i < pos.count; i++) {
-            const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
-            const theta = Math.atan2(x, z) / (Math.PI * 2) + 0.5;
-            // Subtle oblique grain cut through the turned billet so rings wrap organically!
-            const u = theta * 1.4 + x * 6.5;
-            const v = y * 9.5 + z * 5.0;
-            uvs[i * 2] = u;
-            uvs[i * 2 + 1] = v;
-          }
-          obj.geometry.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
-        }
+        if (part === 'wood') prepareWoodGeometry(THREE, obj.geometry, type);
+        else obj.geometry.computeVertexNormals();
         if (!templates[type]) templates[type] = {};
         templates[type][part] = obj.geometry;
       });
+      _cachedTemplates = templates;
       resolve(templates);
     }, undefined, reject);
   });
   _glbPromise.catch(() => { _glbPromise = null; });
   return _glbPromise;
+}
+
+/** Eager background preload on app boot so opening any game shows 3D on frame 1 (zero 2D flash). */
+export async function preload3D() {
+  if (typeof window === 'undefined' || typeof window.WebGLRenderingContext === 'undefined') return null;
+  try {
+    const THREE = await ensureThree();
+    const templates = await ensureStauntonTemplates(THREE);
+    getSharedAssets(THREE);
+    return { THREE, templates };
+  } catch {
+    return null;
+  }
 }
 
 // ------------------------------------------------ procedural PBR wood -----
@@ -101,7 +190,6 @@ function seededRand(seed) {
   };
 }
 
-/** Generates seamless cathedral hardwood diffuse + bump + roughness maps on canvas. */
 function makeWoodTextures(THREE, {
   baseRgb, darkRgb, highlightRgb, streakCount = 42, poreAlpha = 0.08,
   roughBase = 92, roughVar = 26, seed = 42, repeat = 1, vertical = false,
@@ -120,7 +208,6 @@ function makeWoodTextures(THREE, {
   roughCanvas.width = roughCanvas.height = size;
   const rctx = roughCanvas.getContext('2d');
 
-  // Base fill
   dctx.fillStyle = `rgb(${baseRgb[0]},${baseRgb[1]},${baseRgb[2]})`;
   dctx.fillRect(0, 0, size, size);
   bctx.fillStyle = 'rgb(128,128,128)';
@@ -128,7 +215,6 @@ function makeWoodTextures(THREE, {
   rctx.fillStyle = `rgb(${roughBase},${roughBase},${roughBase})`;
   rctx.fillRect(0, 0, size, size);
 
-  // Soft broad tonal bands (heartwood / sapwood warmth)
   for (let i = 0; i < 14; i++) {
     const pos = rand() * size;
     const width = 22 + rand() * 72;
@@ -136,7 +222,7 @@ function makeWoodTextures(THREE, {
       ? dctx.createLinearGradient(pos - width, 0, pos + width, 0)
       : dctx.createLinearGradient(0, pos - width, 0, pos + width);
     const col = i % 2 === 0 ? darkRgb : highlightRgb;
-    const alpha = 0.07 + rand() * 0.14;
+    const alpha = 0.08 + rand() * 0.15;
     grad.addColorStop(0, `rgba(${col[0]},${col[1]},${col[2]},0)`);
     grad.addColorStop(0.5, `rgba(${col[0]},${col[1]},${col[2]},${alpha})`);
     grad.addColorStop(1, `rgba(${col[0]},${col[1]},${col[2]},0)`);
@@ -144,16 +230,15 @@ function makeWoodTextures(THREE, {
     dctx.fillRect(0, 0, size, size);
   }
 
-  // Organic wavy cathedral grain streaks
   for (let i = 0; i < streakCount; i++) {
     const y0 = (i / streakCount) * size + (rand() - 0.5) * 9;
     const amp = 3 + rand() * 14;
     const freq = (1 + Math.floor(rand() * 3)) * Math.PI * 2 / size;
     const phase = rand() * Math.PI * 2;
-    const dark = rand() > 0.25;
+    const dark = rand() > 0.22;
     const col = dark ? darkRgb : highlightRgb;
     const lw = 0.9 + rand() * 3.2;
-    const al = (dark ? 0.14 : 0.09) + rand() * 0.20;
+    const al = (dark ? 0.16 : 0.10) + rand() * 0.22;
 
     dctx.beginPath();
     bctx.beginPath();
@@ -182,7 +267,6 @@ function makeWoodTextures(THREE, {
     rctx.stroke();
   }
 
-  // Fine natural wood pore micro-fibers (gives crisp close-up satin realism)
   for (let i = 0; i < 620; i++) {
     const px = rand() * size;
     const py = rand() * size;
@@ -227,10 +311,10 @@ function makeContactAOTexture(THREE) {
   c.width = c.height = size;
   const ctx = c.getContext('2d');
   const g = ctx.createRadialGradient(size / 2, size / 2, size * 0.14, size / 2, size / 2, size * 0.5);
-  g.addColorStop(0, 'rgba(18, 10, 4, 0.58)');
-  g.addColorStop(0.55, 'rgba(18, 10, 4, 0.34)');
-  g.addColorStop(0.82, 'rgba(18, 10, 4, 0.10)');
-  g.addColorStop(1, 'rgba(18, 10, 4, 0)');
+  g.addColorStop(0, 'rgba(16, 9, 3, 0.62)');
+  g.addColorStop(0.55, 'rgba(16, 9, 3, 0.36)');
+  g.addColorStop(0.82, 'rgba(16, 9, 3, 0.11)');
+  g.addColorStop(1, 'rgba(16, 9, 3, 0)');
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, size, size);
   const tex = new THREE.CanvasTexture(c);
@@ -238,7 +322,6 @@ function makeContactAOTexture(THREE) {
   return tex;
 }
 
-/** Crisp engraved coordinate border canvas for a wooden tournament frame. */
 function makeCoordTexture(THREE, orientation = 'white') {
   const w = 1024, h = 1024;
   const c = document.createElement('canvas');
@@ -247,7 +330,6 @@ function makeCoordTexture(THREE, orientation = 'white') {
   const ctx = c.getContext('2d');
   ctx.clearRect(0, 0, w, h);
 
-  // Map outer frame span (FRAME_OUT = 0.512) -> 1024 px
   const pxPerM = w / FRAME_OUT;
   const playPx = BOARD_SPAN * pxPerM;
   const margin = (w - playPx) / 2;
@@ -255,7 +337,7 @@ function makeCoordTexture(THREE, orientation = 'white') {
 
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.font = `700 ${Math.round(margin * 0.37)}px -apple-system, BlinkMacSystemFont, "SF Pro Text", Georgia, serif`;
+  ctx.font = `700 ${Math.round(margin * 0.38)}px -apple-system, BlinkMacSystemFont, "SF Pro Text", Georgia, serif`;
 
   const files = orientation === 'white'
     ? ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h']
@@ -265,10 +347,9 @@ function makeCoordTexture(THREE, orientation = 'white') {
     : ['1', '2', '3', '4', '5', '6', '7', '8'];
 
   const drawLabel = (ch, x, y) => {
-    // Subtle dark recessed shadow + warm satin brass/maple ink
-    ctx.fillStyle = 'rgba(18, 9, 4, 0.55)';
+    ctx.fillStyle = 'rgba(16, 8, 3, 0.60)';
     ctx.fillText(ch, x + 0.8, y + 1.1);
-    ctx.fillStyle = 'rgba(229, 200, 144, 0.90)';
+    ctx.fillStyle = 'rgba(232, 204, 148, 0.92)';
     ctx.fillText(ch, x, y);
   };
 
@@ -288,44 +369,40 @@ function makeCoordTexture(THREE, orientation = 'white') {
   return tex;
 }
 
-/** Builds a warm procedural studio room environment (window key + warm ceiling + wood bounce). */
 function buildStudioEnv(THREE, renderer) {
   const pmrem = new THREE.PMREMGenerator(renderer);
   pmrem.compileEquirectangularShader();
   const envScene = new THREE.Scene();
-  envScene.background = new THREE.Color(0x281e17);
+  envScene.background = new THREE.Color(0x261b14);
 
-  // Warm soft ceiling panel
   const ceil = new THREE.Mesh(
     new THREE.PlaneGeometry(14, 14),
-    new THREE.MeshBasicMaterial({ color: new THREE.Color(1.35, 1.24, 1.08), side: THREE.DoubleSide }),
+    new THREE.MeshBasicMaterial({ color: new THREE.Color(1.18, 1.08, 0.94), side: THREE.DoubleSide }),
   );
   ceil.position.set(0, 6, 0);
   ceil.rotation.x = Math.PI / 2;
   envScene.add(ceil);
 
-  // Large bright northlight window on the left-front (gives iconic satin French-polish streaks!)
+  // Northlight studio window on left-front for crisp French-polish wood highlights
   const win = new THREE.Mesh(
-    new THREE.PlaneGeometry(9, 7),
-    new THREE.MeshBasicMaterial({ color: new THREE.Color(3.6, 3.25, 2.75), side: THREE.DoubleSide }),
+    new THREE.PlaneGeometry(8.5, 6.5),
+    new THREE.MeshBasicMaterial({ color: new THREE.Color(3.1, 2.8, 2.38), side: THREE.DoubleSide }),
   );
-  win.position.set(-7.5, 3.6, 3.8);
+  win.position.set(-7.5, 3.6, 3.6);
   win.lookAt(0, 0, 0);
   envScene.add(win);
 
-  // Subtle cool-neutral fill card on right side so rosewood curves never go dead black
   const fill = new THREE.Mesh(
     new THREE.PlaneGeometry(8, 6),
-    new THREE.MeshBasicMaterial({ color: new THREE.Color(1.05, 1.12, 1.22), side: THREE.DoubleSide }),
+    new THREE.MeshBasicMaterial({ color: new THREE.Color(0.95, 1.02, 1.12), side: THREE.DoubleSide }),
   );
   fill.position.set(7.5, 2.8, -2.5);
   fill.lookAt(0, 0, 0);
   envScene.add(fill);
 
-  // Warm mahogany floor bounce
   const floor = new THREE.Mesh(
     new THREE.PlaneGeometry(18, 18),
-    new THREE.MeshBasicMaterial({ color: new THREE.Color(0.32, 0.21, 0.13), side: THREE.DoubleSide }),
+    new THREE.MeshBasicMaterial({ color: new THREE.Color(0.28, 0.18, 0.11), side: THREE.DoubleSide }),
   );
   floor.position.set(0, -4, 0);
   floor.rotation.x = -Math.PI / 2;
@@ -338,29 +415,32 @@ function buildStudioEnv(THREE, renderer) {
 
 function getSharedAssets(THREE) {
   if (_texCache) return _texCache;
+  // Slightly warmer, lower-glare maple squares so warm honey boxwood pieces pop clearly!
   const lightSq = makeWoodTextures(THREE, {
-    baseRgb: [232, 203, 156], darkRgb: [184, 144, 92], highlightRgb: [248, 231, 198],
-    streakCount: 44, poreAlpha: 0.065, roughBase: 84, roughVar: 24, seed: 101,
+    baseRgb: [224, 195, 148], darkRgb: [176, 136, 86], highlightRgb: [240, 220, 184],
+    streakCount: 44, poreAlpha: 0.065, roughBase: 92, roughVar: 24, seed: 101,
   });
   const darkSq = makeWoodTextures(THREE, {
-    baseRgb: [104, 60, 35], darkRgb: [52, 26, 13], highlightRgb: [148, 88, 52],
-    streakCount: 52, poreAlpha: 0.11, roughBase: 78, roughVar: 28, seed: 202,
+    baseRgb: [102, 58, 34], darkRgb: [50, 25, 12], highlightRgb: [144, 86, 50],
+    streakCount: 52, poreAlpha: 0.11, roughBase: 82, roughVar: 28, seed: 202,
   });
   const frameWood = makeWoodTextures(THREE, {
-    baseRgb: [64, 35, 20], darkRgb: [30, 15, 8], highlightRgb: [102, 58, 34],
-    streakCount: 56, poreAlpha: 0.11, roughBase: 86, roughVar: 28, seed: 303, repeat: 1.6,
+    baseRgb: [60, 32, 18], darkRgb: [28, 14, 7], highlightRgb: [96, 54, 32],
+    streakCount: 56, poreAlpha: 0.11, roughBase: 88, roughVar: 28, seed: 303, repeat: 1.6,
   });
+  // Warm antique honey-boxwood (richer contrast so every carved feature reads sharply!)
   const boxwood = makeWoodTextures(THREE, {
-    baseRgb: [229, 198, 146], darkRgb: [176, 134, 80], highlightRgb: [247, 229, 194],
-    streakCount: 56, poreAlpha: 0.055, roughBase: 70, roughVar: 24, seed: 404, vertical: true,
+    baseRgb: [224, 190, 134], darkRgb: [164, 120, 64], highlightRgb: [244, 224, 184],
+    streakCount: 62, poreAlpha: 0.065, roughBase: 76, roughVar: 24, seed: 404, vertical: true,
   });
+  // Sumptuous oiled Indian Rosewood with warm reddish-amber highlights (never flat dead black)
   const rosewood = makeWoodTextures(THREE, {
-    baseRgb: [64, 31, 19], darkRgb: [24, 10, 6], highlightRgb: [122, 60, 33],
-    streakCount: 58, poreAlpha: 0.085, roughBase: 58, roughVar: 24, seed: 505, vertical: true,
+    baseRgb: [68, 33, 20], darkRgb: [24, 10, 6], highlightRgb: [132, 66, 36],
+    streakCount: 60, poreAlpha: 0.085, roughBase: 58, roughVar: 24, seed: 505, vertical: true,
   });
   const tableWood = makeWoodTextures(THREE, {
-    baseRgb: [66, 45, 31], darkRgb: [40, 26, 17], highlightRgb: [92, 65, 46],
-    streakCount: 44, poreAlpha: 0.10, roughBase: 144, roughVar: 30, seed: 606, repeat: 2.2,
+    baseRgb: [62, 42, 29], darkRgb: [36, 23, 15], highlightRgb: [88, 62, 44],
+    streakCount: 44, poreAlpha: 0.10, roughBase: 146, roughVar: 30, seed: 606, repeat: 2.2,
   });
   const aoTex = makeContactAOTexture(THREE);
   _texCache = { lightSq, darkSq, frameWood, boxwood, rosewood, tableWood, aoTex };
@@ -438,25 +518,22 @@ function easeInOutQuad(t) { return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2
 
 export class Board3D {
   constructor(ownerBoard, hostEl, { THREE, templates, angle = 'seated' }) {
-    this.owner = ownerBoard; // logical owner Board (holds chess.js game state)
+    this.owner = ownerBoard;
     this.host = hostEl;
     this.THREE = THREE;
     this.templates = templates;
     this.angle = CAMERA_PRESETS[angle] ? angle : 'seated';
-    this._yaw = 0; // gentle subtle user orbit around board center (radians)
-    this._pitchOff = 0;
 
-    this._pieceMap = new Map(); // square -> { group, code, ao, shadowBase }
+    this._pieceMap = new Map(); // square -> { group, woodMesh, ao, aoScale, code }
     this._animations = [];
     this._raf = 0;
     this._disposed = false;
-    this._lastDrag = null; // { from, group, x, z, y, px, pz }
+    this._lastDrag = null;
     this._hoveredSq = null;
     this._coordMesh = null;
     this._coordTexWhite = null;
     this._coordTexBlack = null;
     this._promoOverlay = null;
-    this._badgeEl = null;
 
     this._onPointerDown = this._onPointerDown.bind(this);
     this._tick = this._tick.bind(this);
@@ -479,6 +556,8 @@ export class Board3D {
     this.root.append(this.canvas, this.badgeHost, this.promoHost);
     this.host.appendChild(this.root);
     this.canvas.addEventListener('pointerdown', this._onPointerDown);
+    // Expose lightweight handle on canvas for diagnostic/test inspection
+    this.canvas._board3d = this;
   }
 
   _initScene() {
@@ -493,24 +572,25 @@ export class Board3D {
       powerPreference: 'high-performance',
     });
     const isSmall = Math.min(window.innerWidth, window.innerHeight) < 650;
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isSmall ? 2.0 : 2.0));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2.0));
     this.renderer.setSize(w, hPx, false);
     this.renderer.outputEncoding = THREE.sRGBEncoding;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.16;
+    // Balanced filmic exposure keeps white boxwood richly shaded (never blown-out white!)
+    this.renderer.toneMappingExposure = 1.04;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0x211610);
-    this.scene.fog = new THREE.FogExp2(0x211610, 0.14);
+    this.scene.fog = new THREE.FogExp2(0x211610, 0.12);
     this.scene.environment = buildStudioEnv(THREE, this.renderer);
 
     this.camera = new THREE.PerspectiveCamera(35, w / Math.max(1, hPx), 0.05, 6);
 
-    // Warm northlight window key light (left-front-above) — casts rich architectural shadows across the wood.
-    this.keyLight = new THREE.DirectionalLight(0xfff0d6, 1.72);
-    this.keyLight.position.set(-0.74, 0.78, 0.42);
+    // Side-angled warm window light casts crisp sculptural shadows across every collar, crown & face
+    this.keyLight = new THREE.DirectionalLight(0xfff1dc, 1.38);
+    this.keyLight.position.set(-0.78, 0.72, 0.36);
     this.keyLight.castShadow = true;
     const shadowRes = isSmall ? 1024 : 2048;
     this.keyLight.shadow.mapSize.set(shadowRes, shadowRes);
@@ -525,16 +605,14 @@ export class Board3D {
     this.keyLight.shadow.normalBias = 0.0038;
     this.scene.add(this.keyLight);
 
-    // Balanced cool-warm studio ambient fill (keeps shadow depth crisp without crushing rosewood detail)
-    this.hemi = new THREE.HemisphereLight(0xf6efe4, 0x3b2416, 0.40);
+    this.hemi = new THREE.HemisphereLight(0xf6efe4, 0x3b2416, 0.38);
     this.scene.add(this.hemi);
 
-    // Warm back-right rim light so dark rosewood collars, crowns, and knight ears gleam sharply
-    this.rim = new THREE.DirectionalLight(0xffdfb4, 0.78);
-    this.rim.position.set(0.64, 0.52, -0.68);
+    // Warm rim light from back-right separates dark rosewood & light boxwood cleanly
+    this.rim = new THREE.DirectionalLight(0xffdfb4, 0.72);
+    this.rim.position.set(0.66, 0.50, -0.68);
     this.scene.add(this.rim);
 
-    // Layer groups
     this.boardGroup = new THREE.Group();
     this.marksGroup = new THREE.Group();
     this.dotsGroup = new THREE.Group();
@@ -544,6 +622,7 @@ export class Board3D {
 
     this.raycaster = new THREE.Raycaster();
     this.boardPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+    this.dragPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.014);
   }
 
   _buildMaterials() {
@@ -552,27 +631,29 @@ export class Board3D {
 
     this.matWhiteWood = new THREE.MeshPhysicalMaterial({
       color: 0xffffff,
+      vertexColors: true,
       map: tex.boxwood.map,
       bumpMap: tex.boxwood.bumpMap,
-      bumpScale: 0.00045,
+      bumpScale: 0.0005,
       roughnessMap: tex.boxwood.roughnessMap,
-      roughness: 0.92, // multiplied by roughnessMap (~0.22–0.38 effective!)
+      roughness: 0.94,
       metalness: 0.02,
-      clearcoat: 0.44,
-      clearcoatRoughness: 0.22,
-      envMapIntensity: 0.92,
+      clearcoat: 0.34,
+      clearcoatRoughness: 0.26,
+      envMapIntensity: 0.80,
     });
 
     this.matBlackWood = new THREE.MeshPhysicalMaterial({
       color: 0xffffff,
+      vertexColors: true,
       map: tex.rosewood.map,
       bumpMap: tex.rosewood.bumpMap,
       bumpScale: 0.00055,
       roughnessMap: tex.rosewood.roughnessMap,
-      roughness: 0.88, // multiplied by roughnessMap (~0.18–0.34 effective!)
+      roughness: 0.88,
       metalness: 0.04,
-      clearcoat: 0.56,
-      clearcoatRoughness: 0.17,
+      clearcoat: 0.54,
+      clearcoatRoughness: 0.18,
       envMapIntensity: 1.08,
     });
 
@@ -591,7 +672,6 @@ export class Board3D {
     const THREE = this.THREE;
     const tex = getSharedAssets(THREE);
 
-    // Rich walnut tabletop beneath the chessboard
     const tableGeo = new THREE.PlaneGeometry(3.2, 3.2);
     const tableMat = new THREE.MeshStandardMaterial({
       map: tex.tableWood.map,
@@ -600,7 +680,7 @@ export class Board3D {
       roughnessMap: tex.tableWood.roughnessMap,
       roughness: 0.95,
       metalness: 0.02,
-      envMapIntensity: 0.55,
+      envMapIntensity: 0.50,
     });
     const table = new THREE.Mesh(tableGeo, tableMat);
     table.rotation.x = -Math.PI / 2;
@@ -608,7 +688,6 @@ export class Board3D {
     table.receiveShadow = true;
     this.boardGroup.add(table);
 
-    // Solid thick beveled walnut cabinet base
     const baseGeo = new THREE.BoxGeometry(FRAME_OUT, BOARD_THICK, FRAME_OUT);
     const frameMat = new THREE.MeshPhysicalMaterial({
       map: tex.frameWood.map,
@@ -617,9 +696,9 @@ export class Board3D {
       roughnessMap: tex.frameWood.roughnessMap,
       roughness: 0.92,
       metalness: 0.04,
-      clearcoat: 0.36,
+      clearcoat: 0.34,
       clearcoatRoughness: 0.28,
-      envMapIntensity: 0.85,
+      envMapIntensity: 0.80,
     });
     const base = new THREE.Mesh(baseGeo, frameMat);
     base.position.y = -BOARD_THICK / 2 - 0.0002;
@@ -627,12 +706,11 @@ export class Board3D {
     base.castShadow = true;
     this.boardGroup.add(base);
 
-    // Thin satin brass inlay pin-stripe framing the 64 squares
     const stripeMat = new THREE.MeshStandardMaterial({
       color: 0xc9a86a,
       metalness: 0.78,
       roughness: 0.28,
-      envMapIntensity: 1.0,
+      envMapIntensity: 0.95,
     });
     const stripeW = 0.0028;
     const stripeSpan = BOARD_SPAN + stripeW * 2;
@@ -647,18 +725,17 @@ export class Board3D {
     mkBar(stripeW, BOARD_SPAN, -(BOARD_SPAN + stripeW) / 2, 0);
     mkBar(stripeW, BOARD_SPAN, (BOARD_SPAN + stripeW) / 2, 0);
 
-    // 64 individually textured wooden squares (subtle per-square UV offset + rotation so grain NEVER tiles!)
     const sqGeo = new THREE.PlaneGeometry(SQ, SQ);
     const lightMat = new THREE.MeshPhysicalMaterial({
       map: tex.lightSq.map,
       bumpMap: tex.lightSq.bumpMap,
       bumpScale: 0.00045,
       roughnessMap: tex.lightSq.roughnessMap,
-      roughness: 0.94,
+      roughness: 0.95,
       metalness: 0.02,
-      clearcoat: 0.34,
-      clearcoatRoughness: 0.26,
-      envMapIntensity: 0.85,
+      clearcoat: 0.28,
+      clearcoatRoughness: 0.30,
+      envMapIntensity: 0.78,
     });
     const darkMat = new THREE.MeshPhysicalMaterial({
       map: tex.darkSq.map,
@@ -667,9 +744,9 @@ export class Board3D {
       roughnessMap: tex.darkSq.roughnessMap,
       roughness: 0.90,
       metalness: 0.03,
-      clearcoat: 0.42,
-      clearcoatRoughness: 0.22,
-      envMapIntensity: 0.92,
+      clearcoat: 0.38,
+      clearcoatRoughness: 0.24,
+      envMapIntensity: 0.88,
     });
 
     const rand = seededRand(777);
@@ -696,7 +773,6 @@ export class Board3D {
       }
     }
 
-    // Soft brass-engraved coordinates overlay on top of the walnut frame border
     this._coordTexWhite = makeCoordTexture(THREE, 'white');
     this._coordTexBlack = makeCoordTexture(THREE, 'black');
     const coordGeo = new THREE.PlaneGeometry(FRAME_OUT, FRAME_OUT);
@@ -716,8 +792,6 @@ export class Board3D {
   setAngle(angle) {
     if (!CAMERA_PRESETS[angle]) return;
     this.angle = angle;
-    this._yaw = 0;
-    this._pitchOff = 0;
     this._updateCamera();
     this.syncAnnotations();
     this.renderOnce();
@@ -733,19 +807,14 @@ export class Board3D {
     this.camera.fov = aspect < 0.9 ? preset.fov + 3 : preset.fov;
     this.camera.updateProjectionMatrix();
 
-    // Compute tight exact distance so the whole walnut board frame fills the viewport width cleanly!
     const vFovRad = (this.camera.fov * Math.PI) / 180;
     const hFovRad = 2 * Math.atan(Math.tan(vFovRad / 2) * aspect);
     const fitHalfW = (FRAME_OUT * 0.54) / Math.max(0.18, Math.sin(hFovRad / 2));
-    const polar = Math.max(0.20, Math.min(1.16, preset.polar + this._pitchOff));
+    const polar = preset.polar;
     const fitHalfH = ((FRAME_OUT * 0.54 * Math.cos(polar) + 0.09) / Math.max(0.18, Math.sin(vFovRad / 2)));
     const dist = Math.max(fitHalfW, fitHalfH) * preset.distMul;
 
-    const x = Math.sin(this._yaw) * Math.sin(polar) * dist;
-    const y = Math.cos(polar) * dist;
-    const z = Math.cos(this._yaw) * Math.sin(polar) * dist;
-
-    this.camera.position.set(x, y, z + preset.lookZ);
+    this.camera.position.set(0, Math.cos(polar) * dist, Math.sin(polar) * dist + preset.lookZ);
     this.camera.lookAt(0, preset.lookZ, -0.008);
     this.camera.updateMatrixWorld();
   }
@@ -761,6 +830,18 @@ export class Board3D {
     this.renderOnce();
   }
 
+  /** Projects a square (at height y) to viewport clientX/clientY for real-click E2E verification. */
+  screenPointForSquare(square, y = 0.002) {
+    const rect = this.canvas.getBoundingClientRect();
+    const { x, z } = squareWorldXZ(square, this.owner.orientation);
+    const v = new this.THREE.Vector3(x, y, z);
+    v.project(this.camera);
+    return {
+      clientX: rect.left + (v.x * 0.5 + 0.5) * rect.width,
+      clientY: rect.top + (-v.y * 0.5 + 0.5) * rect.height,
+    };
+  }
+
   // ------------------------------------------------------------- pieces ---
 
   _createPieceGroup(code, square = null) {
@@ -770,7 +851,7 @@ export class Board3D {
     const tpl = this.templates[type] || this.templates.P;
 
     const group = new THREE.Group();
-    group.userData = { code, type, color };
+    group.userData = { code, type, color, square };
 
     const woodMesh = new THREE.Mesh(
       tpl.wood,
@@ -778,45 +859,54 @@ export class Board3D {
     );
     woodMesh.castShadow = true;
     woodMesh.receiveShadow = true;
+    woodMesh.userData = { square, code };
     group.add(woodMesh);
 
     if (tpl.felt) {
       const feltMesh = new THREE.Mesh(tpl.felt, this.matFelt);
       feltMesh.castShadow = false;
       feltMesh.receiveShadow = true;
+      feltMesh.userData = { square, code };
       group.add(feltMesh);
     }
 
-    // Classic grandmaster 3/4 Knight angle (shows iconic horse head, snout, mane & ears clearly!)
+    // Heroic sideways 68° Knight profile facing toward center so snout, jaw, mane & ears read instantly!
     if (type === 'N') {
       const orient = this.owner.orientation;
       const facesUp = (color === 'w' && orient === 'white') || (color === 'b' && orient === 'black');
       const file = square ? (square.charCodeAt(0) - 97) : 1;
       const onLeftSide = orient === 'white' ? file < 4 : file >= 4;
-      const turnInward = onLeftSide ? -0.58 : 0.58; // ~33 deg heroic 3/4 profile toward board center
-      group.rotation.y = (facesUp ? 0 : Math.PI) + (facesUp ? turnInward : -turnInward);
+      const turn = onLeftSide ? -1.18 : 1.18; // ~68 deg crisp equestrian side profile!
+      group.rotation.y = (facesUp ? 0 : Math.PI) + (facesUp ? turn : -turn);
     }
-    // Slight angled Bishop mitre cleft so the signature diagonal cut catches studio light!
+    // Aim Bishop's wide diagonal mitre cut toward the player's viewing angle so the slash pops!
     if (type === 'B') {
-      group.rotation.y = color === 'w' ? -0.85 : 2.3;
+      const orient = this.owner.orientation;
+      const facesUp = (color === 'w' && orient === 'white') || (color === 'b' && orient === 'black');
+      group.rotation.y = facesUp ? 2.48 : -0.68;
     }
 
-    // Grounded soft contact AO disc (tracks piece XZ and gently expands when lifted)
     const aoMat = new THREE.MeshBasicMaterial({
       map: this.aoTex,
       transparent: true,
-      opacity: 0.72,
+      opacity: 0.74,
       depthWrite: false,
     });
     const ao = new THREE.Mesh(this.aoGeo, aoMat);
     ao.rotation.x = -Math.PI / 2;
     ao.position.y = 0.00055;
-    const aoScale = type === 'K' ? 0.92 : type === 'Q' ? 0.86 : type === 'P' ? 0.68 : 0.78;
+    const aoScale = type === 'K' ? 0.92 : type === 'Q' ? 0.86 : type === 'P' ? 0.66 : 0.78;
     ao.scale.set(aoScale, aoScale, 1);
 
     this.piecesGroup.add(group);
     this.piecesGroup.add(ao);
-    return { group, ao, aoScale, code };
+    return { group, woodMesh, ao, aoScale, code };
+  }
+
+  _tagSquare(info, square) {
+    info.group.userData.square = square;
+    if (info.woodMesh) info.woodMesh.userData.square = square;
+    for (const c of info.group.children) c.userData.square = square;
   }
 
   _removePieceObj(info) {
@@ -831,7 +921,7 @@ export class Board3D {
     const lift = Math.max(0, y);
     const s = info.aoScale * (1 + lift * 6.5);
     info.ao.scale.set(s, s, 1);
-    info.ao.material.opacity = Math.max(0.18, 0.72 - lift * 6.2);
+    info.ao.material.opacity = Math.max(0.18, 0.74 - lift * 6.2);
   }
 
   _settleAll() {
@@ -840,6 +930,7 @@ export class Board3D {
     }
     this._animations = [];
     for (const [sq, info] of this._pieceMap) {
+      this._tagSquare(info, sq);
       const { x, z } = squareWorldXZ(sq, this.owner.orientation);
       this._placePieceObj(info, x, z, 0);
       info.group.rotation.x = 0;
@@ -937,21 +1028,25 @@ export class Board3D {
 
     const nextMap = new Map();
     for (const [sq, info] of oldMap) {
-      if (newMap.get(sq) === info.code) nextMap.set(sq, info);
+      if (newMap.get(sq) === info.code) {
+        this._tagSquare(info, sq);
+        nextMap.set(sq, info);
+      }
     }
     for (const s of slides) {
+      this._tagSquare(s.info, s.to);
       nextMap.set(s.to, s.info);
     }
     for (const a of added) {
       const info = this._createPieceGroup(a.code, a.sq);
       const { x, z } = squareWorldXZ(a.sq, this.owner.orientation);
-      this._placePieceObj(info, x, z, 0.025);
-      info.group.scale.setScalar(0.65);
+      this._placePieceObj(info, x, z, 0.024);
+      info.group.scale.setScalar(0.68);
       nextMap.set(a.sq, info);
-      this._addAnim(220, (t) => {
+      this._addAnim(200, (t) => {
         const e = easeOutCubic(t);
-        this._placePieceObj(info, x, z, 0.025 * (1 - e));
-        info.group.scale.setScalar(0.65 + 0.35 * e);
+        this._placePieceObj(info, x, z, 0.024 * (1 - e));
+        info.group.scale.setScalar(0.68 + 0.32 * e);
       }, () => {
         this._placePieceObj(info, x, z, 0);
         info.group.scale.setScalar(1);
@@ -964,7 +1059,6 @@ export class Board3D {
     const isCastle = slides.length === 2 && slides.some((s) => s.code[1] === 'K') && slides.some((s) => s.code[1] === 'R');
     const isCapture = removed.length > 0 && slides.length > 0;
 
-    // Animate sliding / hopping pieces with tactile weight & micro-settle!
     slides.forEach((s, idx) => {
       const isJustDropped = drag && drag.info === s.info && drag.to === s.to;
       const from = isJustDropped ? { x: drag.x, z: drag.z } : squareWorldXZ(s.from, this.owner.orientation);
@@ -974,18 +1068,17 @@ export class Board3D {
       const hopCastle = isCastle && s.code[1] === 'R';
 
       const dur = isJustDropped
-        ? 95
-        : Math.max(190, Math.min(360, 145 + dist * 34)) + (hopCastle ? 45 : 0);
-      const delay = hopCastle ? 85 : 0;
+        ? 85
+        : Math.max(175, Math.min(340, 135 + dist * 32)) + (hopCastle ? 40 : 0);
+      const delay = hopCastle ? 80 : 0;
 
-      // Subtle felt-on-lacquer whisper timed to the actual slide!
       if (!isJustDropped && !knight && !hopCastle && dist >= 1.0 && idx === 0) {
         sound.slide(dur * 0.9, dist);
       }
 
       const peakH = isJustDropped
-        ? Math.max(0.008, drag.y || 0.02)
-        : (knight ? 0.056 : hopCastle ? 0.044 : Math.min(0.0065, 0.0018 + dist * 0.0008));
+        ? Math.max(0.006, drag.y || 0.018)
+        : (knight ? 0.056 : hopCastle ? 0.044 : Math.min(0.0055, 0.0016 + dist * 0.0007));
 
       const baseYaw = s.info.group.rotation.y;
       const dx = to.x - from.x;
@@ -995,35 +1088,32 @@ export class Board3D {
         const e = isJustDropped ? easeOutCubic(t) : easeInOutQuad(t);
         const x = from.x + dx * e;
         const z = from.z + dz * e;
-        // Parabolic lift for knight/castle; subtle micro-glide hover for sliding pieces
         const y = isJustDropped
           ? peakH * (1 - easeOutQuart(t))
           : (Math.sin(t * Math.PI) * peakH);
 
         this._placePieceObj(s.info, x, z, y);
 
-        // Subtle forward pitch tilt conveying real mass/inertia
         if (!isJustDropped && (knight || hopCastle || dist >= 2)) {
-          const tiltAmt = (knight || hopCastle ? 0.14 : 0.045) * Math.sin(t * Math.PI * 1.1);
+          const tiltAmt = (knight || hopCastle ? 0.14 : 0.04) * Math.sin(t * Math.PI * 1.1);
           s.info.group.rotation.z = -Math.sign(dx || 1) * Math.min(1, Math.abs(dx) / (SQ * 2)) * tiltAmt;
           s.info.group.rotation.x = Math.sign(dz || 0) * Math.min(1, Math.abs(dz) / (SQ * 2)) * tiltAmt;
         }
-        // Damped micro-settle scale kiss right on landing
         if (t > 0.88) {
           const lt = (t - 0.88) / 0.12;
-          const squish = 1 - Math.sin(lt * Math.PI) * 0.022;
-          s.info.group.scale.set(1 + (1 - squish) * 0.6, squish, 1 + (1 - squish) * 0.6);
+          const squish = 1 - Math.sin(lt * Math.PI) * 0.02;
+          s.info.group.scale.set(1 + (1 - squish) * 0.5, squish, 1 + (1 - squish) * 0.5);
         }
       }, () => {
         this._placePieceObj(s.info, to.x, to.z, 0);
         s.info.group.rotation.set(0, baseYaw, 0);
         s.info.group.scale.setScalar(1);
         if (s.promoteTo) {
-          const promoted = this._createPieceGroup(s.promoteTo);
+          const promoted = this._createPieceGroup(s.promoteTo, s.to);
           this._placePieceObj(promoted, to.x, to.z, 0.012);
           this._removePieceObj(s.info);
           this._pieceMap.set(s.to, promoted);
-          this._addAnim(220, (pt) => {
+          this._addAnim(200, (pt) => {
             const pe = easeOutCubic(pt);
             this._placePieceObj(promoted, to.x, to.z, 0.012 * (1 - pe));
             promoted.group.scale.setScalar(1 + Math.sin(pt * Math.PI) * 0.12);
@@ -1035,25 +1125,24 @@ export class Board3D {
       }, delay);
     });
 
-    // Captured pieces sweep gracefully outward off the board with a slight tumble
     for (const r of removed) {
+      this._tagSquare(r.info, null); // no longer pickable while sweeping off!
       const start = squareWorldXZ(r.sq, this.owner.orientation);
       const outSide = r.code[0] === 'w' ? -1 : 1;
       const targetX = start.x + (start.x >= 0 ? 0.16 : -0.16);
       const targetZ = start.z + outSide * 0.08;
-      const startScale = 1;
       const info = r.info;
-      this._addAnim(isCapture ? 290 : 180, (t) => {
+      this._addAnim(isCapture ? 270 : 170, (t) => {
         const e = easeOutCubic(t);
-        const y = Math.sin(t * Math.PI) * 0.045;
+        const y = Math.sin(t * Math.PI) * 0.044;
         this._placePieceObj(info, start.x + (targetX - start.x) * e, start.z + (targetZ - start.z) * e, y);
         info.group.rotation.z = (start.x >= 0 ? -1 : 1) * e * 0.55;
-        const sc = Math.max(0.01, startScale * (1 - Math.pow(t, 1.8)));
+        const sc = Math.max(0.01, 1 - Math.pow(t, 1.8));
         info.group.scale.setScalar(sc);
         info.ao.material.opacity = Math.max(0, 0.45 * (1 - t));
       }, () => {
         this._removePieceObj(info);
-      }, isCapture ? 55 : 0);
+      }, isCapture ? 50 : 0);
     }
 
     this.syncAnnotations();
@@ -1126,22 +1215,22 @@ export class Board3D {
 
     if (o._lastMove) {
       for (const sq of o._lastMove) {
-        addSqFill(sq, isLightSquare(sq) ? 0xf1d45f : 0xc5a833, 0.42);
+        addSqFill(sq, isLightSquare(sq) ? 0xf2d65c : 0xc9ab34, 0.44);
       }
     }
     const markColors = { g: 0x6ba638, o: 0xee9522, r: 0xd9443c, b: 0x3b93df, y: 0xe6b830, sel: 0xf6de58 };
     for (const mk of (o._marks || [])) {
-      addSqFill(mk.square, markColors[mk.color] || 0xf6de58, 0.45, 0.00072);
+      addSqFill(mk.square, markColors[mk.color] || 0xf6de58, 0.48, 0.00072);
     }
-    if (o._selected) addSqFill(o._selected, 0xf6de58, 0.50, 0.00075);
+    if (o._selected) addSqFill(o._selected, 0xffe45c, 0.56, 0.00076);
     if (o._checkSquare) {
       const { x, z } = squareWorldXZ(o._checkSquare, orient);
       const c = document.createElement('canvas');
       c.width = c.height = 128;
       const ctx = c.getContext('2d');
       const g = ctx.createRadialGradient(64, 64, 10, 64, 64, 62);
-      g.addColorStop(0, 'rgba(235, 58, 46, 0.92)');
-      g.addColorStop(0.5, 'rgba(220, 48, 38, 0.55)');
+      g.addColorStop(0, 'rgba(235, 58, 46, 0.94)');
+      g.addColorStop(0.5, 'rgba(220, 48, 38, 0.58)');
       g.addColorStop(1, 'rgba(220, 48, 38, 0)');
       ctx.fillStyle = g;
       ctx.fillRect(0, 0, 128, 128);
@@ -1155,7 +1244,7 @@ export class Board3D {
       this.marksGroup.add(m);
     }
 
-    // 2) Legal move dots / capture rings
+    // 2) Crystal-clear legal move dots & golden capture target collars!
     this._clearGroup(this.dotsGroup);
     if (o._selected && o.showLegal) {
       const seen = new Set();
@@ -1164,22 +1253,37 @@ export class Board3D {
         seen.add(mv.to);
         const isCap = !!mv.captured || (mv.flags && mv.flags.includes('e'));
         const { x, z } = squareWorldXZ(mv.to, orient);
-        const geo = isCap
-          ? new THREE.RingGeometry(SQ * 0.36, SQ * 0.45, 32)
-          : new THREE.CircleGeometry(SQ * 0.145, 24);
-        const m = new THREE.Mesh(
-          geo,
-          new THREE.MeshBasicMaterial({ color: isCap ? 0x20150d : 0x1a120c, transparent: true, opacity: isCap ? 0.36 : 0.34, depthWrite: false }),
-        );
-        m.rotation.x = -Math.PI / 2;
-        m.position.set(x, 0.0009, z);
-        this.dotsGroup.add(m);
+        if (isCap) {
+          // Bold high-contrast capture collar hugging enemy base so capture targets scream "tappable!"
+          const ring = new THREE.Mesh(
+            new THREE.RingGeometry(SQ * 0.35, SQ * 0.47, 36),
+            new THREE.MeshBasicMaterial({ color: 0xf4c842, transparent: true, opacity: 0.82, depthWrite: false }),
+          );
+          ring.rotation.x = -Math.PI / 2;
+          ring.position.set(x, 0.0011, z);
+          this.dotsGroup.add(ring);
+        } else {
+          // Dual-tone carved legal dot (crisp dark core + warm ivory rim visible on light & dark wood!)
+          const rim = new THREE.Mesh(
+            new THREE.CircleGeometry(SQ * 0.175, 24),
+            new THREE.MeshBasicMaterial({ color: 0xfff3d4, transparent: true, opacity: 0.42, depthWrite: false }),
+          );
+          rim.rotation.x = -Math.PI / 2;
+          rim.position.set(x, 0.00095, z);
+          const dot = new THREE.Mesh(
+            new THREE.CircleGeometry(SQ * 0.135, 24),
+            new THREE.MeshBasicMaterial({ color: 0x1d130b, transparent: true, opacity: 0.56, depthWrite: false }),
+          );
+          dot.rotation.x = -Math.PI / 2;
+          dot.position.set(x, 0.00105, z);
+          this.dotsGroup.add(rim, dot);
+        }
       }
     }
 
-    // 3) 3D Hover square highlight while dragging
+    // 3) Drag hover highlight frame
     if (this._hoveredSq) {
-      addSqFill(this._hoveredSq, 0xfff3d1, 0.28, 0.00095);
+      addSqFill(this._hoveredSq, 0xfff0c2, 0.36, 0.00115);
     }
 
     // 4) Raised sleek 3D arrows (Coach / Engine / Analysis)
@@ -1214,21 +1318,18 @@ export class Board3D {
         bar.rotation.y = Math.atan2(sdx, sdz);
         this.arrowsGroup.add(bar);
       }
-      // Arrowhead triangle
       const shape = new THREE.Shape();
       shape.moveTo(0, headLen * 0.52);
       shape.lineTo(-headW / 2, -headLen * 0.48);
       shape.lineTo(headW / 2, -headLen * 0.48);
       shape.closePath();
-      const headGeo = new THREE.ShapeGeometry(shape);
-      const head = new THREE.Mesh(headGeo, mat);
+      const head = new THREE.Mesh(new THREE.ShapeGeometry(shape), mat);
       head.rotation.x = -Math.PI / 2;
       head.rotation.z = -Math.atan2(ux, -uz);
       head.position.set(last.x - ux * headLen * 0.42, y + 0.0005, last.z - uz * headLen * 0.42);
       this.arrowsGroup.add(head);
     }
 
-    // 5) Move classification badge projected cleanly onto 2D overlay
     this._updateBadgeScreenPos();
   }
 
@@ -1264,7 +1365,7 @@ export class Board3D {
     const { x, z } = squareWorldXZ(square, this.owner.orientation);
     const ring = new this.THREE.Mesh(
       new this.THREE.RingGeometry(SQ * 0.30, SQ * 0.46, 32),
-      new this.THREE.MeshBasicMaterial({ color: 0xffe05a, transparent: true, opacity: 0.9, depthWrite: false }),
+      new this.THREE.MeshBasicMaterial({ color: 0xffe05a, transparent: true, opacity: 0.92, depthWrite: false }),
     );
     ring.rotation.x = -Math.PI / 2;
     ring.position.set(x, 0.0025, z);
@@ -1272,7 +1373,7 @@ export class Board3D {
     this._addAnim(720, (t) => {
       const s = 0.75 + t * 0.72;
       ring.scale.set(s, s, 1);
-      ring.material.opacity = 0.9 * (1 - t);
+      ring.material.opacity = 0.92 * (1 - t);
     }, () => {
       this.dotsGroup.remove(ring);
       ring.geometry.dispose();
@@ -1280,26 +1381,84 @@ export class Board3D {
     });
   }
 
-  // ------------------------------------------------------------- pointer ---
+  // ---------------------------------------------------- 3D precision pick --
 
-  _hitBoard(clientX, clientY) {
+  _setRayFromClient(clientX, clientY) {
     const rect = this.canvas.getBoundingClientRect();
-    if (!rect.width || !rect.height) return null;
+    if (!rect.width || !rect.height) return false;
     const ndcX = ((clientX - rect.left) / rect.width) * 2 - 1;
     const ndcY = -((clientY - rect.top) / rect.height) * 2 + 1;
     this.raycaster.setFromCamera({ x: ndcX, y: ndcY }, this.camera);
+    return true;
+  }
+
+  _hitPlane(clientX, clientY, plane = this.boardPlane) {
+    if (!this._setRayFromClient(clientX, clientY)) return null;
     const hit = new this.THREE.Vector3();
-    if (!this.raycaster.ray.intersectPlane(this.boardPlane, hit)) return null;
+    if (!this.raycaster.ray.intersectPlane(plane, hit)) return null;
     return { x: hit.x, z: hit.z, square: worldXZToSquare(hit.x, hit.z, this.owner.orientation) };
+  }
+
+  /**
+   * Smart 3D piece + board picker:
+   * - Raycasts actual 3D piece meshes FIRST so tapping a piece's head/body picks THAT piece
+   *   instead of the empty floor square behind it.
+   * - When a piece is already selected, prioritizes any legal capture target hit by the ray,
+   *   then legal empty floor squares, then friendly piece re-selection.
+   */
+  _pickSquare(clientX, clientY) {
+    if (!this._setRayFromClient(clientX, clientY)) return null;
+    const meshes = [];
+    for (const info of this._pieceMap.values()) {
+      if (info.woodMesh && info.woodMesh.userData.square) meshes.push(info.woodMesh);
+    }
+    const hits = meshes.length ? this.raycaster.intersectObjects(meshes, false) : [];
+    const hitSquares = [];
+    for (const h of hits) {
+      const sq = h.object?.userData?.square;
+      if (sq && !hitSquares.includes(sq)) hitSquares.push(sq);
+    }
+
+    const planePt = new this.THREE.Vector3();
+    const planeSq = this.raycaster.ray.intersectPlane(this.boardPlane, planePt)
+      ? worldXZToSquare(planePt.x, planePt.z, this.owner.orientation)
+      : null;
+
+    const o = this.owner;
+    if (o._selected && o._legalMoves?.length) {
+      const legalTos = new Set(o._legalMoves.map((m) => m.to));
+      // 1) Tapping a capturable enemy piece mesh -> ALWAYS capture it!
+      for (const sq of hitSquares) {
+        if (legalTos.has(sq)) return sq;
+      }
+      // 2) Tapping the floor of a legal destination square (even slightly behind another piece's tall top)
+      if (planeSq && legalTos.has(planeSq)) return planeSq;
+      // 3) Tapping the currently selected piece again -> deselect
+      if (hitSquares[0] === o._selected) return o._selected;
+      // 4) Tapping another movable friendly piece -> switch selection cleanly
+      const side = o.game.turn();
+      for (const sq of hitSquares) {
+        const p = o.game.get(sq);
+        if (p && p.color === side && o._canMoveColor(p.color)) return sq;
+      }
+      return planeSq || hitSquares[0] || null;
+    }
+
+    // Nothing selected: prefer nearest hit 3D piece mesh so tapping piece heads always selects cleanly!
+    if (hitSquares.length) return hitSquares[0];
+    return planeSq;
   }
 
   _onPointerDown(e) {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
-    if (this.owner._busy || this.owner._promoPending) return;
-    const hit = this._hitBoard(e.clientX, e.clientY);
-    if (!hit || !hit.square) return;
+    // CRITICAL: stop bubbling so the 2D board.js pointerdown listener NEVER fires a conflicting tap!
+    e.preventDefault();
+    e.stopPropagation();
 
-    const sq = hit.square;
+    if (this.owner._busy || this.owner._promoPending) return;
+    const sq = this._pickSquare(e.clientX, e.clientY);
+    if (!sq) return;
+
     if (this.owner.onSquareTap) this.owner.onSquareTap(sq);
     if (this.owner.interactive === 'none') return;
 
@@ -1345,6 +1504,10 @@ export class Board3D {
     const startX = e.clientX;
     const startY = e.clientY;
     const origin = squareWorldXZ(square, this.owner.orientation);
+    const startHit = this._hitPlane(startX, startY, this.boardPlane);
+    const grabOffX = startHit ? (origin.x - startHit.x) : 0;
+    const grabOffZ = startHit ? (origin.z - startHit.z) : 0;
+
     let dragging = false;
     let curX = origin.x;
     let curZ = origin.z;
@@ -1354,25 +1517,29 @@ export class Board3D {
 
     const onMove = (ev) => {
       if (ev.pointerId !== pointerId) return;
+      const movePx = Math.hypot(ev.clientX - startX, ev.clientY - startY);
       if (!dragging) {
-        if (Math.hypot(ev.clientX - startX, ev.clientY - startY) < 6) return;
+        if (movePx < 7) return;
         dragging = true;
         sound.pickup(info.code);
       }
-      const h = this._hitBoard(ev.clientX, ev.clientY);
+      const h = this._hitPlane(ev.clientX, ev.clientY, this.boardPlane);
       if (!h) return;
-      const vx = Math.max(-0.04, Math.min(0.04, h.x - lastX));
-      const vz = Math.max(-0.04, Math.min(0.04, h.z - lastZ));
+      // Blend initial head-grab parallax smoothly to 0 so the piece base tracks directly under fingertip!
+      const keep = Math.max(0, 1 - movePx / 32);
+      const targetX = h.x + grabOffX * keep;
+      const targetZ = h.z + grabOffZ * keep;
+      const vx = Math.max(-0.04, Math.min(0.04, targetX - lastX));
+      const vz = Math.max(-0.04, Math.min(0.04, targetZ - lastZ));
       lastX = curX;
       lastZ = curZ;
-      curX = Math.max(-HALF_BOARD * 1.12, Math.min(HALF_BOARD * 1.12, h.x));
-      curZ = Math.max(-HALF_BOARD * 1.12, Math.min(HALF_BOARD * 1.12, h.z));
+      curX = Math.max(-HALF_BOARD * 1.12, Math.min(HALF_BOARD * 1.12, targetX));
+      curZ = Math.max(-HALF_BOARD * 1.12, Math.min(HALF_BOARD * 1.12, targetZ));
 
-      this._placePieceObj(info, curX, curZ, 0.026);
-      // Tactile weighted inertia tilt while sliding through the air!
-      info.group.rotation.z = -vx * 5.2;
-      info.group.rotation.x = vz * 5.2;
-      this._hoveredSq = h.square;
+      this._placePieceObj(info, curX, curZ, 0.024);
+      info.group.rotation.z = -vx * 4.8;
+      info.group.rotation.x = vz * 4.8;
+      this._hoveredSq = worldXZToSquare(curX, curZ, this.owner.orientation);
       this.syncAnnotations();
       this.renderOnce();
     };
@@ -1382,22 +1549,22 @@ export class Board3D {
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
       window.removeEventListener('pointercancel', onUp);
+      const hovered = this._hoveredSq;
       this._hoveredSq = null;
       if (!dragging) return;
 
-      const h = this._hitBoard(ev.clientX, ev.clientY);
-      const dropSq = h?.square;
+      // Exact square where the piece base sits (fallback to pointer pick if off edge)
+      const dropSq = hovered || worldXZToSquare(curX, curZ, this.owner.orientation) || this._pickSquare(ev.clientX, ev.clientY);
       info.group.rotation.set(0, baseYaw, 0);
 
       if (dropSq && dropSq !== square && this.owner._legalMoves.some((m) => m.to === dropSq)) {
-        this._lastDrag = { info, to: dropSq, x: curX, z: curZ, y: 0.026 };
+        this._lastDrag = { info, to: dropSq, x: curX, z: curZ, y: 0.024 };
         this._submitMove(square, dropSq);
       } else {
-        // Gentle weighted return back onto its square
         const sx = curX, sz = curZ;
-        this._addAnim(150, (t) => {
+        this._addAnim(140, (t) => {
           const e = easeOutCubic(t);
-          this._placePieceObj(info, sx + (origin.x - sx) * e, sz + (origin.z - sz) * e, 0.026 * (1 - e));
+          this._placePieceObj(info, sx + (origin.x - sx) * e, sz + (origin.z - sz) * e, 0.024 * (1 - e));
         }, () => {
           this._placePieceObj(info, origin.x, origin.z, 0);
         });
@@ -1443,7 +1610,7 @@ export class Board3D {
       this._promoOverlay = null;
     };
     this._promoOverlay = cleanup;
-    scrim.addEventListener('click', () => { cleanup(); onChoose(null); });
+    scrim.addEventListener('click', (ev) => { ev.stopPropagation(); cleanup(); onChoose(null); });
     PROMO_ORDER.forEach((p) => {
       const code = color + p.toUpperCase();
       row.appendChild(h('button', {
@@ -1466,6 +1633,7 @@ export class Board3D {
     if (this._raf) cancelAnimationFrame(this._raf);
     this._raf = 0;
     this.canvas.removeEventListener('pointerdown', this._onPointerDown);
+    delete this.canvas._board3d;
     for (const info of this._pieceMap.values()) this._removePieceObj(info);
     this._pieceMap.clear();
     this._clearGroup(this.marksGroup);

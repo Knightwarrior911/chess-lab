@@ -2,8 +2,11 @@
 import { Chess } from '/js/vendor/chess.js';
 import { h, pieceUrl, CLASSIFICATIONS } from '/js/ui.js';
 import { sound } from '/js/sound.js';
+import { store } from '/js/store.js';
 
 let _board3dMod = null;
+export function registerBoard3DModule(mod) { _board3dMod = mod; }
+
 function wants3D(container) {
   if (typeof document === 'undefined' || typeof window === 'undefined') return false;
   if (!container || container.classList?.contains('plan-board')) return false;
@@ -107,6 +110,7 @@ export class Board {
     this._b3d = null;
     this._b3dSeq = 0;
     this._b3dDisposed = false;
+    this._dimToggleBtn = null;
     this._themeObs = (typeof MutationObserver !== 'undefined' && document.documentElement)
       ? new MutationObserver(() => this._sync3DMode())
       : null;
@@ -116,11 +120,45 @@ export class Board {
         attributeFilter: ['data-board-theme', 'data-board3d-angle'],
       });
     }
+    this._mountDimToggle();
     this._sync3DMode();
+  }
+
+  _mountDimToggle() {
+    if (typeof document === 'undefined' || this.container.classList?.contains('plan-board')) return;
+    if (typeof window === 'undefined' || typeof window.WebGLRenderingContext === 'undefined') return;
+    const screen = this.container.closest?.('.screen');
+    const right = screen?.querySelector?.('.screen-header-right');
+    if (!right || right.querySelector('.board-dim-toggle')) return;
+    const is3d = () => document.documentElement?.dataset?.boardTheme === 'wood3d';
+    const btn = h('button', {
+      class: `board-dim-toggle${is3d() ? ' is-3d' : ''}`,
+      type: 'button',
+      'aria-label': 'Switch between 3D and 2D board',
+      onclick: () => {
+        const cur = store.get('settings.boardTheme') || 'wood3d';
+        if (cur === 'wood3d') {
+          store.set('settings.boardTheme', store.get('settings.last2dBoardTheme') || 'green');
+        } else {
+          store.set('settings.last2dBoardTheme', cur);
+          store.set('settings.boardTheme', 'wood3d');
+        }
+      },
+    }, is3d() ? '3D' : '2D');
+    right.prepend(btn);
+    this._dimToggleBtn = btn;
+  }
+
+  _syncDimToggle() {
+    if (!this._dimToggleBtn) return;
+    const on3d = document.documentElement?.dataset?.boardTheme === 'wood3d';
+    this._dimToggleBtn.textContent = on3d ? '3D' : '2D';
+    this._dimToggleBtn.classList.toggle('is-3d', on3d);
   }
 
   _sync3DMode() {
     if (this._b3dDisposed) return;
+    this._syncDimToggle();
     const want = wants3D(this.container);
     const angle = document.documentElement?.dataset?.board3dAngle || 'seated';
     if (!want) {
@@ -136,6 +174,19 @@ export class Board {
       if (this._b3d.angle !== angle) this._b3d.setAngle(angle);
       return;
     }
+    // Synchronously hide 2D SVG pieces immediately so opening a game NEVER flashes the 2D board!
+    this.container.classList.add('has-3d');
+    const cached = _board3dMod?.getCached3D?.();
+    if (cached) {
+      try {
+        this._b3d = new _board3dMod.Board3D(this, this.boardEl, { ...cached, angle });
+        return;
+      } catch (err) {
+        console.warn('3D board sync init failed, falling back to 2D:', err);
+        this.container.classList.remove('has-3d');
+        return;
+      }
+    }
     const seq = ++this._b3dSeq;
     (async () => {
       try {
@@ -143,7 +194,6 @@ export class Board {
         const THREE = await _board3dMod.ensureThree();
         const templates = await _board3dMod.ensureStauntonTemplates(THREE);
         if (this._b3dDisposed || seq !== this._b3dSeq || !wants3D(this.container)) return;
-        this.container.classList.add('has-3d');
         this._b3d = new _board3dMod.Board3D(this, this.boardEl, { THREE, templates, angle });
       } catch (err) {
         console.warn('3D board unavailable, staying on 2D:', err);
@@ -568,6 +618,8 @@ export class Board {
     this._b3dSeq++;
     this._themeObs?.disconnect();
     this._themeObs = null;
+    this._dimToggleBtn?.remove();
+    this._dimToggleBtn = null;
     this._b3d?.destroy();
     this._b3d = null;
     this.container.classList.remove('has-3d');
@@ -754,6 +806,8 @@ export class Board {
   // -------------------------------------------------------------- input ---
 
   _onPointerDown(e) {
+    // Never handle 2D taps/drags while the 3D WebGL board owns pointer input!
+    if (this._b3d || this.container.classList.contains('has-3d')) return;
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     if (this._busy || this._promoPending) return;
     const square = this._squareFromClientXY(e.clientX, e.clientY);

@@ -4,6 +4,7 @@ import { store } from '/js/store.js';
 import { sound } from '/js/sound.js';
 import { voice } from '/js/voice.js';
 import { currentPath, onRouteChange, parse, navigate } from '/js/router.js';
+import { registerBoard3DModule } from '/js/board.js';
 
 const SCREENS = ['home', 'me', 'bots', 'game', 'review', 'analysis', 'coach', 'lesson', 'masters', 'puzzles', 'openings', 'weaknesses', 'multiplayer'];
 const TABS = [
@@ -112,8 +113,15 @@ function applySettings() {
   }
   const resolved = resolveTheme(s.theme || 'light');
   document.documentElement.dataset.theme = resolved;
-  document.documentElement.dataset.boardTheme = s.boardTheme || 'wood3d';
+  const boardTheme = s.boardTheme || 'wood3d';
+  document.documentElement.dataset.boardTheme = boardTheme;
   document.documentElement.dataset.board3dAngle = s.board3dAngle || 'seated';
+  if (boardTheme === 'wood3d' && typeof window !== 'undefined' && typeof window.WebGLRenderingContext !== 'undefined') {
+    import('/js/board3d.js').then((mod) => {
+      registerBoard3DModule(mod);
+      return mod.preload3D();
+    }).catch(() => {});
+  }
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) meta.setAttribute('content', resolved === 'dark' ? '#252320' : '#f4f3ef');
   sound.setEnabled(s.sound !== false);
