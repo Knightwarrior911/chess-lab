@@ -222,7 +222,7 @@ const TOOLS = [
     ['#/play?coach=1', 'coach', 'Coach game', 'Moves explained as you play'],
     ['#/bots', 'bot', 'Bots', 'From 250 to 3200'],
     ['#/play/friend', 'users', 'Play a friend', 'Live on two devices'],
-    ['#/play/camera', 'target', 'Real board', 'The camera follows your moves'],
+    ['#/play/camera', 'camera', 'Real board', 'The camera follows your moves'],
   ]],
   ['Practice', [
     ['#/puzzles/rush/3', 'clock', 'Puzzle Rush', '3 minutes, 5 minutes or survival'],

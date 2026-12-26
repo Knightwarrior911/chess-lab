@@ -64,6 +64,17 @@
   .play-tool { flex: 1 1 auto; justify-content: center; padding: 7px 4px; font-size: 12.5px; white-space: nowrap; }
   .play-tool .icon { display: none; }
 
+  /* ---- Real board (camera): compact player strips + steady room for move ratings and disambiguation card. */
+  .cam-screen .cam-preview { height: 48px; }
+  .cam-screen .player-strip { min-height: 28px; height: 28px; padding: 2px 12px; }
+  .cam-screen .play-strip-avatar { display: none; }
+  .cam-screen .play-strip-info { flex-direction: row; align-items: center; gap: 8px; }
+  .cam-screen .player-strip-captured { margin-top: 0; }
+  .cam-screen .play-board-row {
+    width: min(100%, calc(100dvh - 348px - env(safe-area-inset-top) - var(--safe-b)));
+  }
+  .cam-screen .play-feedback { max-height: 118px; overflow-y: auto; }
+
   /* ---- Weakness drill: same idea, steady dock and board. */
   .wk-coach-dock { height: 132px; }
 
@@ -109,6 +120,7 @@
     grid-template-rows: repeat(5, auto) minmax(0, 1fr) repeat(3, auto);
   }
   .mp-screen { grid-template-columns: var(--full) minmax(0, 1fr); }
+  .cam-screen { grid-template-columns: calc(var(--full) + 18px) minmax(0, 1fr); }
   .play-screen > .play-main, .an-screen > .play-main { display: contents; }
   .play-screen > .screen-header, .an-screen > .screen-header, .pz-screen > .screen-header, .wk-train-screen > .screen-header { grid-column: 2; grid-row: 1; }
   .play-screen > .play-main > .play-board-row, .an-screen > .play-main > .play-board-row {
@@ -143,6 +155,7 @@
   .mp-screen > .mp-wait-panel { grid-row: 3; }
   .mp-screen > .mp-offer-banner { grid-row: 4; }
   .cam-screen > .cam-dock { grid-row: 3; padding: 2px 12px; }
+  .cam-screen .cam-preview { height: 48px; }
   .mp-screen > .play-feedback { grid-row: 6; }
   .mp-screen > .move-list { grid-row: 7; }
 

@@ -6,6 +6,8 @@ import { h, svg, icon, avatar, toast, segmented, toggle, confirmDialog } from '/
 import { playBar, optionsSheet, renderMoveList, showVerdict } from '/js/controls.js';
 import { store } from '/js/store.js';
 import { sound, soundForMove } from '/js/sound.js';
+import { voice } from '/js/voice.js';
+import { identify } from '/js/catalog.js';
 import { navigate, back, buildPath } from '/js/router.js';
 import { boardSettings, capturedRow, setKids, copyText, evalBar, engineQueue, evaluateWith, terminalScore, budget } from '/js/screens/game.js';
 import { pgnOf } from '/js/screens/me.js';
@@ -43,7 +45,7 @@ async function renderCamera(root) {
   let live = null; // the running game screen, or null during setup
   let game = null; // {names, me, moves: [uci], startedAt}
 
-  const video = h('video', { class: 'cam-video', playsinline: '', autoplay: '' });
+  const video = h('video', { class: 'cam-video', playsinline: '', 'webkit-playsinline': '', autoplay: '', muted: '' });
   video.muted = true;
   const canvas = document.createElement('canvas');
   let pen = null;
@@ -108,11 +110,34 @@ async function renderCamera(root) {
 
     const overlay = svg('svg', { class: 'cam-overlay', preserveAspectRatio: 'none', viewBox: '0 0 1000 1000' });
     const loupe = h('canvas', { class: 'cam-loupe', width: 120, height: 120, hidden: true });
-    const stage = h('div', { class: 'cam-stage' }, video, overlay, loupe);
+    const anglePill = h('div', { class: 'cam-angle-pill', hidden: true });
+    const stage = h('div', { class: 'cam-stage' }, video, overlay, loupe, anglePill);
     const note = h('div', { class: 'cam-note', role: 'status' });
     const cameraPick = h('select', { class: 'select', 'aria-label': 'Camera' });
-    const cameraRow = h('div', { hidden: true }, h('div', { class: 'setup-label' }, 'Camera'), cameraPick);
+    const flipCamBtn = h('button', {
+      class: 'btn btn-secondary btn-sm', type: 'button', 'aria-label': 'Switch camera',
+      onclick: () => {
+        if (cameraPick.options.length < 2) return;
+        cameraPick.selectedIndex = (cameraPick.selectedIndex + 1) % cameraPick.options.length;
+        cameraPick.dispatchEvent(new Event('change'));
+      },
+    }, icon('refresh', 16), 'Switch');
+    const cameraRow = h('div', { hidden: true },
+      h('div', { class: 'setup-label' }, 'Camera'),
+      h('div', { class: 'cam-pick-row' }, cameraPick, flipCamBtn));
     const say = (text, kind = '') => { note.textContent = text; note.className = `cam-note ${kind}`; };
+
+    function updateAngle() {
+      if (!video.videoWidth || !video.videoHeight) { anglePill.hidden = true; return; }
+      const ordered = orderCorners(corners.map(([x, y]) => [x * video.videoWidth, y * video.videoHeight]));
+      if (!ordered) { anglePill.hidden = true; return; }
+      const deg = Math.round(cameraAngle(ordered, video.videoWidth, video.videoHeight));
+      const kind = deg >= 55 ? 'ok' : deg >= 38 ? 'busy' : 'bad';
+      const label = deg >= 55 ? `${deg}° · Great angle` : deg >= 38 ? `${deg}° · OK (higher is better)` : `${deg}° · Too low`;
+      anglePill.className = `cam-angle-pill ${kind}`;
+      anglePill.textContent = label;
+      anglePill.hidden = false;
+    }
 
     function draw() {
       const H = homography(corners.map(([x, y]) => [x * 1000, y * 1000]));
@@ -124,19 +149,35 @@ async function renderCamera(root) {
       }
       overlay.replaceChildren(...lines);
       handles.forEach((el, i) => { el.style.left = `${corners[i][0] * 100}%`; el.style.top = `${corners[i][1] * 100}%`; });
+      updateAngle();
     }
 
     function zoom(i) {
+      if (!video.videoWidth || !video.videoHeight || video.readyState < 2) return;
       const [x, y] = corners[i];
       const c = loupe.getContext('2d');
-      const r = video.videoWidth * 0.035;
+      const r = Math.max(12, video.videoWidth * 0.035);
       loupe.hidden = false;
       loupe.classList.toggle('right', x < 0.5);
+      c.fillStyle = '#111';
       c.fillRect(0, 0, 120, 120);
-      c.save();
-      if (setup.mirror) { c.translate(120, 0); c.scale(-1, 1); }
-      c.drawImage(video, (setup.mirror ? 1 - x : x) * video.videoWidth - r, y * video.videoHeight - r, 2 * r, 2 * r, 0, 0, 120, 120);
-      c.restore();
+      const cx = (setup.mirror ? 1 - x : x) * video.videoWidth;
+      const cy = y * video.videoHeight;
+      const sx0 = Math.max(0, cx - r);
+      const sy0 = Math.max(0, cy - r);
+      const sx1 = Math.min(video.videoWidth, cx + r);
+      const sy1 = Math.min(video.videoHeight, cy + r);
+      if (sx1 > sx0 && sy1 > sy0) {
+        const scale = 120 / (2 * r);
+        const dx = (sx0 - (cx - r)) * scale;
+        const dy = (sy0 - (cy - r)) * scale;
+        const dw = (sx1 - sx0) * scale;
+        const dh = (sy1 - sy0) * scale;
+        c.save();
+        if (setup.mirror) { c.translate(120, 0); c.scale(-1, 1); }
+        c.drawImage(video, sx0, sy0, sx1 - sx0, sy1 - sy0, dx, dy, dw, dh);
+        c.restore();
+      }
       c.strokeStyle = '#ff5a36';
       c.lineWidth = 1.5;
       c.beginPath(); c.moveTo(60, 0); c.lineTo(60, 120); c.moveTo(0, 60); c.lineTo(120, 60); c.stroke();
@@ -147,6 +188,7 @@ async function renderCamera(root) {
       let grip = null;
       const move = (x, y) => {
         corners = corners.map((p, k) => (k === i ? [Math.min(1, Math.max(0, x)), Math.min(1, Math.max(0, y))] : p));
+        if (agreed) { agreed = null; startBtn.textContent = startLabel; }
         draw();
       };
       el.addEventListener('pointerdown', (e) => {
@@ -181,20 +223,30 @@ async function renderCamera(root) {
       return h('div', { style: { flex: 1, minWidth: 0 } }, h('div', { class: 'setup-label' }, label), input);
     };
 
-    const mirrorRow = toggle('Mirror picture (for a selfie camera)', setup.mirror, (on) => {
-      setup.mirror = on;
+    const mirrorSlot = h('div');
+    const applyMirror = (on, announce = true) => {
+      if (!!setup.mirror === !!on) return;
+      setup.mirror = !!on;
       showMirror();
       corners = corners.map(([x, y]) => [1 - x, y]); // the dots stay on the board
       agreed = null;
       startBtn.textContent = startLabel;
+      renderMirror();
       draw();
-      say('Letters and pieces should now read the right way round.');
-    });
+      if (announce) say('Letters and pieces should now read the right way round.');
+    };
+    function renderMirror() {
+      mirrorSlot.replaceChildren(toggle('Mirror picture (for a selfie camera)', setup.mirror, (on) => applyMirror(on, true)));
+    }
     const startLabel = midGame ? 'Continue the game' : 'Start game';
     let agreed = null; // corners the player chose to start with in spite of a warning
     const startBtn = h('button', { class: 'btn btn-primary btn-block', type: 'button', disabled: true, onclick: () => begin() }, startLabel);
+    renderMirror();
 
     function begin() {
+      // Unlock audio inside this tap so iOS Safari plays wooden move sounds when camera triggers moves later.
+      sound.unlock();
+      if (store.get('settings.cameraSpeakMoves')) voice.unlock();
       const image = grab();
       if (!image) { say('The camera has no picture yet. Try again in a moment.', 'bad'); return; }
       const ordered = orderCorners(corners.map(([x, y]) => [x * image.width, y * image.height]));
@@ -219,14 +271,22 @@ async function renderCamera(root) {
       showGame(found.corners, image);
     }
 
-    async function connect() {
+    async function connect(autoMirror = false) {
       startBtn.disabled = true;
       say('Starting the camera…');
       try {
         await startCamera();
         if (dead || live) return;
         const cams = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'videoinput');
-        const current = stream.getVideoTracks()[0]?.getSettings().deviceId;
+        const track = stream.getVideoTracks()[0];
+        const settings = track?.getSettings?.() || {};
+        const current = settings.deviceId;
+        if (autoMirror) {
+          const isFront = settings.facingMode === 'user' || /front|facetime|user/i.test(track?.label || '');
+          const isBack = settings.facingMode === 'environment' || /back|rear|environment/i.test(track?.label || '');
+          if (isFront) applyMirror(true, false);
+          else if (isBack) applyMirror(false, false);
+        }
         cameraRow.hidden = cams.length < 2;
         cameraPick.replaceChildren(...cams.map((d, i) => h('option', { value: d.deviceId, selected: d.deviceId === current }, d.label || `Camera ${i + 1}`)));
         startBtn.disabled = false;
@@ -234,11 +294,14 @@ async function renderCamera(root) {
       } catch (e) {
         if (dead) return;
         say(cameraError(e), 'bad');
-        note.append(h('button', { class: 'btn btn-secondary btn-sm', type: 'button', onclick: connect }, 'Try again'));
+        note.append(h('button', { class: 'btn btn-secondary btn-sm', type: 'button', onclick: () => connect(false) }, 'Try again'));
       }
     }
-    cameraPick.addEventListener('change', () => { setup.deviceId = cameraPick.value; connect(); });
-    video.onresize = () => { if (video.videoWidth) stage.style.aspectRatio = `${video.videoWidth} / ${video.videoHeight}`; };
+    cameraPick.addEventListener('change', () => { setup.deviceId = cameraPick.value; connect(true); });
+    video.onresize = () => {
+      if (video.videoWidth) stage.style.aspectRatio = `${video.videoWidth} / ${video.videoHeight}`;
+      updateAngle();
+    };
     video.onresize();
 
     root.replaceChildren(h('div', { class: 'screen' },
@@ -254,7 +317,7 @@ async function renderCamera(root) {
             h('li', midGame ? `Set the pieces as in your game after ${game.moves.length} move${game.moves.length === 1 ? '' : 's'}.` : 'Set up all the pieces for a new game.'),
             h('li', 'Line up the grid with the squares, then play. After each move, take your hand off the board.')),
           cameraRow,
-          mirrorRow,
+          mirrorSlot,
           midGame ? null : h('div', { class: 'row' }, nameField('white', 'White'), nameField('black', 'Black')),
           midGame ? null : h('div', null, h('div', { class: 'setup-label' }, 'You play'),
             segmented([{ value: 'white', label: 'White' }, { value: 'black', label: 'Black' }], setup.me, (v) => { setup.me = v; })),
@@ -295,6 +358,10 @@ async function renderCamera(root) {
     let lastJudge = 0;
     let lastRefresh = Date.now();
     let timer = 0;
+    let flashTimer = 0;
+    let paused = false;
+    let openingName = '';
+    let opSeq = 0;
     let gone = false;
 
     for (const uci of game.moves) record(uci);
@@ -307,12 +374,18 @@ async function renderCamera(root) {
     const subEl = h('div', { class: 'play-title-sub' }, 'Real board');
     const dot = h('span', { class: 'cam-dot' });
     const statusEl = h('div', { class: 'cam-status-text', role: 'status' });
+    const pauseBtn = h('button', {
+      class: 'btn btn-secondary btn-sm cam-pause-btn', type: 'button', 'aria-label': 'Pause camera',
+      onclick: () => togglePause(),
+    }, icon('pause', 15));
     const lineUp = h('button', { class: 'btn btn-secondary btn-sm', type: 'button', onclick: () => showSetup() }, 'Line up');
     const outline = svg('svg', { class: 'cam-overlay', preserveAspectRatio: 'none', viewBox: `0 0 ${width} ${height}` },
       svg('polygon', { class: 'cam-edge', points: corners.map((p) => p.join(',')).join(' ') }));
+    const previewEl = h('div', { class: 'cam-preview', style: { aspectRatio: `${width} / ${height}` } }, video, outline);
     const dock = h('div', { class: 'cam-dock' },
-      h('div', { class: 'cam-preview', style: { aspectRatio: `${width} / ${height}` } }, video, outline),
-      h('div', { class: 'cam-status' }, dot, statusEl), lineUp);
+      previewEl,
+      h('div', { class: 'cam-status' }, dot, statusEl),
+      h('div', { class: 'cam-dock-actions' }, pauseBtn, lineUp));
     const topStrip = h('div', { class: 'player-strip' });
     const botStrip = h('div', { class: 'player-strip' });
     const boardEl = h('div', { class: 'play-board' });
@@ -354,9 +427,45 @@ async function renderCamera(root) {
       const chess = new Chess(fens.at(-1));
       let mv = null;
       try { mv = chess.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] }); } catch { return null; }
-      plies.push({ san: mv.san, uci, from: mv.from, to: mv.to, color: mv.color, captured: !!mv.captured, promotion: mv.promotion });
+      plies.push({ san: mv.san, uci, from: mv.from, to: mv.to, color: mv.color, piece: mv.piece, flags: mv.flags, captured: !!mv.captured, promotion: mv.promotion });
       fens.push(chess.fen());
       return mv;
+    }
+
+    function syncOpening() {
+      const seq = ++opSeq;
+      if (!plies.length) { openingName = ''; return; }
+      identify(plies.map((p) => p.san)).then((hit) => {
+        if (gone || seq !== opSeq) return;
+        const next = hit?.name ? hit.name.split(':')[0].trim() : '';
+        if (next !== openingName) {
+          openingName = next;
+          updateSub();
+        }
+      }).catch(() => {});
+    }
+
+    function flashPreview() {
+      previewEl.classList.remove('flash');
+      clearTimeout(flashTimer);
+      void previewEl.offsetWidth;
+      previewEl.classList.add('flash');
+      flashTimer = setTimeout(() => previewEl.classList.remove('flash'), 650);
+    }
+
+    function togglePause() {
+      if (result) return;
+      paused = !paused;
+      pauseBtn.replaceChildren(icon(paused ? 'play' : 'pause', 15));
+      pauseBtn.setAttribute('aria-label', paused ? 'Resume camera' : 'Pause camera');
+      pauseBtn.classList.toggle('is-paused', paused);
+      if (paused) {
+        if (asking) closeCard();
+        status('Paused', 'paused');
+      } else {
+        still.reset();
+        watching();
+      }
     }
 
     function forget() {
@@ -377,12 +486,17 @@ async function renderCamera(root) {
     }
 
     /** Add moves to the game. onBoard: the screen board is already animating this move itself. */
-    function play(ucis, { onBoard = false } = {}) {
+    function play(ucis, { onBoard = false, fromCamera = false } = {}) {
       closeCard();
       for (const uci of ucis) if (!record(uci)) return false;
       viewPly = plies.length;
       const last = plies.at(-1);
       sound.play(soundForMove(last, new Chess(fens.at(-1)).inCheck()));
+      if (fromCamera) {
+        flashPreview();
+        if (store.get('settings.cameraSpeakMoves') && voice.enabled) voice.speak(last.san, { inline: true });
+      }
+      syncOpening();
       const over = ending();
       if (over) finish(over);
       else keep();
@@ -397,6 +511,7 @@ async function renderCamera(root) {
       closeCard();
       forget();
       viewPly = plies.length;
+      syncOpening();
       keep();
       show();
     }
@@ -438,6 +553,7 @@ async function renderCamera(root) {
         text: `By ${over.reason}.`,
         actions: [
           archiveId ? { label: 'Review with Coach', kind: 'primary', onClick: () => navigate(buildPath('/review', { game: archiveId, narrate: 1 })) } : null,
+          over.reason === 'checkmate' ? { label: 'Take back', onClick: () => { takeBack(); synced = false; } } : null,
           { label: 'New game', onClick: () => { game = null; showSetup(); } },
           archiveId ? { label: 'Copy PGN', onClick: () => copyText(pgnOf((store.get('games') || []).find((g) => g.id === archiveId)), 'PGN copied') } : null,
         ].filter(Boolean),
@@ -513,6 +629,7 @@ async function renderCamera(root) {
       if (asking) return;
       asking = true;
       promoted = false;
+      sound.play('notify');
       if (viewPly !== plies.length) browse(plies.length);
       board.setMarks(found.changed.slice(0, 8).map((square) => ({ square, color: 'y' })));
       showVerdict(card, {
@@ -544,14 +661,18 @@ async function renderCamera(root) {
     function status(text, kind = '') {
       if (statusEl.textContent !== text) statusEl.textContent = text;
       dot.className = `cam-dot ${kind}`;
+      previewEl.classList.toggle('is-ok', kind === 'ok');
+      previewEl.classList.toggle('is-busy', kind === 'busy');
+      previewEl.classList.toggle('is-bad', kind === 'bad');
+      previewEl.classList.toggle('is-paused', kind === 'paused');
     }
 
-    const watching = () => (result ? status('Game over') : status(`Watching · ${plies.length % 2 ? 'Black' : 'White'} to move`, 'ok'));
+    const watching = () => (result ? status('Game over') : paused ? status('Paused', 'paused') : status(`Watching · ${plies.length % 2 ? 'Black' : 'White'} to move`, 'ok'));
 
     function look() {
       if (gone) return;
       timer = setTimeout(look, LOOK_MS);
-      if (document.hidden) return;
+      if (document.hidden || paused) return;
       const image = grab();
       if (!image || image.width !== width || image.height !== height) {
         if (!image) status('No picture from the camera', 'bad');
@@ -593,11 +714,16 @@ async function renderCamera(root) {
       if (found.type === 'undo') { takeBack(); toast('Move taken back'); }
       else {
         if (found.type === 'replace') forget();
-        play(ucis);
+        play(ucis, { fromCamera: true });
       }
       agree();
       if (found.type !== 'undo') offerPromotion();
       watching();
+    }
+
+    function updateSub() {
+      const prefix = openingName || 'Real board';
+      subEl.textContent = result ? 'Game over' : viewPly < plies.length ? 'Looking at an earlier move' : `${prefix} · Move ${Math.floor(plies.length / 2) + 1}`;
     }
 
     function render() {
@@ -617,9 +743,10 @@ async function renderCamera(root) {
       strip(topStrip, board.orientation === 'white' ? 'b' : 'w');
       strip(botStrip, board.orientation === 'white' ? 'w' : 'b');
       renderMoveList(moveListEl, plies, { current: viewPly, showKinds: wants('moveFeedback'), onSelect: browse });
+      pauseBtn.hidden = !!result;
       lineUp.hidden = !!result;
       showRating();
-      subEl.textContent = result ? 'Game over' : viewPly < plies.length ? 'Looking at an earlier move' : `Real board · Move ${Math.floor(plies.length / 2) + 1}`;
+      updateSub();
       board.setInteractive(result || viewPly < plies.length ? 'none' : turn === 'w' ? 'white' : 'black');
       controls.sync({ takeback: plies.length > 0 && !result, back: viewPly > 0, forward: viewPly < plies.length });
     }
@@ -642,6 +769,7 @@ async function renderCamera(root) {
         toggles: [
           { label: 'Evaluation bar', on: wants('evalBar'), set: (v) => { store.set('settings.evalBar', v); render(); rate(); } },
           { label: 'Rate every move', on: wants('moveFeedback'), set: (v) => { store.set('settings.moveFeedback', v); render(); rate(); } },
+          { label: 'Speak moves aloud', on: !!store.get('settings.cameraSpeakMoves'), set: (v) => { store.set('settings.cameraSpeakMoves', v); if (v) voice.unlock(); } },
         ],
         meta: 'Moves are read from the camera on this device. No picture is saved or sent.',
       });
@@ -651,10 +779,12 @@ async function renderCamera(root) {
       destroy() {
         gone = true;
         clearTimeout(timer);
+        clearTimeout(flashTimer);
         q.cancel();
         board.destroy();
       },
     };
+    syncOpening();
     watching();
     show(false);
     keepAwake();

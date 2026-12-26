@@ -200,7 +200,7 @@ async function render(root, params, query) {
     h('span', { class: 'list-item-chevron' }, icon('chevron', 18)));
 
   const cameraCard = h('a', { class: 'card bots-coach tap', href: '#/play/camera', style: { marginTop: '8px' } },
-    h('span', { class: 'wk-cat-icon priority', style: { width: '48px', height: '48px', borderRadius: '14px' } }, icon('target', 24)),
+    h('span', { class: 'wk-cat-icon priority', style: { width: '48px', height: '48px', borderRadius: '14px' } }, icon('camera', 24)),
     h('div', { style: { flex: 1, minWidth: 0 } },
       h('div', { style: { fontWeight: 800 } }, 'Real board (camera)'),
       h('div', { class: 'muted', style: { fontSize: '13px' } }, 'Play on a real chessboard. The camera copies every move here.')),

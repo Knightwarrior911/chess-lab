@@ -251,7 +251,7 @@ Data files: `/data/puzzles/manifest.json`, `/data/puzzles/rated/r{band}.json`, `
 export function orderCorners(points) → clockwise corners | null
 export function orient(corners, imageData, fen) → {corners /* a8 h8 h1 a1 */, accuracy, wrong, squaresOk}  // which way round the board lies
 export function makeSampler(corners, width, height) → sample(imageData) → patches
-export class StillDetector { feed(patches, now) → ms without movement }
+export class StillDetector { feed(patches, now) → ms without movement; reset() }
 export class BoardReader { constructor(corners, w, h); calibrate(patches, fen) → {accuracy, wrong}; accept(patches, fen);
   judge(patches, fen, previousFen) → {type: 'same'|'moves'|'replace'|'undo'|'unclear'|'shifted', moves, suggestions, changed, margin, rim} }
 ```

@@ -200,6 +200,11 @@ export class StillDetector {
     this.since = 0;
   }
 
+  reset() {
+    this.base = null;
+    this.since = 0;
+  }
+
   feed(patches, now) {
     if (this.base) {
       const d = changes(this.base, patches, CELLS);

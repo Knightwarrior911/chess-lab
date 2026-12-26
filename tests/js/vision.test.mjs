@@ -158,4 +158,7 @@ test('StillDetector waits for motion to stop', () => {
   assert.equal(s.feed(pic({ seed: 3, arm: 'e4' }), 400), 0);
   assert.equal(s.feed(pic({ seed: 4 }), 500), 0);
   assert.equal(s.feed(pic({ seed: 5 }), 1200), 700);
+  s.reset();
+  assert.equal(s.feed(pic({ seed: 5 }), 1500), 0);
+  assert.equal(s.feed(pic({ seed: 5 }), 2200), 700);
 });
