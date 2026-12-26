@@ -1,18 +1,18 @@
 // Chess Lab service worker — offline-first shell + assets, network-first HTML,
 // never caches /api/ (progress sync must always hit the network or fail loudly).
 
-const VERSION = 'v34';
+const VERSION = 'v35';
 const CACHE = `chesslab-${VERSION}`;
 const PRECACHE_URLS = [
   '/',
   '/index.html',
-  '/css/app.css?v=34',
-  '/css/screens/shell.css?v=34',
-  '/css/screens/play.css?v=34',
-  '/css/screens/coach.css?v=34',
-  '/css/screens/puzzles.css?v=34',
-  '/css/screens/openings.css?v=34',
-  '/css/screens/phone.css?v=34',
+  '/css/app.css?v=35',
+  '/css/screens/shell.css?v=35',
+  '/css/screens/play.css?v=35',
+  '/css/screens/coach.css?v=35',
+  '/css/screens/puzzles.css?v=35',
+  '/css/screens/openings.css?v=35',
+  '/css/screens/phone.css?v=35',
   '/img/coach.svg',
   '/data/drills.json',
   '/data/lessons/index.json',
@@ -23,7 +23,7 @@ const PRECACHE_URLS = [
   '/js/engine/stockfish-19-lite-single.js',
   '/js/engine/stockfish-19-lite-single.wasm',
   '/js/vendor/chess.js',
-  '/js/main.js?v=34',
+  '/js/main.js?v=35',
   '/js/ui.js',
   '/js/store.js',
   '/js/board.js',
@@ -31,6 +31,7 @@ const PRECACHE_URLS = [
   '/js/vendor/three.min.js',
   '/js/vendor/GLTFLoader.js',
   '/models/staunton.glb',
+  '/models/board_cabinet.glb',
   '/js/plan.js',
   '/js/controls.js',
   '/js/goal.js',

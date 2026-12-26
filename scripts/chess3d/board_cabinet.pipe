@@ -1,0 +1,47 @@
+# Multi-Layered Heirloom Walnut Chessboard Cabinet (FIDE 55mm squares, Z-up)
+# Playing field: 0.440 x 0.440 m sitting flush at z = 0.000
+# Exports cleanly separated named parts for rich multi-material PBR shading in Three.js:
+#   frame_outer  - sculpted stepped-molding chamfered walnut cabinet body
+#   frame_lip    - raised beveled inner cabinet frame surround (z: -0.004 .. +0.0012)
+#   inlay_ebony  - recessed dark ebony pin-stripe framing the playing field
+#   inlay_brass  - recessed satin brass marquetry strip
+#   feet         - 4 carved corner plinth pads lifting the cabinet slightly for real tabletop shadow
+
+sq = 0.055
+play = sq * 8         # 0.440 m
+out_w = play + 0.072  # 0.512 m outer cabinet width
+
+# 1) Lower stepped architectural cabinet plinth (z: -0.029 .. -0.015) with soft chamfered profile
+_plinth_plan = rect2d(out_w + 0.012, out_w + 0.012) | fillet2d(0.008)
+_plinth = extrude2d(_plinth_plan, -0.029, -0.015) | bevel(top_rim, 0.0045, segs=3) | bevel(bottom_rim, 0.0025, segs=2)
+
+# 2) Upper main walnut cabinet skirt (z: -0.016 .. -0.002) with graceful beveled shoulder
+_mid_plan = rect2d(out_w, out_w) | fillet2d(0.006)
+_mid = extrude2d(_mid_plan, -0.016, -0.001) | bevel(top_rim, 0.004, segs=3)
+
+# Cut a clean recessed cavity for the inlaid playing field (so the wood border genuinely wraps it!)
+_field_cut = box(play + 0.009, play + 0.009, 0.012, z0=-0.005)
+frame_outer = _plinth | add(_mid) | cut(_field_cut) | smooth(32) | mat("walnut", color="#3a1d0f", roughness=0.36, clearcoat=0.3)
+
+# 3) Raised subtle chamfered walnut inner molding ledge right around the brass inlay
+_lip_outer = rect2d(out_w - 0.005, out_w - 0.005) | fillet2d(0.004)
+_lip_inner = rect2d(play + 0.012, play + 0.012)
+frame_lip = extrude2d(_lip_outer | cut2d(_lip_inner), -0.003, 0.0012) | bevel(top_rim, 0.0012, segs=2) | smooth(30) | mat("walnut", color="#492614", roughness=0.32, clearcoat=0.36)
+
+# 4) Recessed double ebony & brass marquetry inlay strips sitting cleanly around the 64 squares
+_eb_out = rect2d(play + 0.0124, play + 0.0124)
+_eb_in  = rect2d(play + 0.0004, play + 0.0004)
+inlay_ebony = extrude2d(_eb_out | cut2d(_eb_in), -0.003, 0.0004) | mat("wood", color="#140a05", roughness=0.45)
+
+_br_out = rect2d(play + 0.0086, play + 0.0086)
+_br_in  = rect2d(play + 0.0038, play + 0.0038)
+inlay_brass = extrude2d(_br_out | cut2d(_br_in), -0.0025, 0.0007) | mat("brass", color="#d8b56b", metallic=0.85, roughness=0.26)
+
+# 5) 4 subtle low corner plinth feet so the cabinet floats 2mm off the table with deep real shadow!
+_foot_pos = [
+  (-out_w * 0.42, -out_w * 0.42, -0.032),
+  ( out_w * 0.42, -out_w * 0.42, -0.032),
+  (-out_w * 0.42,  out_w * 0.42, -0.032),
+  ( out_w * 0.42,  out_w * 0.42, -0.032),
+]
+feet = cyl(0.018, 0.005, segs=20, z0=0) | move(0, 0, 0) | add(cyl(0.018, 0.005, segs=20, z0=0), at=_foot_pos) | cut(cyl(0.025, 0.02, z0=-0.005)) | mat("wood", color="#1a0e08", roughness=0.7)

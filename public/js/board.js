@@ -101,7 +101,14 @@ export class Board {
     this._afterPositionChange();
     this.layout();
 
-    this._ro = (typeof ResizeObserver !== 'undefined') ? new ResizeObserver(() => this.resize()) : null;
+    this._roRaf = 0;
+    this._ro = (typeof ResizeObserver !== 'undefined') ? new ResizeObserver(() => {
+      if (this._roRaf) return;
+      this._roRaf = requestAnimationFrame(() => {
+        this._roRaf = 0;
+        if (!this._b3dDisposed) this.resize();
+      });
+    }) : null;
     if (this._ro) this._ro.observe(this.container);
     window.addEventListener('resize', this.resize);
 
@@ -168,14 +175,15 @@ export class Board {
         this._b3d = null;
       }
       this.container.classList.remove('has-3d');
+      this.layout();
       return;
     }
     if (this._b3d) {
       if (this._b3d.angle !== angle) this._b3d.setAngle(angle);
       return;
     }
-    // Synchronously hide 2D SVG pieces immediately so opening a game NEVER flashes the 2D board!
     this.container.classList.add('has-3d');
+    this.layout();
     const cached = _board3dMod?.getCached3D?.();
     if (cached) {
       try {
@@ -184,6 +192,7 @@ export class Board {
       } catch (err) {
         console.warn('3D board sync init failed, falling back to 2D:', err);
         this.container.classList.remove('has-3d');
+        this.layout();
         return;
       }
     }
@@ -192,12 +201,14 @@ export class Board {
       try {
         if (!_board3dMod) _board3dMod = await import('/js/board3d.js');
         const THREE = await _board3dMod.ensureThree();
-        const templates = await _board3dMod.ensureStauntonTemplates(THREE);
+        const assets = await _board3dMod.ensureStauntonTemplates(THREE);
         if (this._b3dDisposed || seq !== this._b3dSeq || !wants3D(this.container)) return;
-        this._b3d = new _board3dMod.Board3D(this, this.boardEl, { THREE, templates, angle });
+        this.layout();
+        this._b3d = new _board3dMod.Board3D(this, this.boardEl, { THREE, templates: assets.templates, cabinet: assets.cabinet, angle });
       } catch (err) {
         console.warn('3D board unavailable, staying on 2D:', err);
         this.container.classList.remove('has-3d');
+        this.layout();
       }
     })();
   }
@@ -278,8 +289,11 @@ export class Board {
     const w = this.container.clientWidth || this.container.getBoundingClientRect().width || 352;
     this.squareSize = Math.max(1, Math.floor(w / 8));
     const size = this.squareSize * 8;
+    const is3d = this.container.classList.contains('has-3d');
+    const angle = this._b3d?.angle || (typeof document !== 'undefined' && document.documentElement?.dataset?.board3dAngle) || 'seated';
+    const aspectH = is3d ? (_board3dMod?.board3DAspectFor?.(angle) ?? (angle === 'low' ? 0.80 : angle === 'top' ? 0.98 : 0.88)) : 1;
     this.boardEl.style.width = size + 'px';
-    this.boardEl.style.height = size + 'px';
+    this.boardEl.style.height = Math.round(size * aspectH) + 'px';
 
     for (const [square, el] of this._squareEls) {
       const { x, y, col, row } = this._squareXY(square);
@@ -628,6 +642,8 @@ export class Board {
     this._timers = [];
     for (const anim of this._activeAnims) { try { anim.cancel(); } catch { /* done */ } }
     this._activeAnims.clear();
+    if (this._roRaf) cancelAnimationFrame(this._roRaf);
+    this._roRaf = 0;
     if (this._ro) this._ro.disconnect();
     window.removeEventListener('resize', this.resize);
     this.boardEl.removeEventListener('pointerdown', this._onPointerDown);
