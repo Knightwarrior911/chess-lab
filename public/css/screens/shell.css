@@ -43,7 +43,8 @@
 :root[data-board-theme="blue"] { --board-light:#dee3e6; --board-dark:#7d9ab0; --hl-light:#c3d887; --hl-dark:#92b166; }
 :root[data-board-theme="grey"] { --board-light:#e2e2e0; --board-dark:#868684; --hl-light:#e8e18e; --hl-dark:#c1b65c; }
 :root[data-board-theme="purple"] { --board-light:#f0eef7; --board-dark:#8877b7; --hl-light:#eae38a; --hl-dark:#b9a85e; }
-:root[data-board-theme="walnut"] { --board-light:#e8d3b3; --board-dark:#8a5a3c; --hl-light:#f2df6d; --hl-dark:#cca93d; }
+:root[data-board-theme="walnut"],
+:root[data-board-theme="wood3d"] { --board-light:#e8d3b3; --board-dark:#8a5a3c; --hl-light:#f2df6d; --hl-dark:#cca93d; }
 
 /* ---------------- Home ---------------- */
 /* One raised element (what to do next). Everything else is plain rows on hairlines. */

@@ -224,6 +224,7 @@ function renderSettings(root) {
   });
 
   const THEMES = [
+    { id: 'wood3d', label: 'Real 3D', l: '#e8cfa0', d: '#623820' },
     { id: 'green', label: 'Classic', l: '#ebecd0', d: '#739552' },
     { id: 'brown', label: 'Wood', l: '#f0d9b5', d: '#b58863' },
     { id: 'walnut', label: 'Walnut', l: '#e8d3b3', d: '#8a5a3c' },
@@ -232,15 +233,25 @@ function renderSettings(root) {
     { id: 'purple', label: 'Royal', l: '#f0eef7', d: '#8877b7' },
   ];
   const curTheme = S('boardTheme') || 'green';
+  const angleWrap = h('div', { class: 'stack', style: { gap: '6px' }, hidden: curTheme !== 'wood3d' },
+    h('div', { class: 'field-label' }, '3D camera angle'),
+    segmented([
+      { value: 'low', label: 'Low' },
+      { value: 'seated', label: 'Seated' },
+      { value: 'top', label: 'Top' },
+    ], S('board3dAngle') || 'seated', set('board3dAngle')),
+    h('div', { class: 'muted', style: { fontSize: '12px', lineHeight: '1.38' } }, 'Hand-turned Staunton wood pieces with real-time satin lighting, sliding motion, and layered wooden ASMR audio.'));
   const swatchBtns = THEMES.map((t) => h('button', {
     class: `theme-swatch${curTheme === t.id ? ' active' : ''}`,
     type: 'button',
     onclick: () => {
+      if (t.id !== 'wood3d') set('last2dBoardTheme')(t.id);
       set('boardTheme')(t.id);
       swatchBtns.forEach((b, idx) => b.classList.toggle('active', THEMES[idx].id === t.id));
+      angleWrap.hidden = t.id !== 'wood3d';
     },
   },
-  h('span', { class: 'theme-swatch-sq' },
+  h('span', { class: `theme-swatch-sq${t.id === 'wood3d' ? ' is-3d' : ''}` },
     h('i', { style: { background: t.l } }), h('i', { style: { background: t.d } }),
     h('i', { style: { background: t.d } }), h('i', { style: { background: t.l } })),
   h('span', t.label)));
@@ -275,6 +286,7 @@ function renderSettings(root) {
     h('div', { class: 'card stack' },
       h('div', { class: 'field-label' }, 'Board theme'),
       h('div', { class: 'theme-swatches' }, swatchBtns),
+      angleWrap,
       toggle('Show coordinates', S('coords') !== false, set('coords')),
       toggle('Show legal moves', S('legal') !== false, set('legal')),
       toggle('Always promote to queen', !!S('autoQueen'), set('autoQueen')),

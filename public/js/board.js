@@ -1,6 +1,15 @@
 // /js/board.js — interactive chess board (chess.com-style), vanilla ES module, no build step.
 import { Chess } from '/js/vendor/chess.js';
 import { h, pieceUrl, CLASSIFICATIONS } from '/js/ui.js';
+import { sound } from '/js/sound.js';
+
+let _board3dMod = null;
+function wants3D(container) {
+  if (typeof document === 'undefined' || typeof window === 'undefined') return false;
+  if (!container || container.classList?.contains('plan-board')) return false;
+  if (document.documentElement?.dataset?.boardTheme !== 'wood3d') return false;
+  return typeof window.WebGLRenderingContext !== 'undefined';
+}
 
 export const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 
@@ -94,6 +103,53 @@ export class Board {
     window.addEventListener('resize', this.resize);
 
     this.boardEl.addEventListener('pointerdown', this._onPointerDown);
+
+    this._b3d = null;
+    this._b3dSeq = 0;
+    this._b3dDisposed = false;
+    this._themeObs = (typeof MutationObserver !== 'undefined' && document.documentElement)
+      ? new MutationObserver(() => this._sync3DMode())
+      : null;
+    if (this._themeObs) {
+      this._themeObs.observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ['data-board-theme', 'data-board3d-angle'],
+      });
+    }
+    this._sync3DMode();
+  }
+
+  _sync3DMode() {
+    if (this._b3dDisposed) return;
+    const want = wants3D(this.container);
+    const angle = document.documentElement?.dataset?.board3dAngle || 'seated';
+    if (!want) {
+      this._b3dSeq++;
+      if (this._b3d) {
+        this._b3d.destroy();
+        this._b3d = null;
+      }
+      this.container.classList.remove('has-3d');
+      return;
+    }
+    if (this._b3d) {
+      if (this._b3d.angle !== angle) this._b3d.setAngle(angle);
+      return;
+    }
+    const seq = ++this._b3dSeq;
+    (async () => {
+      try {
+        if (!_board3dMod) _board3dMod = await import('/js/board3d.js');
+        const THREE = await _board3dMod.ensureThree();
+        const templates = await _board3dMod.ensureStauntonTemplates(THREE);
+        if (this._b3dDisposed || seq !== this._b3dSeq || !wants3D(this.container)) return;
+        this.container.classList.add('has-3d');
+        this._b3d = new _board3dMod.Board3D(this, this.boardEl, { THREE, templates, angle });
+      } catch (err) {
+        console.warn('3D board unavailable, staying on 2D:', err);
+        this.container.classList.remove('has-3d');
+      }
+    })();
   }
 
   // ------------------------------------------------------------- dom ------
@@ -196,6 +252,7 @@ export class Board {
     this._renderLegalDots();
     this._renderBadge();
     this._renderArrows();
+    this._b3d?.resize();
   }
 
   resize(force = false) {
@@ -410,6 +467,7 @@ export class Board {
     else this._hardRebuild(newMap);
     this._lastMove = lastMove;
     this._afterPositionChange();
+    this._b3d?.setPosition(this.game.fen(), { animate });
   }
 
   playMove({ from, to, promotion }, { animate = true } = {}) {
@@ -423,6 +481,7 @@ export class Board {
     else this._hardRebuild(newMap);
     this._lastMove = [mv.from, mv.to];
     this._afterPositionChange();
+    this._b3d?.setPosition(this.game.fen(), { animate });
     return mv;
   }
 
@@ -430,6 +489,7 @@ export class Board {
     this._orientation = color;
     this.layout();
     this._overlay?.setOrientation(color);
+    this._b3d?.setOrientation(color);
   }
 
   /**
@@ -454,24 +514,33 @@ export class Board {
   setArrows(arrows) {
     this._arrows = arrows || [];
     this._renderArrows();
+    this._b3d?.syncAnnotations();
+    this._b3d?.renderOnce();
   }
 
   setMarks(marks) {
     this._marks = marks || [];
     this._renderMarksLayer();
+    this._b3d?.syncAnnotations();
+    this._b3d?.renderOnce();
   }
 
   setBadge(square, kind) {
     this._badge = (square && kind) ? { square, kind } : null;
     this._renderBadge();
+    this._b3d?.syncAnnotations();
+    this._b3d?.renderOnce();
   }
 
   setLastMove(from, to) {
     this._lastMove = (from && to) ? [from, to] : null;
     this._renderMarksLayer();
+    this._b3d?.syncAnnotations();
+    this._b3d?.renderOnce();
   }
 
   pulse(square) {
+    if (this._b3d) { this._b3d.pulse(square); return; }
     const { x, y } = this._squareXY(square);
     const el = h('div', {
       class: 'sq-pulse',
@@ -490,9 +559,18 @@ export class Board {
     this._renderArrows();
     this._renderMarksLayer();
     this._renderBadge();
+    this._b3d?.syncAnnotations();
+    this._b3d?.renderOnce();
   }
 
   destroy() {
+    this._b3dDisposed = true;
+    this._b3dSeq++;
+    this._themeObs?.disconnect();
+    this._themeObs = null;
+    this._b3d?.destroy();
+    this._b3d = null;
+    this.container.classList.remove('has-3d');
     this._closePromotionPicker();
     for (const t of this._timers) clearTimeout(t);
     this._timers = [];
@@ -505,6 +583,7 @@ export class Board {
   }
 
   _closePromotionPicker() {
+    this._b3d?.closePromo();
     if (!this._promoPending) return;
     this._promoScrim?.remove();
     this._promoCol?.remove();
@@ -647,6 +726,8 @@ export class Board {
     this._renderMarksLayer();
     this._renderLegalDots();
     this._renderBadge();
+    this._b3d?.syncAnnotations();
+    this._b3d?.renderOnce();
     this._onPosition?.();
   }
 
@@ -731,6 +812,7 @@ export class Board {
       if (!dragging) {
         if (Math.hypot(dx, dy) < 5) return;
         dragging = true;
+        sound.pickup(info.code);
         el.classList.add('dragging');
         el.style.transition = 'none';
         el.style.zIndex = '50';

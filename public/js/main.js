@@ -102,6 +102,7 @@ function applySettings() {
   const resolved = resolveTheme(s.theme || 'light');
   document.documentElement.dataset.theme = resolved;
   document.documentElement.dataset.boardTheme = s.boardTheme || 'green';
+  document.documentElement.dataset.board3dAngle = s.board3dAngle || 'seated';
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) meta.setAttribute('content', resolved === 'dark' ? '#252320' : '#f4f3ef');
   sound.setEnabled(s.sound !== false);

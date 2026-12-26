@@ -85,6 +85,14 @@ export function optionsSheet({ buttons = [], flip, toggles = [], meta = '' }) {
     body: h('div', { class: 'stack play-options' },
       h('div', { class: 'play-options-grid' }, [...buttons, { icon: 'flip', label: 'Flip board', run: flip }].map(button)),
       toggles.map((t) => toggle(t.label, t.on, t.set)),
+      toggle('Real 3D wood board', s.boardTheme === 'wood3d', (v) => {
+        if (v) {
+          if (s.boardTheme && s.boardTheme !== 'wood3d') store.set('settings.last2dBoardTheme', s.boardTheme);
+          store.set('settings.boardTheme', 'wood3d');
+        } else {
+          store.set('settings.boardTheme', store.get('settings.last2dBoardTheme') || 'brown');
+        }
+      }),
       toggle('Sound', s.sound !== false, (v) => store.set('settings.sound', v)),
       toggle('Coach voice', s.voice !== false, (v) => { store.set('settings.voice', v); if (!v) voice.stop(); }),
       meta ? h('div', { class: 'muted play-options-meta' }, meta) : null),
