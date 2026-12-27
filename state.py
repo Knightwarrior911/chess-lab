@@ -1,7 +1,7 @@
 """Single-owner progress storage: one gzipped JSON document.
 
-Cloud: a private Vercel Blob written with conditional (If-Match) writes, the
-same wire protocol as recomp-lab's state.py. Local development: a file under
+Cloud: a private file in Supabase (cloudstore.py) with conditional writes; replaced
+versions are kept there. Local development: a file under
 data/ selected explicitly with CHESS_STORE=local. Missing progress is not an
 error here (a fresh install has none yet) — only a version mismatch is.
 """
@@ -11,9 +11,8 @@ import hashlib
 import json
 import os
 from pathlib import Path
-from urllib.error import HTTPError, URLError
-from urllib.parse import urlencode
-from urllib.request import Request, urlopen
+
+import cloudstore
 
 ROOT = Path(__file__).resolve().parent
 STATE_PATH = "chess/state-v1.json.gz"
@@ -33,14 +32,6 @@ def _local():
     return os.environ.get("CHESS_STORE") == "local" and not os.environ.get("VERCEL")
 
 
-def _credentials():
-    token = os.environ.get("BLOB_READ_WRITE_TOKEN", "")
-    parts = token.split("_")
-    if len(parts) < 5 or not parts[3].isalnum():
-        raise StorageError("Private cloud storage is not configured.")
-    return token, parts[3]
-
-
 def _decode(raw):
     try:
         return json.loads(gzip.decompress(raw))
@@ -55,21 +46,10 @@ def load_raw():
             return None, None
         raw = LOCAL_PATH.read_bytes()
         return raw, hashlib.sha256(raw).hexdigest()
-    token, store_id = _credentials()
-    url = f"https://{store_id.lower()}.private.blob.vercel-storage.com/{STATE_PATH}?cache=0"
     try:
-        with urlopen(Request(url, headers={"Authorization": f"Bearer {token}"}), timeout=15) as response:
-            etag = response.headers.get("ETag")
-            raw = response.read()
-    except HTTPError as exc:
-        if exc.code == 404:
-            return None, None
+        return cloudstore.read(STATE_PATH)
+    except cloudstore.StoreError as exc:
         raise StorageError("Unable to read private cloud progress.") from exc
-    except (URLError, TimeoutError, OSError) as exc:
-        raise StorageError("Unable to read private cloud progress.") from exc
-    if not etag:
-        raise StorageError("Cloud storage returned no version tag.")
-    return raw, etag
 
 
 def load_state():
@@ -93,36 +73,12 @@ def save_state(value, etag=None):
         tmp.write_bytes(payload)
         os.replace(tmp, LOCAL_PATH)
         return hashlib.sha256(payload).hexdigest()
-    token, _ = _credentials()
-    headers = {
-        "Authorization": f"Bearer {token}",
-        "Content-Type": "application/octet-stream",
-        "x-api-version": "12",
-        "x-vercel-blob-access": "private",
-        "x-content-type": "application/gzip",
-        "x-add-random-suffix": "0",
-        "x-allow-overwrite": "1" if etag else "0",
-        "x-cache-control-max-age": "60",
-    }
-    if etag:
-        headers["x-if-match"] = etag
-    url = "https://vercel.com/api/blob/?" + urlencode({"pathname": STATE_PATH})
     try:
-        with urlopen(Request(url, data=payload, headers=headers, method="PUT"), timeout=15) as response:
-            result = json.load(response)
-    except HTTPError as exc:
-        try:
-            code = json.loads(exc.read()).get("error", {}).get("code")
-        except (ValueError, AttributeError):
-            code = None
-        if exc.code == 412 or code == "precondition_failed":
-            raise StateConflict("Another request changed your progress. Reload before retrying.") from exc
+        return cloudstore.write(STATE_PATH, payload, etag)
+    except cloudstore.StoreConflict as exc:
+        raise StateConflict("Another request changed your progress. Reload before retrying.") from exc
+    except cloudstore.StoreError as exc:
         raise StorageError("Unable to save private cloud progress.") from exc
-    except (URLError, TimeoutError, OSError) as exc:
-        raise StorageError("Unable to save private cloud progress.") from exc
-    if not result.get("etag"):
-        raise StorageError("Cloud storage did not confirm the saved version.")
-    return result["etag"]
 
 
 def initial_state():

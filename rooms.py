@@ -1,8 +1,7 @@
 """Live 2-player multiplayer room storage & game-state transitions.
 
-Uses the existing private Vercel Blob store (`chess/rooms/<CODE>.json`) in cloud
-production with conditional writes (`x-if-match`) and `x-cache-control-max-age: 0`
-so both iPhones always read fresh moves. Locally (CHESS_STORE=local), stores rooms
+In the cloud a room is one private Supabase file (`chess/rooms/<CODE>.json`, cloudstore.py)
+with conditional writes, so both iPhones always read fresh moves. Locally (CHESS_STORE=local), stores rooms
 under `data/rooms/<CODE>.json` with atomic replacement.
 """
 
@@ -16,17 +15,15 @@ import re
 import secrets
 import threading
 import time
-from urllib.error import HTTPError, URLError
-from urllib.parse import urlencode
-from urllib.request import Request, urlopen
 
+import cloudstore
 import state
 
 ROOT = Path(__file__).resolve().parent
 LOCAL_ROOMS_DIR = ROOT / "data" / "rooms"
 START_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
 
-# Warm-instance cache so rapid reads never regress to an older Vercel Blob edge copy.
+# Warm-instance cache so rapid reads never regress to an older version.
 _MEM_ROOMS = {}
 _MEM_ROOMS_MAX = 64
 _LOCAL_LOCK = threading.Lock()
@@ -74,7 +71,7 @@ def _hash_token(token):
     return hashlib.sha256(str(token or "").encode("utf-8")).hexdigest()
 
 
-def _blob_path(code):
+def _cloud_path(code):
     return f"chess/rooms/{code}.json"
 
 
@@ -98,31 +95,19 @@ def load_room(code):
         raw = path.read_bytes()
         return json.loads(raw.decode("utf-8")), hashlib.sha256(raw).hexdigest()
 
-    token, store_id = state._credentials()
-    cb = secrets.token_hex(6)
-    url = f"https://{store_id.lower()}.private.blob.vercel-storage.com/{_blob_path(code)}?cache=0&cb={cb}"
-    blob_room, blob_etag = None, None
     try:
-        with urlopen(Request(url, headers={
-            "Authorization": f"Bearer {token}",
-            "Cache-Control": "no-store, no-cache, max-age=0",
-            "Pragma": "no-cache",
-        }), timeout=12) as resp:
-            blob_etag = resp.headers.get("ETag")
-            blob_room = json.loads(resp.read().decode("utf-8"))
-    except HTTPError as exc:
-        if exc.code != 404:
-            raise state.StorageError("Unable to read live room.") from exc
-    except (URLError, TimeoutError, OSError) as exc:
+        raw, cloud_etag = cloudstore.read(_cloud_path(code), timeout=12)
+    except cloudstore.StoreError as exc:
         raise state.StorageError("Unable to read live room.") from exc
+    cloud_room = json.loads(raw.decode("utf-8")) if raw is not None else None
 
     cached = _MEM_ROOMS.get(code)
-    if blob_room is None:
+    if cloud_room is None:
         return (json.loads(json.dumps(cached[0])), cached[1]) if cached else (None, None)
-    if cached and int(cached[0].get("v", 0)) > int(blob_room.get("v", 0)):
+    if cached and int(cached[0].get("v", 0)) > int(cloud_room.get("v", 0)):
         return json.loads(json.dumps(cached[0])), cached[1]
-    _cache_set(code, blob_room, blob_etag)
-    return blob_room, blob_etag
+    _cache_set(code, cloud_room, cloud_etag)
+    return cloud_room, cloud_etag
 
 
 def save_room(code, room, etag=None):
@@ -142,34 +127,12 @@ def save_room(code, room, etag=None):
             os.replace(tmp, path)
             return hashlib.sha256(payload).hexdigest()
 
-    token, _ = state._credentials()
-    headers = {
-        "Authorization": f"Bearer {token}",
-        "Content-Type": "application/octet-stream",
-        "x-api-version": "12",
-        "x-vercel-blob-access": "private",
-        "x-content-type": "application/json",
-        "x-add-random-suffix": "0",
-        "x-allow-overwrite": "1" if etag else "0",
-        "x-cache-control-max-age": "0",
-    }
-    if etag:
-        headers["x-if-match"] = etag
-    url = "https://vercel.com/api/blob/?" + urlencode({"pathname": _blob_path(code)})
     try:
-        with urlopen(Request(url, data=payload, headers=headers, method="PUT"), timeout=12) as resp:
-            result = json.load(resp)
-    except HTTPError as exc:
-        try:
-            err_code = json.loads(exc.read()).get("error", {}).get("code")
-        except (ValueError, AttributeError):
-            err_code = None
-        if exc.code == 412 or err_code == "precondition_failed":
-            raise state.StateConflict("Room updated simultaneously.") from exc
+        new_etag = cloudstore.write(_cloud_path(code), payload, etag, timeout=12)
+    except cloudstore.StoreConflict as exc:
+        raise state.StateConflict("Room updated simultaneously.") from exc
+    except cloudstore.StoreError as exc:
         raise state.StorageError("Unable to save live room.") from exc
-    except (URLError, TimeoutError, OSError) as exc:
-        raise state.StorageError("Unable to save live room.") from exc
-    new_etag = result.get("etag")
     _cache_set(code, room, new_etag)
     return new_etag
 

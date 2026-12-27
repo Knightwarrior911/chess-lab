@@ -2,8 +2,8 @@
 
   secrets  Create the owner access code and session secret. Hashes/secrets go
            to ignored .env.cloud; the code you type goes to ignored
-           data/owner-access.txt. Set CHESS_ORIGIN and BLOB_READ_WRITE_TOKEN
-           yourself once you know the deployed domain / Blob store.
+           data/owner-access.txt. Set CHESS_ORIGIN and the APP_STORE_* values
+           yourself once you know the deployed domain.
   init     Create empty progress in private cloud storage (refuses to overwrite).
   serve    Run locally on http://127.0.0.1:8790 with progress in data/ and
            public/ served statically (same app process as production).
@@ -46,7 +46,7 @@ def make_secrets():
         handle.write("\n".join(lines) + "\n")
     (DATA / "owner-access.txt").write_text(access + "\n", encoding="utf-8")
     print("Wrote .env.cloud and data/owner-access.txt (both gitignored).")
-    print("Still set CHESS_ORIGIN (your deployed origin) and BLOB_READ_WRITE_TOKEN before deploying.")
+    print("Still set CHESS_ORIGIN (your deployed origin) and the APP_STORE_* values before deploying.")
 
 
 def init():

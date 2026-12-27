@@ -1,6 +1,6 @@
 # Chess Lab
 
-A private, single-owner chess trainer modelled on the chess.com app's offline features, hosted like `recomp-lab`: static app on the Vercel CDN, a small Flask API for progress backup in one private Vercel Blob, owner access code, iPhone home-screen app. No online multiplayer.
+A private, single-owner chess trainer modelled on the chess.com app's offline features, hosted like `recomp-lab`: static app on the Vercel CDN, a small Flask API for progress backup in private Supabase storage, owner access code, iPhone home-screen app. No online multiplayer.
 
 ## Sections
 
@@ -39,6 +39,6 @@ Rebuilding data downloads the Lichess puzzle database (311 MB), the Lichess open
 
 ## Deployment
 
-Vercel project `chess-lab` (framework Flask, region `bom1`), private Blob store `chess-history` (Production only). Production env: `BLOB_READ_WRITE_TOKEN`, `CHESS_ORIGIN` (exact production origin), `CHESS_ACCESS_HASH`, `CHESS_SESSION_SECRET` — values in ignored `.env.cloud`. Deploy with `npx vercel@latest deploy --prod --yes`. Bump `VERSION` in `public/sw.js` on every release.
+Vercel project `chess-lab` (framework Flask, region `bom1`), storage in Supabase (`~/app-storage/README.md`). Production env: `APP_STORE_URL`, `APP_STORE_ANON`, `APP_STORE_KEY`, `CHESS_ORIGIN` (exact production origin), `CHESS_ACCESS_HASH`, `CHESS_SESSION_SECRET` — values in ignored `.env.cloud`. Deploy with `npx vercel@latest deploy --prod --yes`. Bump `VERSION` in `public/sw.js` on every release.
 
 On iPhone: open the URL in Safari → Share → Add to Home Screen. Progress lives on the device; Settings → Cloud backup → sign in with the access code (in ignored `data/owner-access.txt`) to back it up.
