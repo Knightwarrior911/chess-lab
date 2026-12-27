@@ -665,8 +665,17 @@ function getSharedMaterials(THREE) {
   return _sharedMats;
 }
 
+const contextLost = (slot) => slot.renderer.getContext().isContextLost();
+
+function discardSlot(slot) {
+  slot.coordMesh.material.dispose();
+  slot.envMap.dispose();
+  slot.renderer.dispose();
+}
+
 function acquireRendererSlot(THREE, w, hPx, cabinet = null) {
   let slot = _rendererPool.pop();
+  while (slot && contextLost(slot)) { discardSlot(slot); slot = _rendererPool.pop(); }
   if (slot) {
     slot.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2.0));
     slot.renderer.setSize(w, hPx, false);
@@ -676,12 +685,9 @@ function acquireRendererSlot(THREE, w, hPx, cabinet = null) {
   const mats = getSharedMaterials(THREE);
   const geos = getMergedTileGeos(THREE);
 
-  const canvas = h('canvas', { class: 'board3d-canvas' });
   const renderer = new THREE.WebGLRenderer({
-    canvas,
     antialias: true,
     alpha: false,
-    preserveDrawingBuffer: true,
     powerPreference: 'high-performance',
   });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2.0));
@@ -781,20 +787,13 @@ function acquireRendererSlot(THREE, w, hPx, cabinet = null) {
   coordMesh.position.y = 0.0021;
   boardGroup.add(coordMesh);
 
-  return { canvas, renderer, envMap, scene, camera, keyLight, hemi, rim, boardGroup, coordMesh, marksGroup, dotsGroup, arrowsGroup, piecesGroup };
+  return { renderer, envMap, scene, camera, keyLight, hemi, rim, boardGroup, coordMesh, marksGroup, dotsGroup, arrowsGroup, piecesGroup };
 }
 
 function releaseRendererSlot(slot) {
   if (!slot) return;
-  if (_rendererPool.length < 2) {
-    slot.canvas.remove();
-    _rendererPool.push(slot);
-  } else {
-    slot.coordMesh?.material?.dispose?.();
-    slot.envMap?.dispose?.();
-    slot.renderer?.dispose?.();
-    slot.canvas.remove();
-  }
+  if (_rendererPool.length < 2 && !contextLost(slot)) _rendererPool.push(slot);
+  else discardSlot(slot);
 }
 
 function warmRendererPool(THREE, templates, cabinet) {
@@ -928,6 +927,7 @@ export class Board3D {
     this._promoOverlay = null;
 
     this._onPointerDown = this._onPointerDown.bind(this);
+    this._onContextLost = () => this.owner.restart3D(); // iOS takes the GPU back from apps in the background
     this._tick = this._tick.bind(this);
 
     this._initScene();
@@ -948,6 +948,7 @@ export class Board3D {
     this.root.append(this.canvas, this.badgeHost, this.promoHost);
     this.host.appendChild(this.root);
     this.canvas.addEventListener('pointerdown', this._onPointerDown);
+    this.renderer.domElement.addEventListener('webglcontextlost', this._onContextLost);
     this.canvas._board3d = this;
   }
 
@@ -957,8 +958,11 @@ export class Board3D {
     const hPx = this.host.clientHeight || w;
 
     this._slot = acquireRendererSlot(THREE, w, hPx, this.cabinet);
-    this.canvas = this._slot.canvas;
     this.renderer = this._slot.renderer;
+    // The warm WebGL canvas is shared between screens, and WebKit shows nothing when such a canvas moves
+    // from one screen to another. It stays out of the page: every frame is copied to this plain canvas.
+    this.canvas = h('canvas', { class: 'board3d-canvas' });
+    this._ctx = this.canvas.getContext('2d', { alpha: false });
     this.scene = this._slot.scene;
     this.camera = this._slot.camera;
     this.keyLight = this._slot.keyLight;
@@ -1399,6 +1403,12 @@ export class Board3D {
   renderOnce() {
     if (this._disposed) return;
     this.renderer.render(this.scene, this.camera);
+    const frame = this.renderer.domElement;
+    if (this.canvas.width !== frame.width || this.canvas.height !== frame.height) {
+      this.canvas.width = frame.width;
+      this.canvas.height = frame.height;
+    }
+    this._ctx.drawImage(frame, 0, 0);
   }
 
   // --------------------------------------------------------- annotations --
@@ -1944,6 +1954,7 @@ export class Board3D {
     if (this._raf) cancelAnimationFrame(this._raf);
     this._raf = 0;
     this.canvas.removeEventListener('pointerdown', this._onPointerDown);
+    this.renderer.domElement.removeEventListener('webglcontextlost', this._onContextLost);
     delete this.canvas._board3d;
     for (const info of this._pieceMap.values()) this._removePieceObj(info);
     this._pieceMap.clear();

@@ -1,0 +1,212 @@
+{
+  "skills": [
+    {
+      "id": "solid",
+      "title": "Give nothing away",
+      "why": "Bots above 1500 make a serious mistake only about once in 30 to 50 moves. If you slip first, you lose. Learn to play twelve clean moves in a row.",
+      "habit": "Before every move, name what your opponent's last move attacks.",
+      "puzzles": { "themes": "hangingPiece,defensiveMove", "title": "Spot the danger" },
+      "drills": [
+        {
+          "id": "b15-solid-centre", "bot": "kofi", "goal": "solid", "maxMoves": 12, "title": "Quiet centre",
+          "fen": "rn1q1rk1/pbp2ppp/1p1b1n2/3p4/3P4/P1NBPN2/1P3PPP/R1BQ1RK1 w - - 0 10",
+          "description": "A level position with every piece still on the board. Play twelve moves without a serious mistake.",
+          "tip": "Nothing is forced here. Improve your worst piece, and check every capture before you let go of a move."
+        },
+        {
+          "id": "b15-solid-develop", "bot": "ioana", "goal": "solid", "maxMoves": 12, "title": "Finish your development",
+          "fen": "r2qkb1r/pp3ppp/2p1pn2/7b/Pn1P4/2N1PN1P/1P2BPP1/R1BQ1RK1 b kq - 4 10",
+          "description": "White has castled and you have not. Catch up without dropping anything.",
+          "tip": "Your knight on b4 is safe, because the white a-pawn has already gone past it. Bring out the last bishop and castle before you start anything."
+        },
+        {
+          "id": "b15-solid-chase", "bot": "felix", "goal": "solid", "maxMoves": 12, "title": "The chased bishop",
+          "fen": "r1b1k2r/bpp1qpp1/p1np1n1p/4p3/P1B1P2B/2PP1N2/1P1N1PPP/R2QK2R w KQkq - 4 10",
+          "description": "Black can chase your bishop with the g-pawn. Stay calm and keep the balance.",
+          "tip": "Know where the bishop on h4 will go before the g-pawn asks. A pawn that runs forward also leaves holes behind it."
+        },
+        {
+          "id": "b15-solid-tension", "bot": "arjun", "goal": "solid", "maxMoves": 12, "title": "Keep the tension",
+          "fen": "r3r1k1/pb1nqppp/1ppbpn2/3p4/2PP4/1PN1PN2/PBQ1BPPP/3R1RK1 w - - 6 12",
+          "description": "All the pieces are on and the centre can open at any moment. Do not be the one who opens it badly.",
+          "tip": "Black wants to push the e-pawn. On every move, work out what happens if the centre opens right now."
+        },
+        {
+          "id": "b15-solid-bigcentre", "bot": "rosa", "goal": "solid", "maxMoves": 12, "title": "Hold the big centre",
+          "fen": "r2q1rk1/pbp2pbp/1pn1p1p1/8/2BPPP2/2P1B3/P3N1PP/R2Q1RK1 w - - 0 12",
+          "description": "You own the centre, and Black will attack it from every side. Keep it standing.",
+          "tip": "A big centre is strong only while it is protected. Expect the knight to hit your bishop from a5, and a pawn to hit the centre."
+        }
+      ]
+    },
+    {
+      "id": "defend",
+      "title": "Survive the attack",
+      "why": "You will be worse in some of these games. The bots get careless when they are ahead, so a stubborn defence brings the game back.",
+      "habit": "Under attack, list the checks first. Then look for a trade.",
+      "puzzles": { "themes": "defensiveMove,exposedKing", "title": "Find the only defence" },
+      "drills": [
+        {
+          "id": "b15-defend-trade", "bot": "kofi", "goal": "solid", "maxMoves": 12, "title": "Take the sting out",
+          "fen": "2r1k3/pQ3p1r/2N4n/7p/2BPP1q1/2P3p1/PP4P1/R5K1 b - - 0 22",
+          "description": "Your king is in the centre and your rook is attacked. Hold on for twelve moves.",
+          "tip": "An attacker without a queen is much less scary. Look for a defence that also offers a trade."
+        },
+        {
+          "id": "b15-defend-queen", "bot": "nina", "goal": "solid", "maxMoves": 12, "title": "Catch up under fire",
+          "fen": "r3k2r/pp2bppp/1qp2n2/4pQ2/2B1P3/4B2P/PPP2PP1/2KR3R b kq - 7 13",
+          "description": "White has the two bishops and the open file. Get your king safe without losing anything.",
+          "tip": "The bishop on e3 attacks your queen. Do not just run. Find a square where your queen hits something too."
+        },
+        {
+          "id": "b15-defend-block", "bot": "arjun", "goal": "solid", "maxMoves": 12, "title": "Block the open file",
+          "fen": "r2qr3/5kp1/p1b2n1p/1pBp1p2/1P1Q4/P1N5/2P2PPP/3RR1K1 b - - 5 21",
+          "description": "Material is level, but every white piece stands better. Do not let the pressure grow.",
+          "tip": "Waiting loses slowly here. Find the square where your knight blocks the open file."
+        },
+        {
+          "id": "b15-defend-break", "bot": "rosa", "goal": "solid", "maxMoves": 12, "title": "Hold the h-pawn",
+          "fen": "r1n2r2/1pp5/3p1p1k/2nPpPpp/p3P2q/P5NP/1PPQ4/2KB2RR b - - 5 22",
+          "description": "White lines up against h5, right next to your king. Keep the door shut. This one is hard.",
+          "tip": "Your knight on c8 is asleep. Wake it up, and count the attackers and defenders of h5 on every move."
+        },
+        {
+          "id": "b15-defend-runaway", "bot": "amara", "goal": "solid", "maxMoves": 12, "title": "King in the open",
+          "fen": "r1b2r2/p1q2pp1/2nbp1k1/6N1/1ppP2Q1/2P4P/PP3PP1/R1B1R1K1 b - - 3 16",
+          "description": "Your king has been dragged out to g6, but you are a piece ahead. Prove that the attack fails. This one is hard.",
+          "tip": "Almost every white move will be a check or a threat. You are ahead, so you may give some material back to stop the attack."
+        }
+      ]
+    },
+    {
+      "id": "attack",
+      "title": "Attack the king",
+      "why": "This is their weak spot. In tests, the 1550 level walked into a four-move mate 42 times in 100, and the 1850 level 29 times. They rarely miss a simple fork.",
+      "habit": "When their king is short of defenders, look at every check to the end.",
+      "puzzles": { "themes": "mateIn4,mateIn3,backRankMate,quietMove", "title": "Mates they do not see coming" },
+      "drills": [
+        {
+          "id": "b15-attack-hunt", "bot": "kofi", "goal": "win", "maxMoves": 20, "title": "Hunt the king early",
+          "fen": "r1bq1b1r/pp1npkpp/8/3p4/2BPp3/8/PPP2PPP/R1BQK2R w KQ - 0 9",
+          "description": "You have given up material to pull the king out. Finish the job.",
+          "tip": "Your bishop on c4 is attacked, but the king on f7 has bigger problems. Look at the checks before you save anything."
+        },
+        {
+          "id": "b15-attack-checks", "bot": "bjorn", "goal": "win", "maxMoves": 20, "title": "First to the king",
+          "fen": "rb4k1/1p4pp/p1n1p3/2N5/3P1r1q/P2BQ3/1P3P1P/2R2RK1 w - - 2 24",
+          "description": "Both kings are in danger, and it is your move. Use it.",
+          "tip": "Black attacks too, so a quiet move is too slow. Start with the checks, and look at the back rank."
+        },
+        {
+          "id": "b15-attack-f8", "bot": "claire", "goal": "win", "maxMoves": 20, "title": "The last defender",
+          "fen": "r4bk1/7p/p2pb1pP/qp1N4/4PQn1/5R2/P1P2PP1/5RK1 w - - 4 24",
+          "description": "Your heavy pieces share one file, and one black bishop holds everything together.",
+          "tip": "The bishop on f8 is the last defender. Count how many of your pieces can reach it, and do not be afraid to pay a high price."
+        },
+        {
+          "id": "b15-attack-light", "bot": "anik", "goal": "win", "maxMoves": 20, "title": "Weak light squares",
+          "fen": "r2qk2r/pp1np1b1/2p1p3/3p3p/3P4/2N2N2/PPQ2PPP/R3K2R w KQkq - 0 11",
+          "description": "The pawns that should guard the black king are gone. Go straight in.",
+          "tip": "The queen can check on a light square that no black piece guards. Get it there first, then bring the knight."
+        },
+        {
+          "id": "b15-attack-f2", "bot": "felix", "goal": "win", "maxMoves": 20, "title": "Strike on f2",
+          "fen": "r2n1rk1/1pp1qppp/pb1p1n2/3Pp1B1/PP2P1b1/1QP2N2/4BPPP/RN2R1K1 b - - 2 13",
+          "description": "White has not finished developing. Win material by force, then win the game.",
+          "tip": "The bishop on b6 looks all the way down to f2. Work out both king moves after it lands there."
+        }
+      ]
+    },
+    {
+      "id": "convert",
+      "title": "Win the won game",
+      "why": "The bots keep fighting when they are behind. A small lead is worth nothing until you turn it into a win.",
+      "habit": "When you are ahead, ask what they want to do, stop it, and then trade pieces.",
+      "puzzles": { "themes": "crushing,intermezzo", "title": "Finish cleanly" },
+      "drills": [
+        {
+          "id": "b15-convert-piece", "bot": "anik", "goal": "win", "maxMoves": 40, "title": "A piece for two pawns",
+          "fen": "r1b2r2/1n3pkp/1q1p1np1/pB2p3/P3P1P1/3P3P/1PPNQP2/R3K2R b KQ - 4 16",
+          "description": "You have an extra piece and White has two extra pawns. Make the piece count.",
+          "tip": "An extra piece helps only if it plays. The knight on b7 has a better square, and White's king is still in the centre."
+        },
+        {
+          "id": "b15-convert-exchange", "bot": "bjorn", "goal": "win", "maxMoves": 40, "title": "Rook against bishop",
+          "fen": "3r2k1/pp3ppp/1q3n2/8/8/2B2B2/P1Pr1PPP/2Q2RK1 b - - 4 20",
+          "description": "You have a rook and knight against two bishops. Bring the lead home.",
+          "tip": "Your rook on d2 is attacked, so save it first. After that, every trade makes the two bishops weaker."
+        },
+        {
+          "id": "b15-convert-cash", "bot": "ioana", "goal": "win", "maxMoves": 40, "title": "Cash in, then calm down",
+          "fen": "2krr3/1ppbn1p1/p4p1p/6q1/2BB4/2P2QP1/PP5P/1K1RR3 b - - 0 19",
+          "description": "Win material with one move, then play safely until it decides the game.",
+          "tip": "One move hits the queen and something behind it. After you cash in, look for safe moves, not brilliant ones."
+        },
+        {
+          "id": "b15-convert-bishop", "bot": "nina", "goal": "win", "maxMoves": 40, "title": "Open the diagonal",
+          "fen": "2rq1rk1/1b3pp1/p3p2p/1p1pP2Q/5P2/2PBP2P/2R2P2/5RK1 b - - 0 21",
+          "description": "You are a pawn up and White's king has lost its cover. Combine the two.",
+          "tip": "Your own d-pawn blocks the bishop on b7. Find a way to open that diagonal towards the white king."
+        },
+        {
+          "id": "b15-convert-dark", "bot": "claire", "goal": "win", "maxMoves": 40, "title": "Own the dark squares",
+          "fen": "r3r1k1/5p1p/p1nqp1pB/1p6/3P4/2PQ2P1/PP3P1P/R3R1K1 w - - 2 23",
+          "description": "One extra pawn, and holes around the black king. Against a careful opponent, this is what most wins look like.",
+          "tip": "No black pawn can ever chase a bishop from f6. Improve your pieces first, and trade only when the extra pawn still counts."
+        }
+      ]
+    },
+    {
+      "id": "endgame",
+      "title": "Win the endgame",
+      "why": "A clean game against these bots often ends here. They defend well, so you need a plan and not only a lead.",
+      "habit": "Make your king an attacker, and push the passed pawn only when it is supported.",
+      "puzzles": { "themes": "rookEndgame,pawnEndgame,knightEndgame", "title": "Endgame technique" },
+      "drills": [
+        {
+          "id": "b15-end-passer", "bot": "kofi", "goal": "win", "maxMoves": 45, "title": "Run with the c-pawn",
+          "fen": "6k1/p1n5/6pp/2P2p2/P3B2P/1P1R2P1/r7/7K w - - 0 44",
+          "description": "You have a passed pawn and a strong bishop. Bring the pawn home.",
+          "tip": "The bishop is attacked, so move it first. Then let the bishop and the rook clear the way for the c-pawn."
+        },
+        {
+          "id": "b15-end-pawns", "bot": "ioana", "goal": "win", "maxMoves": 45, "title": "Pawns against a bishop",
+          "fen": "8/p6p/1p6/2pBkp1p/2P5/3P4/3K4/8 b - - 1 39",
+          "description": "Six pawns against a bishop and two pawns. The pawns win if you use both sides of the board.",
+          "tip": "The white king cannot be everywhere. Run with the h-pawn to pull it away, then walk in with your own king."
+        },
+        {
+          "id": "b15-end-backrank", "bot": "anik", "goal": "win", "maxMoves": 45, "title": "Ahead, with one worry",
+          "fen": "4rk2/2pR1ppp/1p6/p4N2/8/P1P5/5PPP/6K1 w - - 1 27",
+          "description": "You have a knight for a pawn. One careless move throws it all away.",
+          "tip": "Before you grab a pawn, ask what the rook on e8 wants to do next."
+        },
+        {
+          "id": "b15-end-majority", "bot": "erik", "goal": "win", "maxMoves": 45, "title": "Four against three",
+          "fen": "3n4/p4kp1/4p2p/3pP3/2pP1PP1/2P4P/P5N1/6K1 w - - 0 31",
+          "description": "A knight endgame with one extra pawn. Make a passed pawn on the kingside.",
+          "tip": "You have four pawns against three on the kingside. Push them together, and use f4 for your knight."
+        },
+        {
+          "id": "b15-end-cage", "bot": "bjorn", "goal": "win", "maxMoves": 45, "title": "Cage the king",
+          "fen": "7k/pR5p/6p1/8/3N4/r3P2P/5PP1/4n1K1 w - - 0 30",
+          "description": "You have one extra pawn, with rooks and knights on. Your active rook is the real advantage. This one is hard.",
+          "tip": "Your rook on b7 locks in the black king. Chase the loose knight on e1, then bring your own knight in to help the rook."
+        }
+      ]
+    }
+  ],
+  "scouting": {
+    "kofi": "He gives up pawns to attack. Take a pawn only if you can still castle, then swap pieces. He dislikes trades.",
+    "anik": "He swaps every piece he can. Trade only when it helps you, and keep some tension on the board.",
+    "ioana": "She avoids trades and keeps the game messy. Offer a swap every time it costs you nothing.",
+    "nina": "She plays the Sicilian and throws pawns at your king. Hit back in the centre as soon as she pushes on the side.",
+    "felix": "He has few habits to use. Play clean moves, and wait for a long attack on his king.",
+    "amara": "Every piece goes at your king. Castle early, keep a knight near your king, and trade off her attackers.",
+    "arjun": "He thinks for a long time. In a one-minute or three-minute game he runs short, and then he sees less.",
+    "bjorn": "He builds slowly. You have time, so take space and open the game only when your pieces are ready.",
+    "rosa": "She leaves the known openings early. Do not hunt for a punishment. Develop, castle, and then look.",
+    "claire": "She answers the king's pawn with the French Defence and likes a closed centre. Attack her pawn chain at its base.",
+    "erik": "As White he starts with b3 or f4. Take the centre with two pawns, and be ready for a long game."
+  }
+}

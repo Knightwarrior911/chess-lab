@@ -86,6 +86,12 @@ class FakeNode {
     this.children = [];
     this.append(...kids);
   }
+  prepend(...kids) {
+    const rest = this.children;
+    this.children = [];
+    this.append(...kids);
+    this.children.push(...rest);
+  }
   replaceWith(...nodes) {
     if (!this.parentNode) return;
     const i = this.parentNode.children.indexOf(this);
@@ -118,6 +124,7 @@ class FakeNode {
     const ev = { preventDefault() {}, stopPropagation() {}, target: this, currentTarget: this };
     for (const fn of this.listeners.get('click') || []) fn(ev);
   }
+  closest(sel) { return this._matches(sel) ? this : this.parentNode?.closest?.(sel) || null; }
   contains(node) {
     if (!node) return false;
     if (node === this) return true;
@@ -310,6 +317,67 @@ test('Drills screen renders all categories including Middlegame and launches eve
     }
     cleanup?.();
   }
+});
+
+test('Every screen with a board has exactly one 2D/3D switch in its header, and it works', async () => {
+  const watched = new Set();
+  window.WebGLRenderingContext = class {};
+  globalThis.ResizeObserver = class {
+    constructor(fn) { this.fn = fn; }
+    observe() { watched.add(this.fn); }
+    disconnect() { watched.delete(this.fn); }
+  };
+  try {
+    for (const [mod, route, params, query] of [
+      [gameMod, '/play', {}, { bot: 'pip', color: 'white' }],
+      [coachMod, '/coach/drills', {}, { play: 'mate-kq-k' }],
+      [coachMod, '/coach/beat', {}, { play: 'b15-solid-centre' }],
+      [lessonMod, '/lesson/:id', { id: 'u05-l01' }, {}],
+      [puzzlesMod, '/puzzles/rated', {}, {}],
+      [puzzlesMod, '/puzzles/daily', {}, {}],
+      [weaknessesMod, '/coach/weaknesses/train', {}, { cat: 'tactics' }],
+      [openingsMod, '/openings/practice/:id', { id: 'italian-game' }, {}],
+      [openingsMod, '/openings/explorer', {}, {}],
+      [multiplayerMod, '/play/friend/:code', { code: 'ABCDEF' }, {}],
+      [analysisMod, '/analysis', {}, {}],
+    ]) {
+      const root = new FakeNode('main');
+      const cleanup = await findRoute(mod, route).render(root, params, query);
+      for (const fn of [...watched]) fn(); // the browser reports the size of a board once it is on the page
+      const switches = root.querySelectorAll('.board-dim-toggle');
+      assert.equal(switches.length, 1, `${route} should have one switch`);
+      const was = store.get('settings.boardTheme');
+      switches[0].click();
+      assert.notEqual(store.get('settings.boardTheme') === 'wood3d', was === 'wood3d', `${route}: the switch changes the board`);
+      switches[0].click();
+      assert.equal(store.get('settings.boardTheme'), was, `${route}: and changes it back`);
+      cleanup?.();
+    }
+  } finally {
+    delete window.WebGLRenderingContext;
+    delete globalThis.ResizeObserver;
+  }
+});
+
+test('Beat the 1500+ bots: lists every drill and rival, and a drill is played against its own bot', async () => {
+  const route = findRoute(coachMod, '/coach/beat');
+  const { skills, scouting } = JSON.parse(fs.readFileSync(path.join(PUBLIC_DIR, 'data/beat1500.json'), 'utf8'));
+  const { bots } = JSON.parse(fs.readFileSync(path.join(PUBLIC_DIR, 'data/bots.json'), 'utf8'));
+  const drills = skills.flatMap((s) => s.drills);
+  const root = new FakeNode('main');
+  await route.render(root, {}, {});
+  for (const d of drills) assert.ok(root.textContent.includes(d.title), `${d.id} is not listed`);
+  for (const id of Object.keys(scouting)) assert.ok(root.textContent.includes(scouting[id]), `${id} is not on the ladder`);
+
+  const last = skills[0].drills.at(-1);
+  const playRoot = new FakeNode('main');
+  const cleanup = await route.render(playRoot, {}, { play: last.id });
+  await wait(20);
+  assert.ok(playRoot.textContent.includes(`vs ${bots.find((b) => b.id === last.bot).name}`));
+  button(playRoot, 'Options').click();
+  document.body.querySelectorAll('button').findLast((b) => b.textContent === 'Give up').click();
+  assert.ok(button(playRoot, 'Next drill'), 'the last drill of a skill leads on to the next skill');
+  cleanup?.();
 });
 
 test('Bots, drills, puzzles, the weakness trainer and opening practice offer the same bottom bar', async () => {

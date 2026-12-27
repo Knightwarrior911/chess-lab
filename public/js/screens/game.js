@@ -462,9 +462,9 @@ function coachIntention(fenBefore, mv, studentColor) {
 /**
  * mountGame(root, opts) → cleanup()
  * opts: { bot: id|object, coach, color, mode, assist, tc, fen, moves, from, backTo, embedded, goal }
- * goal: { type: mate|win|draw|promote, maxMoves, engine?: {depth}, title, description?, intro,
+ * goal: { type: mate|win|draw|promote|solid, maxMoves, bot?: id | engine?: {depth}, title, description?, intro,
  *         onEnd({ok, moves}) → note to add to the verdict, onHint?(), onRestart?(), next: {label, run} }
- *   plays `fen` against Stockfish for its side to move; nothing is saved to the game archive.
+ *   plays `fen` for its side to move, against that bot or Stockfish; nothing is saved to the game archive.
  */
 export function mountGame(root, opts = {}) {
   let current = null;
@@ -725,7 +725,7 @@ function createGame(root, rawOpts, { rematch }) {
   }
 
   function botSay(key, { force = false, prob = 1 } = {}) {
-    if (o.coach || !bot?.chat) return;
+    if (o.coach || goal || !bot?.chat) return; // in a drill the bubble holds the coach's tip
     const lines = bot.chat[key];
     if (!lines || !lines.length) return;
     if (!force && (Math.random() > prob || plies.length - lastChatPly < 2)) return;
@@ -1911,12 +1911,14 @@ function createGame(root, rawOpts, { rematch }) {
     chatArea.scrollTop = 0;
   }
 
-  /** The engine's own line from the start of the drill. */
+  /** The engine's own line from the start of the drill, or from before the slip that ended a 'solid' one. */
   async function watchGoalLine() {
+    const slip = goal.type === 'solid' ? plies.findLastIndex((p) => p.color === playerColor) : 0;
+    const startFen = fens[Math.max(0, slip)];
     let res;
-    try { res = await q.run(() => q.analyse(o.startFen, { ...budget('hint'), multipv: 1 })); } catch { return; }
+    try { res = await q.run(() => q.analyse(startFen, { ...budget('hint'), multipv: 1 })); } catch { return; }
     if (destroyed || phase !== 'over') return;
-    animateCoachLine({ startFen: o.startFen, ucis: res.lines[0].pv, title: 'Suggested line', tone: 'good', maxPlies: 6 });
+    animateCoachLine({ startFen, ucis: res.lines[0].pv, title: 'Suggested line', tone: 'good', maxPlies: 6 });
   }
 
   // ---- end of game
@@ -2142,7 +2144,7 @@ function createGame(root, rawOpts, { rematch }) {
     } else if (goal) {
       const rating = store.get('coach.playRating') || 800;
       const depth = goal.engine?.depth;
-      bot = {
+      bot = data?.bots?.find((b) => b.id === goal.bot) || {
         id: 'stockfish', name: 'Stockfish', avatar: '/img/bots/max-i.svg', book: { type: 'none' },
         ...(depth ? { engine: { depth: Math.min(18, depth), thinkMs: [250, 500] } } : { elo: rating, engine: strengthFor(rating) }),
       };

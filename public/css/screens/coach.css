@@ -245,11 +245,17 @@
 .coach-drill-result.tried { color: var(--muted); }
 .pill.goal-mate { background: rgba(224, 76, 68, .14); color: #c4362d; border-color: rgba(224, 76, 68, .25); }
 .pill.goal-win { background: var(--green-soft); color: var(--green-ink); border-color: var(--hero-border); }
-.pill.goal-draw { background: rgba(59, 147, 223, .14); color: #246eb0; border-color: rgba(59, 147, 223, .25); }
+.pill.goal-draw, .pill.goal-solid { background: rgba(59, 147, 223, .14); color: #246eb0; border-color: rgba(59, 147, 223, .25); }
 .pill.goal-promote { background: rgba(217, 155, 30, .15); color: #9c6d0e; border-color: rgba(217, 155, 30, .28); }
 :root[data-theme="dark"] .pill.goal-mate { color: #ff8f86; }
-:root[data-theme="dark"] .pill.goal-draw { color: #8cc6f7; }
+:root[data-theme="dark"] :is(.pill.goal-draw, .pill.goal-solid) { color: #8cc6f7; }
 :root[data-theme="dark"] .pill.goal-promote { color: #f2d67c; }
+
+/* ---------------- Beat the 1500+ bots ---------------- */
+.coach-beat-card { margin-bottom: 18px; border-color: var(--hero-border); background: var(--hero-bg); }
+.coach-beat-why { margin: 0 2px 10px; font-size: 14px; line-height: 1.45; color: var(--text-2); }
+.list + .coach-beat-why { margin-top: 10px; }
+.coach-beat-plan { font-size: 13px; line-height: 1.4; color: var(--text-2); margin-top: 2px; }
 
 /* ---------------- Master games ---------------- */
 .masters-intro { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }

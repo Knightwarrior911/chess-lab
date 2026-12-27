@@ -57,6 +57,7 @@ test('core app data needed for an offline launch is precached', () => {
     '/data/openings/courses/index.json',
     '/data/tips.json',
     '/data/drills.json',
+    '/data/beat1500.json',
   ];
   for (const p of expected) assert.ok(urls.has(p), `public/sw.js PRECACHE_URLS is missing data file ${p}`);
 });

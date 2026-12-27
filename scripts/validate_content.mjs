@@ -18,7 +18,7 @@ const SQ = /^[a-h][1-8]$/;
 const COLORS = new Set(['g', 'o', 'r', 'b', 'y', 'sel']);
 const LEVELS = ['beginner', 'novice', 'intermediate', 'advanced', 'expert', 'master'];
 const STEP_TYPES = new Set(['say', 'demo', 'find', 'quiz', 'squares', 'play']);
-const GOALS = new Set(['mate', 'win', 'draw', 'promote']);
+const GOALS = new Set(['mate', 'win', 'draw', 'promote', 'solid']);
 const FAMILIES = new Set(['e4-e5', 'sicilian', 'french', 'caro-kann', 'e4-other', 'd4-d5', 'indian', 'd4-other', 'flank']);
 const BOT_CATS = ['human', 'beginner', 'intermediate', 'advanced', 'expert', 'master', 'legends', 'engine'];
 
@@ -244,18 +244,37 @@ for (const p of courseFiles) {
 const botsPath = join(DATA, 'bots.json');
 if (existsSync(botsPath) && wanted(botsPath)) validateBots(botsPath);
 
+function validateDrill(file, d) {
+  const where = `drill ${d.id || '?'}`;
+  if (!d.id || !d.title) err(file, `${where}: missing id or title`);
+  if (!GOALS.has(d.goal)) err(file, `${where}: bad goal "${d.goal}"`);
+  const c = checkFen(file, where, d.fen);
+  if (c && c.isGameOver()) err(file, `${where}: position is already game over`);
+}
+
 const drillsPath = join(DATA, 'drills.json');
 if (existsSync(drillsPath) && wanted(drillsPath)) {
   const file = rel(drillsPath);
   const D = readJSON(drillsPath);
   if (!Array.isArray(D.drills) || !D.drills.length) err(file, 'drills must be a non-empty array');
-  for (const d of D.drills || []) {
-    const where = `drill ${d.id || '?'}`;
-    if (!d.id || !d.title) err(file, `${where}: missing id or title`);
-    if (!GOALS.has(d.goal)) err(file, `${where}: bad goal "${d.goal}"`);
-    const c = checkFen(file, where, d.fen);
-    if (c && c.isGameOver()) err(file, `${where}: position is already game over`);
+  for (const d of D.drills || []) validateDrill(file, d);
+}
+
+const beatPath = join(DATA, 'beat1500.json');
+if (wanted(beatPath)) {
+  const file = rel(beatPath);
+  const course = readJSON(beatPath);
+  const rivals = new Set(readJSON(botsPath).bots.filter((b) => b.engine.human && b.elo > 1500).map((b) => b.id));
+  const ids = new Set();
+  for (const d of course.skills.flatMap((s) => s.drills)) {
+    validateDrill(file, d);
+    if (ids.has(d.id)) err(file, `drill ${d.id}: duplicate id`);
+    ids.add(d.id);
+    if (!d.description || !d.tip) err(file, `drill ${d.id}: missing description or tip`);
+    if (!rivals.has(d.bot)) err(file, `drill ${d.id}: "${d.bot}" is not a human bot above 1500`);
   }
+  for (const id of rivals) if (!course.scouting[id]) err(file, `no scouting note for ${id}`);
+  for (const id of Object.keys(course.scouting)) if (!rivals.has(id)) err(file, `scouting note for "${id}", who is not a human bot above 1500`);
 }
 
 if (ENGINE) await runEngineChecks();

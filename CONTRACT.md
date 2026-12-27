@@ -88,6 +88,7 @@ export class Board {
 export const START_FEN
 ```
 `setOverlay(board, onPosition)` stacks a second board on top (plan mode); it follows the orientation, and `onPosition` fires when the board underneath changes.
+2D and 3D: every `Board` puts a 2D | 3D switch in the `.screen-header-right` of its screen, as soon as it is on the page; a new board screen only needs that header. `board3DOn()` and `setBoard3D(on)` read and set it (`settings.boardTheme`, with the last 2D colours kept in `settings.last2dBoardTheme`); nothing else should write those keys except the theme picker in Settings. `board3d.js` draws on a WebGL canvas that is shared between screens and never enters the page, and copies each frame to the visible 2D canvas: WebKit shows an empty board when a used WebGL canvas moves to another screen.
 Pieces: one set for the whole app (cburnett, identical to Lichess), at `/img/pieces/cburnett/{wK,wQ,wR,wB,wN,wP,bK,...}.svg`; always build the address with `pieceUrl(code)`. Tap-to-move and drag-to-move both supported; promotion picker overlay (unless autoQueen). Coordinates inside edge squares like chess.com.
 
 ### Playing screens: `/js/controls.js`, `/js/plan.js`, `/js/goal.js` (Play)
@@ -102,7 +103,7 @@ export function renderMoveList(...) ; export function moveTrail({board, canBrows
 export function createPlanMode({board, screenEl, backLabel, getState, onEnter, onExit, onChange}) → {el, enter, exit({playFirst}), toggle, step, reset, active, plies, cursor, fen, destroy}
    // getState() → {fen, lastMove, canCommit?, commitColor?, onCommit?(move)}
 export function createCoachLinePlayer(...)                                   // a demonstrated line, with Pause / Replay / Back
-// goal.js — rules for playing a position out to 'mate' | 'win' | 'draw' | 'promote'
+// goal.js — rules for playing a position out to 'mate' | 'win' | 'draw' | 'promote' | 'solid' (last maxMoves without falling 1.5 pawns behind)
 export const GOAL_LABEL ; export function goalAtGameEnd / goalAfterStudent / goalAfterReply → {ok, ...} | null
 ```
 - Plan mode has its **own board laid over the live one**. It never moves, locks or restores the live board, so it can open at any moment (opponent thinking, hint loading, after the end) and leaving it cannot freeze anything. A planned move is played only if the position is still the one it was planned on.

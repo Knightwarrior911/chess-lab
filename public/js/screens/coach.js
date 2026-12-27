@@ -1,4 +1,5 @@
-// Coach section: coach home (/coach), unit detail (/coach/unit/:id) and drills (/coach/drills).
+// Coach section: coach home (/coach), unit detail (/coach/unit/:id), drills (/coach/drills) and the
+// course for beating the human bots above 1500 (/coach/beat).
 import { h, icon, avatar, progressRing, segmented, toast, formatCoachText, coachVoicePill } from '/js/ui.js';
 import { store } from '/js/store.js';
 import { voice } from '/js/voice.js';
@@ -73,7 +74,7 @@ let greetedThisSession = false;
 
 async function renderCoach(root) {
   const { body } = frame(root, { title: 'Coach', back: false, bodyClass: 'coach-home' });
-  const [units, coach, names] = await Promise.all([loadIndex(), getCoach(), themeNames()]);
+  const [units, coach, names, beat] = await Promise.all([loadIndex(), getCoach(), themeNames(), loadBeat()]);
   const next = nextLesson(units);
   const weak = weakestThemes(3);
   const all = flatLessons(units);
@@ -132,6 +133,15 @@ async function renderCoach(root) {
 
   // Learning path
   body.append(h('div', { class: 'section-title' }, 'Learning path'));
+  if (beat) {
+    const won = beat.drills.filter(solved).length;
+    body.append(h('a', { class: 'coach-unit coach-beat-card', href: '#/coach/beat' },
+      progressRing((won / beat.drills.length) * 100, 48),
+      h('div', { class: 'coach-unit-main' },
+        h('div', { class: 'coach-unit-title' }, 'Beat the 1500+ bots'),
+        h('div', { class: 'coach-unit-sub' }, `${won}/${beat.drills.length} drills · ${beat.rivals.filter(beaten).length}/${beat.rivals.length} bots beaten`)),
+      h('span', { class: 'list-item-chevron' }, icon('chevron', 18))));
+  }
   if (!units.length) body.append(h('div', { class: 'card muted' }, 'Lessons are on their way.'));
   const nextUnitIdx = next ? units.findIndex((u) => u.id === next.unit.id) : units.length;
   for (const lv of LEVELS) {
@@ -271,24 +281,29 @@ async function loadLessonDrills() {
 }
 
 function drillResult(key) { return (store.get('coach.drills') || {})[key] || null; }
+const solved = (d) => !!drillResult(d.key)?.ok;
 
 function resultText(d, r) {
   if (!r) return null;
   if (!r.ok) return { cls: 'tried', text: `Tried ${r.tries}×` };
-  if (d.goal === 'draw') return { cls: 'ok', text: 'Held' };
+  if (HOLDING.has(d.goal)) return { cls: 'ok', text: 'Held' };
   return { cls: 'ok', text: r.best ? `Best: ${r.best} moves` : 'Solved' };
 }
+
+const HOLDING = new Set(['draw', 'solid']); // reached by lasting, so there is no best number of moves
+const homeOf = (d) => (d.source === 'beat' ? '/coach/beat' : '/coach/drills');
 
 function drillRow(d) {
   const r = resultText(d, drillResult(d.key));
   const side = d.fen.split(' ')[1] === 'b' ? 'black' : 'white';
-  return h('a', { class: 'list-item coach-drill', href: `#${buildPath('/coach/drills', { play: d.key })}` },
+  return h('a', { class: 'list-item coach-drill', href: `#${buildPath(homeOf(d), { play: d.key })}` },
     miniBoard(d.fen, { orientation: side, size: 64 }),
     h('div', { class: 'coach-drill-main' },
       h('div', { class: 'list-item-title' }, d.title),
       h('div', { class: 'coach-drill-desc' }, d.description || ''),
       h('div', { class: 'coach-drill-meta' },
         h('span', { class: `pill goal-${d.goal}` }, GOAL_LABEL[d.goal] || d.goal),
+        d.rival ? h('span', { class: 'coach-drill-level' }, `vs ${d.rival.name} (${d.rival.elo})`) : null,
         d.level ? h('span', { class: 'coach-drill-level' }, levelName(d.level)) : null,
         h('span', { class: 'coach-drill-level' }, side === 'white' ? 'White' : 'Black'))),
     r ? h('span', { class: `coach-drill-result ${r.cls}` }, r.cls === 'ok' ? icon('check', 16) : null, r.text) : h('span', { class: 'list-item-chevron' }, icon('chevron', 18)));
@@ -391,44 +406,118 @@ async function renderDrills(root, params, query) {
   draw();
 }
 
-function renderDrillPlay(root, drills, key) {
+function renderDrillPlay(root, drills, key, home = '/coach/drills') {
   const d = drills.find((x) => x.key === key);
   const tabbar = document.getElementById('tabbar');
   if (tabbar) tabbar.hidden = true;
   if (!d) {
-    const f = frame(root, { title: 'Drill', back: '/coach/drills' });
-    f.body.append(h('div', { class: 'empty-state' }, h('h2', 'Drill not found'), h('button', { class: 'btn btn-primary', onclick: () => navigate('/coach/drills', { replace: true }) }, 'All drills')));
+    const f = frame(root, { title: 'Drill', back: home });
+    f.body.append(h('div', { class: 'empty-state' }, h('h2', 'Drill not found'), h('button', { class: 'btn btn-primary', onclick: () => navigate(home, { replace: true }) }, 'All drills')));
     return () => { if (tabbar) tabbar.hidden = false; };
   }
-  const list = drills.filter((x) => x.source === d.source && (d.source === 'lesson' || x.category === d.category));
+  const list = drills.filter((x) => x.source === d.source && (d.source !== 'classic' || x.category === d.category));
   const nextDrill = list[list.indexOf(d) + 1] || null;
 
   return mountGame(root, {
     fen: d.fen,
-    backTo: '/coach/drills',
+    backTo: home,
     goal: {
       type: d.goal,
       maxMoves: d.maxMoves || 40,
       engine: d.engine,
+      bot: d.bot,
       title: d.title,
-      description: d.source === 'classic' ? d.description : `${levelName(d.level)} · ${d.unit.title}`,
+      description: d.source === 'lesson' ? `${levelName(d.level)} · ${d.unit.title}` : d.description,
       intro: d.tip || d.description || `${GOAL_LABEL[d.goal]}.`,
       onEnd: ({ ok, moves }) => {
         const prev = drillResult(d.key) || { ok: false, best: null, tries: 0 };
-        const timed = ok && d.goal !== 'draw';
+        const timed = ok && !HOLDING.has(d.goal);
         const best = timed ? Math.min(prev.best || Infinity, moves) : prev.best;
         store.set(`coach.drills.${d.key}`, { ok: prev.ok || ok, best, tries: (prev.tries || 0) + 1, ms: Date.now() });
         return timed && prev.best && moves < prev.best ? 'A new personal best!' : '';
       },
       next: nextDrill
-        ? { label: 'Next drill', run: () => navigate(buildPath('/coach/drills', { play: nextDrill.key }), { replace: true }) }
-        : { label: 'All drills', run: () => navigate('/coach/drills') },
+        ? { label: 'Next drill', run: () => navigate(buildPath(home, { play: nextDrill.key }), { replace: true }) }
+        : { label: 'All drills', run: () => navigate(home) },
     },
   });
+}
+
+// ---------------------------------------------------------------- /coach/beat ---
+
+const beaten = (bot) => (store.get(`bots.${bot.id}`)?.w || 0) > 0;
+
+/** The course against the human bots above 1500 → {skills, drills (flat, in order), rivals (weakest first), scouting} | null. */
+async function loadBeat() {
+  const [course, data] = await Promise.all([getJSON('/data/beat1500.json'), getJSON('/data/bots.json')]);
+  if (!course || !data) return null;
+  const byId = new Map(data.bots.map((b) => [b.id, b]));
+  const skills = course.skills.map((s) => ({
+    ...s, drills: s.drills.map((d) => ({ ...d, key: d.id, source: 'beat', rival: byId.get(d.bot) })),
+  }));
+  const rivals = Object.keys(course.scouting).map((id) => byId.get(id)).sort((a, b) => a.elo - b.elo);
+  return { skills, drills: skills.flatMap((s) => s.drills), rivals, scouting: course.scouting };
+}
+
+async function renderBeat(root, params, query) {
+  const beat = await loadBeat();
+  if (query.play) return renderDrillPlay(root, beat?.drills || [], query.play, '/coach/beat');
+  const { body } = frame(root, { title: 'Beat the 1500+ bots', back: '/coach', bodyClass: 'coach-drills' });
+  if (!beat) {
+    body.append(h('div', { class: 'card muted' }, 'Could not load the course. Check your connection and try again.'));
+    return;
+  }
+  const { skills, drills, rivals, scouting } = beat;
+  const done = drills.filter(solved).length;
+  const next = drills.find((d) => !solved(d));
+  const target = rivals.find((b) => !beaten(b));
+  const total = rivals.reduce((t, b) => {
+    const r = store.get(`bots.${b.id}`) || {};
+    return { w: t.w + (r.w || 0), l: t.l + (r.l || 0), d: t.d + (r.d || 0) };
+  }, { w: 0, l: 0, d: 0 });
+
+  body.append(h('div', { class: 'card stack' },
+    h('div', { class: 'coach-drills-hero' },
+      h('div', { class: 'coach-drills-hero-text' },
+        h('div', { class: 'home-card-title' }, 'Five skills, then the ladder'),
+        h('div', { class: 'home-card-sub' }, 'Every drill is played against one of these bots at full strength. Work down the page, then challenge them one by one.'),
+        h('div', { class: 'home-card-sub' }, total.w + total.l + total.d
+          ? `Your games against them: ${total.w} won, ${total.l} lost, ${total.d} drawn.`
+          : 'You have no finished games against them yet.')),
+      progressRing((done / drills.length) * 100, 56)),
+    next
+      ? h('button', { class: 'btn btn-primary btn-block', onclick: () => navigate(buildPath('/coach/beat', { play: next.key })) }, `${done ? 'Continue' : 'Start'}: ${next.title}`)
+      : target ? h('button', { class: 'btn btn-primary btn-block', onclick: () => navigate(buildPath('/bots', { bot: target.id })) }, `Challenge ${target.name}`) : null));
+
+  skills.forEach((s, i) => {
+    body.append(
+      h('div', { class: 'section-title coach-drill-head' }, h('span', `${i + 1}. ${s.title}`), h('span', { class: 'muted' }, `${s.drills.filter(solved).length}/${s.drills.length}`)),
+      h('p', { class: 'coach-beat-why' }, s.why),
+      h('div', { class: 'list' },
+        s.drills.map(drillRow),
+        h('a', { class: 'list-item coach-drill-cta', href: `#${buildPath('/puzzles/practice', { themes: s.puzzles.themes, count: 10, offset: 100, title: s.puzzles.title })}` },
+          h('span', { class: 'coach-action-icon', style: { marginBottom: 0 } }, icon('puzzle', 20)),
+          h('div', { class: 'coach-drill-main' },
+            h('div', { class: 'list-item-title' }, s.puzzles.title),
+            h('div', { class: 'coach-drill-desc' }, '10 puzzles, a little above your rating')),
+          h('span', { class: 'list-item-chevron' }, icon('chevron', 18)))),
+      h('p', { class: 'coach-beat-why' }, h('strong', 'Habit: '), s.habit));
+  });
+
+  body.append(
+    h('div', { class: 'section-title coach-drill-head' }, h('span', `${skills.length + 1}. The ladder`), h('span', { class: 'muted' }, `${rivals.filter(beaten).length}/${rivals.length}`)),
+    h('p', { class: 'coach-beat-why' }, 'Full games, weakest first. Read the plan, play the game, then review it with the coach.'),
+    h('div', { class: 'list' }, rivals.map((b) => h('a', { class: 'list-item coach-drill', href: `#${buildPath('/bots', { bot: b.id })}` },
+      avatar(b.avatar, 48),
+      h('div', { class: 'coach-drill-main' },
+        h('div', { class: 'list-item-title' }, `${b.name} (${b.elo})`),
+        h('div', { class: 'coach-beat-plan' }, scouting[b.id])),
+      beaten(b) ? h('span', { class: 'coach-drill-result ok' }, icon('check', 16), 'Beaten') : h('span', { class: 'list-item-chevron' }, icon('chevron', 18))))));
 }
 
 export const routes = [
   { path: '/coach', tab: 'coach', title: 'Coach', render: renderCoach },
   { path: '/coach/unit/:id', tab: 'coach', title: 'Unit', render: renderUnit },
   { path: '/coach/drills', tab: 'coach', title: 'Drills', render: renderDrills },
+  { path: '/coach/beat', tab: 'coach', title: 'Beat the 1500+ bots', render: renderBeat },
 ];

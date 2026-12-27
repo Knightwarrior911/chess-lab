@@ -50,6 +50,22 @@ test('promote: the new piece must survive the reply, and the last pawn must not 
   assert.equal(ok(goalAfterReply('promote', { ...base, last: { to: 'e2' }, reply: { to: 'e7' } })), false, 'no pawn left');
 });
 
+test('solid: fails on a real slip, allows for a start that was already worse, and is won by lasting', () => {
+  const start = new Chess(KP);
+  const at = (score, startScore, color = 'w') => ok(goalAfterStudent('solid', { chess: start, start, color, moves: 3, score, prevScore: null, startScore }));
+  assert.equal(at({ cp: -140 }, { cp: 20 }), null, 'a small slip is allowed');
+  assert.equal(at({ cp: -160 }, { cp: 20 }), false);
+  assert.equal(at({ cp: 160 }, { cp: -20 }, 'b'), false, 'scores count for the side the student plays');
+  assert.equal(at({ cp: -240 }, { cp: -120 }), null, 'a worse start gets the same room');
+  assert.equal(at({ cp: -280 }, { cp: -120 }), false);
+  assert.equal(at({ mate: -4 }, { cp: 0 }), false, 'walking into mate is a slip');
+  assert.equal(at({ cp: -20 }, { cp: 300 }), null, 'losing an edge is not losing the game');
+  const base = { chess: start, color: 'w', last: { to: 'e2' }, reply: { to: 'e7' }, maxMoves: 12 };
+  assert.equal(goalAfterReply('solid', { ...base, moves: 11 }), null);
+  assert.equal(ok(goalAfterReply('solid', { ...base, moves: 12 })), true);
+  assert.equal(ok(goalAtGameEnd('solid', new Chess('7k/5Q2/6K1/8/8/8/8/8 b - - 0 1'), 'b')), true, 'a draw is fine');
+});
+
 test('running out of moves holds a draw but fails every other goal', () => {
   const base = { chess: new Chess(KP), color: 'w', last: { to: 'e2' }, reply: { to: 'e7' }, maxMoves: 10 };
   assert.equal(goalAfterReply('draw', { ...base, moves: 9 }), null);

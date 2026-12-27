@@ -1,7 +1,10 @@
 // /js/goal.js — rules for playing a position out to a goal (drills and lesson exercises).
 // Pure functions: the game screen asks them after every move whether the goal is reached or gone.
 
-export const GOAL_LABEL = { mate: 'Checkmate', win: 'Win', draw: 'Hold the draw', promote: 'Promote a pawn' };
+export const GOAL_LABEL = { mate: 'Checkmate', win: 'Win', draw: 'Hold the draw', promote: 'Promote a pawn', solid: 'Stay solid' };
+
+/** A 'solid' drill fails once the student stands this much (centipawns) below level, or below a start that was already worse. */
+const SOLID_DROP = 150;
 
 const VALUE = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
 
@@ -29,7 +32,7 @@ function drawReason(c) {
 export function goalAtGameEnd(goal, chess, color) {
   if (chess.isCheckmate()) return chess.turn() === color ? { ok: false, text: 'You were checkmated.' } : { ok: true, text: 'Checkmate!' };
   if (!chess.isDraw()) return null;
-  return goal === 'draw'
+  return goal === 'draw' || goal === 'solid'
     ? { ok: true, text: `${drawReason(chess)}: you held the draw.` }
     : { ok: false, text: `${drawReason(chess)}: that is only a draw.` };
 }
@@ -46,6 +49,9 @@ export function goalAfterStudent(goal, { chess, start, color, score, prevScore, 
   const startLead = materialLead(start, color);
   if (goal === 'win' && ((cp >= 500 && lead >= Math.max(4, startLead + 3)) || (cp >= 750 && moves >= 4))) {
     return { ok: true, text: 'Decisive advantage: that position is a clean win.' };
+  }
+  if (goal === 'solid' && cp < Math.min(0, cpFor(startScore, color) ?? 0) - SOLID_DROP) {
+    return { ok: false, text: 'That move let your opponent take over.' };
   }
   if (goal === 'draw' && cp <= -500 && -lead >= Math.max(5, -startLead + 3)) {
     return { ok: false, text: 'Your opponent has broken through, and that position is lost.' };
@@ -69,6 +75,7 @@ export function goalAfterReply(goal, { chess, color, last, reply, moves, maxMove
     if (!chess.findPiece({ type: 'p', color }).length) return { ok: false, text: 'Your last pawn is gone, so there is nothing left to promote.' };
   }
   if (moves < maxMoves) return null;
+  if (goal === 'solid') return { ok: true, text: `${maxMoves} moves without a serious mistake. That is how these games are won.` };
   return goal === 'draw'
     ? { ok: true, text: `You survived ${maxMoves} moves, so the draw is secured.` }
     : { ok: false, text: `Out of moves. The goal had to be reached within ${maxMoves} moves.` };

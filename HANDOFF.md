@@ -49,6 +49,7 @@ Sibling project with the same hosting pattern: `C:\Users\vinit\recomp-lab` (Macr
 | `public/data/lessons/` | 32 units / 180 lessons + `index.json` (includes `hasPlay` per lesson so drills load without fetching every lesson) | see §5 |
 | `public/data/bots.json`, `public/img/bots/`, `public/img/coach.svg` | 91 bots + Coach Elias, studio-style SVG avatars | `scripts/make_avatars.mjs` |
 | `public/data/tips.json` | coach tips | hand-authored |
+| `public/data/beat1500.json` | 25 drills in 5 skills against the human bots above 1500, plus a plan per bot | positions from real games and Lichess puzzles, checked by `validate_content.mjs` |
 | `public/data/drills.json` | 42 validated classic drills across 5 categories | hand-authored, checked by `validate_content.mjs` |
 
 Downloads for rebuilding go to ignored `scripts/data_cache/` (puzzle DB is 311 MB).

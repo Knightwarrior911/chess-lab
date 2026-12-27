@@ -14,6 +14,16 @@ function wants3D(container) {
   return typeof window.WebGLRenderingContext !== 'undefined';
 }
 
+/** Is the 3D board switched on? */
+export const board3DOn = () => (store.get('settings.boardTheme') || 'wood3d') === 'wood3d';
+
+/** Switch every board between 3D and the last 2D colours used. */
+export function setBoard3D(on) {
+  if (on === board3DOn()) return;
+  if (on) store.set('settings.last2dBoardTheme', store.get('settings.boardTheme'));
+  store.set('settings.boardTheme', on ? 'wood3d' : store.get('settings.last2dBoardTheme') || 'green');
+}
+
 export const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 
 const PROMO_ORDER = ['q', 'n', 'r', 'b'];
@@ -103,6 +113,7 @@ export class Board {
 
     this._roRaf = 0;
     this._ro = (typeof ResizeObserver !== 'undefined') ? new ResizeObserver(() => {
+      this._mountDimToggle(); // many screens build the board before it is in the page
       if (this._roRaf) return;
       this._roRaf = requestAnimationFrame(() => {
         this._roRaf = 0;
@@ -117,7 +128,7 @@ export class Board {
     this._b3d = null;
     this._b3dSeq = 0;
     this._b3dDisposed = false;
-    this._dimToggleBtn = null;
+    this._dimToggle = null;
     this._themeObs = (typeof MutationObserver !== 'undefined' && document.documentElement)
       ? new MutationObserver(() => this._sync3DMode())
       : null;
@@ -131,36 +142,30 @@ export class Board {
     this._sync3DMode();
   }
 
+  /** The 2D | 3D switch in the screen header. Needs the board to be on its screen. */
   _mountDimToggle() {
+    if (this._dimToggle || this._b3dDisposed) return;
     if (typeof document === 'undefined' || this.container.classList?.contains('plan-board')) return;
     if (typeof window === 'undefined' || typeof window.WebGLRenderingContext === 'undefined') return;
     const screen = this.container.closest?.('.screen');
     const right = screen?.querySelector?.('.screen-header-right');
     if (!right || right.querySelector('.board-dim-toggle')) return;
-    const is3d = () => document.documentElement?.dataset?.boardTheme === 'wood3d';
-    const btn = h('button', {
-      class: `board-dim-toggle${is3d() ? ' is-3d' : ''}`,
+    this._dimToggle = h('button', {
+      class: 'board-dim-toggle',
       type: 'button',
-      'aria-label': 'Switch between 3D and 2D board',
-      onclick: () => {
-        const cur = store.get('settings.boardTheme') || 'wood3d';
-        if (cur === 'wood3d') {
-          store.set('settings.boardTheme', store.get('settings.last2dBoardTheme') || 'green');
-        } else {
-          store.set('settings.last2dBoardTheme', cur);
-          store.set('settings.boardTheme', 'wood3d');
-        }
-      },
-    }, is3d() ? '3D' : '2D');
-    right.prepend(btn);
-    this._dimToggleBtn = btn;
+      role: 'switch',
+      'aria-label': '3D board',
+      onclick: () => setBoard3D(!board3DOn()),
+    }, h('span', '2D'), h('span', '3D'));
+    right.prepend(this._dimToggle);
+    this._syncDimToggle();
   }
 
   _syncDimToggle() {
-    if (!this._dimToggleBtn) return;
-    const on3d = document.documentElement?.dataset?.boardTheme === 'wood3d';
-    this._dimToggleBtn.textContent = on3d ? '3D' : '2D';
-    this._dimToggleBtn.classList.toggle('is-3d', on3d);
+    if (!this._dimToggle) return;
+    const on3d = board3DOn();
+    this._dimToggle.classList.toggle('is-3d', on3d);
+    this._dimToggle.setAttribute('aria-checked', String(on3d));
   }
 
   _sync3DMode() {
@@ -211,6 +216,13 @@ export class Board {
         this.layout();
       }
     })();
+  }
+
+  /** Build the 3D board again on a fresh WebGL context. */
+  restart3D() {
+    this._b3d?.destroy();
+    this._b3d = null;
+    this._sync3DMode();
   }
 
   // ------------------------------------------------------------- dom ------
@@ -629,8 +641,8 @@ export class Board {
     this._b3dSeq++;
     this._themeObs?.disconnect();
     this._themeObs = null;
-    this._dimToggleBtn?.remove();
-    this._dimToggleBtn = null;
+    this._dimToggle?.remove();
+    this._dimToggle = null;
     this._b3d?.destroy();
     this._b3d = null;
     this.container.classList.remove('has-3d');
