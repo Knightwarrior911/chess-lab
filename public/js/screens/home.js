@@ -4,7 +4,8 @@ import { store } from '/js/store.js';
 import { voice } from '/js/voice.js';
 import { miniBoard, sparkline } from '/js/mini.js';
 import { Chess } from '/js/vendor/chess.js';
-import { streakNow, solvedToday } from '/js/screens/puzzles.js';
+import { focusPlan, streakNow, solvedToday } from '/js/screens/puzzles.js';
+import { nextGameRetest } from '/js/retest.js';
 
 const cache = {};
 export async function getJSON(url) {
@@ -175,13 +176,29 @@ const planRow = (s) => h('a', { class: `home-row${s.done ? ' done' : ''}`, href:
     h('div', { class: 'home-row-sub' }, s.meta)),
   s.done ? h('span', { class: 'home-done', role: 'img', 'aria-label': 'Done' }, icon('check', 18)) : icon('chevron', 18));
 
+function focusStep(today) {
+  const { due, first } = focusPlan();
+  const last = store.get('puzzles.focusHistory')?.at(-1);
+  const done = !!last && todayISO(new Date(last.ms)) === today;
+  return {
+    done, href: '#/puzzles/focus', cta: 'Start workout',
+    board: first || positionAfter(['e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Nf6']),
+    title: due ? 'Revisit your misses' : 'Five positions to solve',
+    text: due ? 'Try from memory, then find the idea in a new position.' : 'Find the best move before asking for a hint.',
+    meta: done ? `${last.clean}/${last.total} without help · Last workout` : due ? `Focus · ${due} due` : 'Focus · Your level',
+  };
+}
+
 /** The one thing to do next, large; the other steps of the day as rows under it. */
-async function todayPlan() {
+async function todayPlan(firstVisit) {
   const today = todayISO();
-  const steps = await Promise.all([lessonStep(today), puzzleStep(today), openingStep(), gameStep(today)]);
+  const [lesson, daily, openings, game] = await Promise.all([lessonStep(today), puzzleStep(today), openingStep(), gameStep(today)]);
+  const focus = focusStep(today);
+  // Start absolute beginners with the rules. Returning players retrieve before studying.
+  const steps = firstVisit ? [lesson, focus, daily, openings, game] : [focus, lesson, daily, openings, game];
   const doneCount = steps.filter((s) => s.done).length;
   const next = steps.find((s) => !s.done) || {
-    href: '#/puzzles/rated', board: steps[1].board, cta: 'Solve puzzles', title: 'Today’s plan is done', text: 'Keep going with rated puzzles, or play another game.', meta: 'All four steps complete',
+    href: '#/puzzles/rated', board: daily.board, cta: 'Solve puzzles', title: 'Today’s plan is done', text: 'Keep going with rated puzzles, or play another game.', meta: 'All steps complete',
   };
   return [
     h('a', { class: 'home-next', href: next.href },
@@ -194,13 +211,43 @@ async function todayPlan() {
     h('section', { class: 'home-section' },
       h('div', { class: 'home-section-head' },
         h('h2', 'Today'),
-        h('span', { class: 'home-steps', role: 'img', 'aria-label': `${doneCount} of 4 steps done` }, steps.map((s) => h('i', { class: s.done ? 'on' : '' }))),
-        h('span', { class: 'home-count' }, `${doneCount} of 4 done`)),
+        h('span', { class: 'home-steps', role: 'img', 'aria-label': `${doneCount} of ${steps.length} steps done` }, steps.map((s) => h('i', { class: s.done ? 'on' : '' }))),
+        h('span', { class: 'home-count' }, `${doneCount} of ${steps.length} done`)),
       h('div', { class: 'home-rows' }, steps.filter((s) => s !== next).map(planRow))),
   ];
 }
 
 // ------------------------------------------------------------------ the rest of the page ---
+
+function gameRetest() {
+  const move = nextGameRetest(store.get('coach.mistakes'), store.get('games') || []);
+  if (!move) return null;
+  return h('section', { class: 'home-section' },
+    h('div', { class: 'home-section-head' }, h('h2', 'From your games')),
+    planRow({
+      href: `#/coach/weaknesses/train?mistake=${encodeURIComponent(move.id)}`,
+      board: { fen: move.fenBefore, orientation: move.color === 'w' ? 'white' : 'black', lastMove: move.lastMove },
+      title: `Move ${move.moveNum} against ${move.oppName}`,
+      meta: move.fixed ? 'Recall test · Solve again without help' : 'Find a better move, then try similar positions',
+    }));
+}
+
+function focusProgress(sets) {
+  if (!sets?.length) return null;
+  const recent = sets.slice(-5);
+  let reviewed = 0, recalled = 0, total = 0, clean = 0;
+  for (const s of recent) {
+    reviewed += s.reviewed;
+    recalled += s.recalled;
+    total += s.total;
+    clean += s.clean;
+  }
+  return h('a', { class: 'home-row', href: '#/puzzles/focus' },
+    h('div', { class: 'home-row-main' },
+      h('div', { class: 'home-row-title' }, `Focus · ${clean}/${total} without help`),
+      h('div', { class: 'home-row-sub' }, `${recent.length === 1 ? 'Last workout' : `Last ${recent.length} workouts`} · ${reviewed ? `${recalled}/${reviewed} reviews solved unaided` : 'No reviews yet'}`)),
+    icon('chevron', 18));
+}
 
 function progress() {
   const p = store.get('puzzles') || {};
@@ -214,7 +261,8 @@ function progress() {
     h('div', { class: 'home-stats' },
       stat('#/puzzles/stats', 'Puzzle rating', String(Math.round(p.rating?.r || 800)), history.length > 1 ? sparkline(history, { width: 88, height: 18 }) : 'Not rated yet'),
       stat('#/me', 'Playing strength', strength ? String(strength) : '–', strength ? 'Last 20 games' : 'After 3 games'),
-      stat('#/puzzles', 'Streak', `${streak} day${streak === 1 ? '' : 's'}`, `${solvedToday()} solved today`)));
+      stat('#/puzzles', 'Streak', `${streak} day${streak === 1 ? '' : 's'}`, `${solvedToday()} solved today`)),
+    focusProgress(p.focusHistory) || []);
 }
 
 const TOOLS = [
@@ -287,7 +335,9 @@ async function renderHome(root) {
   const name = store.get('profile.name');
   const hour = new Date().getHours();
   const greet = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
-  const firstVisit = !store.get('games')?.length && !store.get('puzzles.history')?.length && !Object.keys(store.get('lessons') || {}).length;
+  const firstVisit = !store.get('games')?.length && !store.get('puzzles.history')?.length
+    && !store.get('puzzles.failed')?.length && !store.get('puzzles.focusHistory')?.length
+    && !Object.keys(store.get('lessons') || {}).length;
 
   const isDark = () => document.documentElement.dataset.theme === 'dark';
   const themeBtn = h('button', {
@@ -303,7 +353,7 @@ async function renderHome(root) {
   // The plan needs a few small files; blocks of the same size keep the page still until they arrive.
   const plan = h('div', { class: 'home-plan', 'aria-busy': 'true' },
     h('div', { class: 'home-next home-skeleton' }), h('div', { class: 'home-rows-skeleton home-skeleton' }));
-  const side = h('div', { class: 'home-side' }, progress(), recentGames() || []);
+  const side = h('div', { class: 'home-side' }, gameRetest() || [], progress(), recentGames() || []);
   root.append(h('div', { class: 'screen home' },
     h('header', { class: 'home-top' },
       h('div', { class: 'home-wordmark' }, h('img', { src: pieceUrl('wN'), alt: '' }), 'Chess Lab'),
@@ -322,7 +372,7 @@ async function renderHome(root) {
 
   let disposed = false;
   let note = null;
-  todayPlan().then((nodes) => {
+  todayPlan(firstVisit).then((nodes) => {
     if (disposed) return;
     plan.replaceChildren(...nodes);
     plan.removeAttribute('aria-busy');

@@ -168,6 +168,11 @@ body {
   }
 }
 
+/* In split view the 500px reading column should not constrain a board. */
+@media (min-width: 560px) and (max-width: 699.98px) {
+  #app:has(.board-host) { max-width: none; border: none; }
+}
+
 /* True tablet: iPad-class screens (and anything wide enough with real height —
    excludes an iPhone rotated to landscape, which is wide but short) use the
    full width instead of a narrow phone column. */

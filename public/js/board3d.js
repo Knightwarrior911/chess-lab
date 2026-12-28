@@ -1,7 +1,7 @@
 // /js/board3d.js — Heirloom photoreal 3D Staunton wooden chess board & pieces.
 // Powered by self-hosted Three.js + Bob-authored staunton.glb & board_cabinet.glb +
 // FBM domain-warped hardwood textures with true tangent-space RGB normal maps +
-// 14° telephoto portrait optics for balanced Rank 1 vs Rank 8 clarity & zero wasted top space.
+// Long-lens perspective keeps both back ranks at a similar scale.
 
 import { h, pieceUrl, CLASSIFICATIONS } from '/js/ui.js';
 import { sound } from '/js/sound.js';
@@ -9,9 +9,14 @@ import { sound } from '/js/sound.js';
 const SQ = 0.055;           // FIDE tournament 55 mm square
 const BOARD_SPAN = SQ * 8;  // 0.440 m playing field
 const HALF_BOARD = BOARD_SPAN / 2;
-const FRAME_W = 0.036;      // thick stepped-molding walnut cabinet border
-const FRAME_OUT = BOARD_SPAN + FRAME_W * 2; // 0.512 m outer lip width
-const CABINET_OUT = FRAME_OUT + 0.012;      // 0.524 m outer stepped plinth
+const FRAME_W = 0.018;      // coordinate band outside the playing field
+const FRAME_OUT = BOARD_SPAN + FRAME_W * 2; // 0.476 m coord-label plane width
+// Tallest piece (King) apex height, read from staunton.glb's K_wood bounding box — keeps
+// far-rank pieces (both armies) clear of the top/bottom edge at every camera angle.
+const KING_APEX_H = 0.1063;
+// Where the "a-h"/"1-8" glyphs actually land beyond the board edge (see makeCoordTexture's
+// margin*0.44 placement below) — the point that must stay on-screen for legible coordinates.
+const LABEL_RADIUS = HALF_BOARD + FRAME_W * 0.56;
 
 const PROMO_ORDER = ['q', 'n', 'r', 'b'];
 
@@ -25,15 +30,12 @@ let _sharedMats = null;
 let _tileGeos = null;
 const _rendererPool = []; // up to 2 warm WebGLRenderer + PMREM slots (live board + Plan Mode)
 
-// 14° Telephoto Portrait Optics:
-// Pulling the camera far back with a long 14° lens eliminates extreme perspective distortion:
-// - Rank 1 (YOUR side) and Rank 8 (ENEMY side) are viewed at almost the EXACT same balanced angle
-//   (~54° vs ~60°), so your own pieces show full standing silhouettes just like the opponent's!
-// - Eliminates trapezoid shrinkage, filling the canvas tightly with ZERO wasted brown void behind Rank 8!
+// Long lens keeps the far rank readable. Aim slightly beyond the centre to
+// balance the far pieces' height against the near edge's foreshortening.
 export const CAMERA_PRESETS = {
-  low:    { polar: 0.62, fov: 14, distMul: 0.96, lookZ: 0.005, aspectH: 1.0 },
-  seated: { polar: 0.48, fov: 14, distMul: 0.96, lookZ: 0.008, aspectH: 1.0 },
-  top:    { polar: 0.16, fov: 14, distMul: 0.97, lookZ: 0.0,   aspectH: 1.0 },
+  low:    { polar: 0.62, fov: 7, lookZ: -0.014, aspectH: 1.0 },
+  seated: { polar: 0.44, fov: 7, lookZ: -0.006, aspectH: 1.0 },
+  top:    { polar: 0.16, fov: 7, lookZ: -0.001, aspectH: 1.0 },
 };
 
 export function board3DAspectFor(angle = 'seated') {
@@ -423,7 +425,8 @@ function makeContactAOTexture(THREE) {
 }
 
 function makeCoordTexture(THREE, orientation = 'white') {
-  const w = 512, h = 512;
+  // 1024px keeps "a-h"/"1-8" legible even on the slimmer FRAME_W inlay band.
+  const w = 1024, h = 1024;
   const c = document.createElement('canvas');
   c.width = w;
   c.height = h;
@@ -437,7 +440,7 @@ function makeCoordTexture(THREE, orientation = 'white') {
 
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.font = `700 ${Math.round(margin * 0.37)}px -apple-system, BlinkMacSystemFont, "SF Pro Text", Georgia, serif`;
+  ctx.font = `600 ${Math.round(margin * 0.71)}px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
 
   const files = orientation === 'white'
     ? ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h']
@@ -449,7 +452,7 @@ function makeCoordTexture(THREE, orientation = 'white') {
   const drawLabel = (ch, x, y) => {
     ctx.fillStyle = 'rgba(14, 7, 2, 0.68)';
     ctx.fillText(ch, x + 0.8, y + 1.1);
-    ctx.fillStyle = 'rgba(232, 202, 142, 0.92)';
+    ctx.fillStyle = '#ffe6b5';
     ctx.fillText(ch, x, y);
   };
 
@@ -508,7 +511,9 @@ function buildStudioEnv(THREE, renderer) {
   floor.rotation.x = -Math.PI / 2;
   envScene.add(floor);
 
-  const rt = pmrem.fromScene(envScene, 0.04);
+  // Wider blur softens the hard-edged studio planes so clearcoat wood (frame, lip, brass)
+  // catches smooth sheen instead of sparkling/banding across every stepped molding facet.
+  const rt = pmrem.fromScene(envScene, 0.12);
   pmrem.dispose();
   return rt.texture;
 }
@@ -527,21 +532,21 @@ function getSharedAssets(THREE) {
     normalStrength: 0.95, seed: 202,
   });
   const frameWood = makePhotorealWood(THREE, {
-    earlyRgb: [82, 46, 26], lateRgb: [42, 21, 11], poreRgb: [20, 9, 4],
-    ringFreq: 9.0, warp: 2.1, poreStrength: 0.32, roughBase: 0.36, roughSpan: 0.22,
-    normalStrength: 2.6, seed: 303, repeat: 1.5,
+    earlyRgb: [75, 42, 26], lateRgb: [49, 26, 16], poreRgb: [25, 13, 6],
+    ringFreq: 7, warp: 1.3, poreStrength: 0.12, roughBase: 0.59, roughSpan: 0.14,
+    normalStrength: 0.55, seed: 303, repeat: 1.5,
   });
   // Authentic hand-turned aged golden European Boxwood (silky natural grain, zero plastic grid!)
   const boxwood = makePhotorealWood(THREE, {
-    earlyRgb: [240, 214, 168], lateRgb: [184, 138, 82], poreRgb: [126, 84, 42],
-    ringFreq: 9.0, warp: 1.5, poreStrength: 0.18, roughBase: 0.38, roughSpan: 0.18,
-    normalStrength: 1.8, seed: 404, vertical: true, latheGrooves: 0, size: 192,
+    earlyRgb: [248, 240, 222], lateRgb: [212, 190, 150], poreRgb: [150, 118, 76],
+    ringFreq: 9.0, warp: 1.5, poreStrength: 0.12, roughBase: 0.42, roughSpan: 0.18,
+    normalStrength: 0.92, seed: 404, vertical: true, latheGrooves: 0, size: 192,
   });
-  // Authentic hand-oiled dark Indian Rosewood (deep dark espresso with subtle mahogany grain veins!)
+  // Dark walnut/rosewood — rich chocolate-espresso with visible grain, never flat silhouette-black.
   const rosewood = makePhotorealWood(THREE, {
-    earlyRgb: [62, 28, 16], lateRgb: [22, 9, 5], poreRgb: [10, 4, 2],
-    ringFreq: 9.5, warp: 1.7, poreStrength: 0.28, roughBase: 0.32, roughSpan: 0.18,
-    normalStrength: 2.1, seed: 505, vertical: true, latheGrooves: 0, size: 192,
+    earlyRgb: [96, 58, 38], lateRgb: [48, 26, 16], poreRgb: [24, 12, 7],
+    ringFreq: 9.5, warp: 1.7, poreStrength: 0.17, roughBase: 0.39, roughSpan: 0.18,
+    normalStrength: 0.96, seed: 505, vertical: true, latheGrooves: 0, size: 192,
   });
   // Subtle dark espresso pedestal surface so any tiny margin around the cabinet fades seamlessly
   const tableWood = makePhotorealWood(THREE, {
@@ -642,15 +647,15 @@ function getSharedMaterials(THREE) {
     outer: new THREE.MeshPhysicalMaterial({
       map: tex.frameWood.map, normalMap: tex.frameWood.normalMap, normalScale: new THREE.Vector2(0.70, 0.70),
       roughnessMap: tex.frameWood.roughnessMap, roughness: 0.94, metalness: 0.02,
-      clearcoat: 0.28, clearcoatRoughness: 0.34, envMapIntensity: 0.76,
+      clearcoat: 0.16, clearcoatRoughness: 0.48, envMapIntensity: 0.55,
     }),
     lip: new THREE.MeshPhysicalMaterial({
       color: 0xd8c3b0, map: tex.frameWood.map, normalMap: tex.frameWood.normalMap, normalScale: new THREE.Vector2(0.55, 0.55),
       roughnessMap: tex.frameWood.roughnessMap, roughness: 0.94, metalness: 0.01,
-      clearcoat: 0.14, clearcoatRoughness: 0.52, envMapIntensity: 0.62,
+      clearcoat: 0.10, clearcoatRoughness: 0.58, envMapIntensity: 0.44,
     }),
     ebony: new THREE.MeshStandardMaterial({ color: 0x130904, roughness: 0.52, metalness: 0.04 }),
-    brass: new THREE.MeshStandardMaterial({ color: 0xdab66b, metalness: 0.84, roughness: 0.26, envMapIntensity: 1.05 }),
+    brass: new THREE.MeshStandardMaterial({ color: 0xdab66b, metalness: 0.84, roughness: 0.3, envMapIntensity: 0.85 }),
     tileLight: new THREE.MeshPhysicalMaterial({
       map: tex.lightSq.map, normalMap: tex.lightSq.normalMap, normalScale: new THREE.Vector2(0.24, 0.24),
       roughnessMap: tex.lightSq.roughnessMap, roughness: 0.96, metalness: 0.0,
@@ -1022,23 +1027,28 @@ export class Board3D {
     this.camera.fov = preset.fov;
     this.camera.updateProjectionMatrix();
 
-    // Exact tight bounding-box projection for our telephoto lens:
-    // Fills ~96% width AND ~95% height cleanly — ZERO wasted brown void behind Rank 8!
-    const vFovRad = (this.camera.fov * Math.PI) / 180;
-    const hFovRad = 2 * Math.atan(Math.tan(vFovRad / 2) * aspect);
     const polar = preset.polar;
+    const sinP = Math.sin(polar);
+    const cosP = Math.cos(polar);
+    const vFovRad = (this.camera.fov * Math.PI) / 180;
+    const tanV = Math.tan(vFovRad / 2);
+    const tanH = tanV * aspect;
+    const lookY = 0.006 * sinP;
+    const lookZ = preset.lookZ;
 
-    const halfW = CABINET_OUT * 0.502;
-    const halfH = CABINET_OUT * 0.502 * Math.cos(polar) + 0.056 * Math.sin(polar);
+    // Distance required to fit each extremity in the camera frustum. The
+    // tallest point is over a square centre, not over the cabinet edge.
+    const depth = lookY * cosP + lookZ * sinP;
+    const centre = lookZ * cosP - lookY * sinP;
+    const crownZ = -HALF_BOARD + SQ / 2 - 0.008;
+    const dist = Math.max(
+      LABEL_RADIUS / (0.966 * tanH) + HALF_BOARD * sinP,
+      (KING_APEX_H * sinP - crownZ * cosP + centre) / (0.96 * tanV) + KING_APEX_H * cosP + crownZ * sinP,
+      (LABEL_RADIUS * cosP - centre) / (0.963 * tanV) + LABEL_RADIUS * sinP,
+    ) - depth;
 
-    const distW = halfW / Math.tan(hFovRad / 2) + halfW * Math.sin(polar) * 0.36;
-    const distH = halfH / Math.tan(vFovRad / 2) + halfW * Math.sin(polar) * 0.36;
-    const dist = Math.max(distW, distH) * preset.distMul;
-
-    // Pack the 3D board edge-to-edge inside the full 1:1 2D footprint (zero empty top void!)
-    const lookY = 0.006 * Math.sin(polar);
-    this.camera.position.set(0, Math.cos(polar) * dist + lookY, Math.sin(polar) * dist + preset.lookZ);
-    this.camera.lookAt(0, lookY, preset.lookZ);
+    this.camera.position.set(0, cosP * dist + lookY, sinP * dist + lookZ);
+    this.camera.lookAt(0, lookY, lookZ);
     this.camera.updateMatrixWorld();
   }
 

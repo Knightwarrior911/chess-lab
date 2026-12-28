@@ -10,6 +10,7 @@ import {
   CLASSIFICATIONS, formatCoachText, coachVoicePill,
 } from '/js/ui.js';
 import { store } from '/js/store.js';
+import { gradeGameRetest } from '/js/retest.js';
 import { voice } from '/js/voice.js';
 import { sound, soundForMove } from '/js/sound.js';
 import { navigate, frame, back, buildPath } from '/js/router.js';
@@ -382,6 +383,12 @@ function labStatsFor(key) {
   return { tried: s.tried, solved: s.solved || 0, pct: Math.round(((s.solved || 0) / s.tried) * 100) };
 }
 
+function puzzleTheme(tag) {
+  if (tag === 'mateThreat') return 'mateIn2';
+  if (tag === 'promotion') return 'advancedPawn';
+  return tag;
+}
+
 function buildDiagnostics(man) {
   refreshOldDiagnoses();
   const mistakes = allMistakes();
@@ -398,9 +405,7 @@ function buildDiagnostics(man) {
     const seenForMistake = new Set();
     for (const rawTag of tags) {
       // Map internal motif tags to real Lichess puzzle theme keys
-      const key = rawTag === 'mateThreat' ? 'mateIn2'
-        : rawTag === 'promotion' ? 'advancedPawn'
-        : rawTag;
+      const key = puzzleTheme(rawTag);
       if (validThemes.has(key) && !seenForMistake.has(key)) {
         seenForMistake.add(key);
         gameMotifCounts.set(key, (gameMotifCounts.get(key) || 0) + 1);
@@ -862,9 +867,11 @@ async function buildSessionItems(query, man) {
     if (target) {
       const cat = CAT_BY_ID[target.category] || WEAKNESS_CATEGORIES[0];
       items.push({ type: 'mistake', cat, data: target, statKeys: [`cat:${cat.id}`] });
-      const fresh = await fetchFreshPuzzles({ rating: targetR, theme: cat.puzzleThemes.find((k) => validThemes.has(k)), count: 5, exclude });
+      const tk = target.tags?.map(puzzleTheme).find((k) => validThemes.has(k) && !META_THEMES.has(k))
+        || cat.puzzleThemes.find((k) => validThemes.has(k));
+      // The archived position can still be played without a connection.
+      const fresh = tk ? await fetchFreshPuzzles({ rating: targetR, theme: tk, count: 5, exclude }) : [];
       for (const pz of fresh) {
-        const tk = cat.puzzleThemes[0];
         items.push({ type: 'situation', cat, sit: SIT_BY_KEY[tk] || null, themeInfo: themeMap[tk] || { key: tk, name: cat.short }, reason: `Similar to your ${cat.short.toLowerCase()} slip`, statKeys: [`cat:${cat.id}`, `theme:${tk}`], data: pz });
       }
       return { title: cat.short, subtitle: cat.goal, cat, items, diff, targetR };
@@ -1046,7 +1053,7 @@ async function renderTrainer(root, params, query = {}) {
   let puzzleMoveIdx = 0;
   let currentLastMove = null;
   let wrongAttempt = null; // { fenBefore, fenAfter, mv, replyPv, explanation }
-  let hadMistakeOnItem = false;
+  let assistedOrMissed = false;
   let hintLevel = 0;
   let hintData = null;
   let coachText = '';
@@ -1200,7 +1207,7 @@ async function renderTrainer(root, params, query = {}) {
     currentItem = session.items[i];
     progPill.textContent = `${i + 1}/${session.items.length}`;
     wrongAttempt = null;
-    hadMistakeOnItem = false;
+    assistedOrMissed = false;
     hintLevel = 0;
     hintData = null;
     renderBanner(currentItem);
@@ -1217,10 +1224,9 @@ async function renderTrainer(root, params, query = {}) {
       phase = 'play';
       syncInteractive();
       q.warm(m.fenBefore);
-      const kLabel = CLASSIFICATIONS[m.kind]?.label?.toLowerCase() || m.kind;
       setCoach(
-        `Let's revisit move ${m.moveNum} vs ${m.oppName} — you played ${m.playedSan} (${kLabel}). ${currentItem.cat.coachFocus} Can you spot the stronger move now?`,
-        { speak: true, kind: m.kind },
+        `${userColor === 'w' ? 'White' : 'Black'} to move. What does your opponent threaten? Find a stronger move than the one you played.`,
+        { speak: true, tag: m.fixed ? 'Recall test' : 'Your game' },
       );
       renderControls();
     } else {
@@ -1266,17 +1272,37 @@ async function renderTrainer(root, params, query = {}) {
     renderControls();
   }
 
+  // Score the first attempt once, even if the player takes back, asks for a hint
+  // on an early ply, sees the line, or leaves before finishing the position.
+  function recordAttempt(clean) {
+    const item = currentItem;
+    if (item.type === 'mistake') {
+      store.update('coach.mistakes', (map) => {
+        const m = map[item.data.id];
+        if (m) map[m.id] = gradeGameRetest(m, clean);
+        return map;
+      });
+    } else {
+      recordPuzzleThemeResult(item.data, clean);
+    }
+    recordLabStat(item.statKeys || [`cat:${item.cat.id}`], clean);
+    if (clean) solvedCount++;
+  }
+
+  function markAssisted() {
+    if (assistedOrMissed || phase === 'done') return;
+    assistedOrMissed = true;
+    recordAttempt(false);
+  }
+
   function finishSituationSuccess(mv, customMsg = null) {
     phase = 'done';
     board.setInteractive('none');
     verdict(mv.to, 'best');
     sound.play('correct');
-    const clean = !hadMistakeOnItem && hintLevel === 0;
-    if (clean) solvedCount++;
-    const pz = currentItem.data;
-    markSeen(pz.id);
-    recordLabStat(currentItem.statKeys || [`cat:${currentItem.cat.id}`], clean);
-    recordPuzzleThemeResult(pz, clean);
+    const clean = !assistedOrMissed;
+    if (clean) recordAttempt(true);
+    markSeen(currentItem.data.id);
     const takeaway = currentItem.sit?.takeaway || currentItem.cat.takeaway;
     const msg = customMsg || `Nailed it with ${mv.san}! ${takeaway}`;
     setCoach(msg, { speak: true, kind: 'best', tag: clean ? 'Clean solve ✓' : 'Solved' });
@@ -1307,7 +1333,7 @@ async function renderTrainer(root, params, query = {}) {
         return;
       }
       if (uci === m.playedUci) {
-        hadMistakeOnItem = true;
+        markAssisted();
         phase = 'wrong';
         board.setInteractive('none');
         verdict(to, m.kind);
@@ -1330,7 +1356,7 @@ async function renderTrainer(root, params, query = {}) {
           currentLastMove = [from, to];
           finishMistakeSuccess(mv, `Nice fix! ${mv.san} (${CLASSIFICATIONS[ev.kind]?.label}) sidesteps the trouble completely.${ev.best?.san && ev.best.san !== mv.san ? ` Top pick was ${ev.best.san}.` : ''}`);
         } else {
-          hadMistakeOnItem = true;
+          markAssisted();
           phase = 'wrong';
           verdict(to, ev.kind);
           sound.play('wrong');
@@ -1391,12 +1417,10 @@ async function renderTrainer(root, params, query = {}) {
         finishSituationSuccess(mv, `Great eye — ${mv.san} works cleanly too!${expSan ? ` The main tactical line was ${expSan} (tap Show better to compare).` : ''} ${takeaway}`);
         return;
       }
-      hadMistakeOnItem = true;
+      markAssisted();
       phase = 'wrong';
       verdict(to, ev.kind || 'mistake');
       sound.play('wrong');
-      recordLabStat(currentItem.statKeys || [`cat:${currentItem.cat.id}`], false);
-      recordPuzzleThemeResult(pz, false);
       wrongAttempt = { fenBefore, fenAfter: test.fen(), mv, replyPv: ev.replyPv || [], explanation: ev.explanation?.text || '' };
       const whyBit = ev.explanation.fault
         ? ev.explanation.fault
@@ -1405,7 +1429,7 @@ async function renderTrainer(root, params, query = {}) {
       renderControls();
     } catch {
       if (dead) return;
-      hadMistakeOnItem = true;
+      markAssisted();
       phase = 'wrong';
       verdict(to, 'miss');
       sound.play('wrong');
@@ -1420,16 +1444,10 @@ async function renderTrainer(root, params, query = {}) {
     board.setInteractive('none');
     verdict(mv.to, 'best');
     sound.play('correct');
-    if (!hadMistakeOnItem) solvedCount++;
-    const m = currentItem.data;
-    const nextFixed = (m.fixed || 0) + (hadMistakeOnItem ? 0 : 1);
-    store.update('coach.mistakes', (map) => {
-      const next = { ...(map || {}) };
-      if (next[m.id]) next[m.id] = { ...next[m.id], fixed: nextFixed, lastTried: Date.now() };
-      return next;
-    });
-    recordLabStat(currentItem.statKeys || [`cat:${currentItem.cat.id}`], !hadMistakeOnItem);
-    setCoach(text, { speak: true, kind: 'best', tag: nextFixed >= 2 ? 'Mastered ✓' : 'Fixed' });
+    if (!assistedOrMissed) recordAttempt(true);
+    const fixed = store.get('coach.mistakes')?.[currentItem.data.id]?.fixed || 0;
+    const tag = assistedOrMissed ? 'Practice · Try tomorrow' : fixed >= 2 ? 'Recalled twice' : 'Retest tomorrow';
+    setCoach(text, { speak: true, kind: 'best', tag });
     renderControls();
   }
 
@@ -1461,6 +1479,7 @@ async function renderTrainer(root, params, query = {}) {
 
   function doHint() {
     if (phase !== 'play' || !chess || !currentItem) return;
+    markAssisted();
     demo.stop({ restore: true });
     const fen = chess.fen();
     const expectedUci = currentItem.type === 'mistake' ? currentItem.data.bestUci : currentItem.data.moves[puzzleMoveIdx];
@@ -1483,6 +1502,7 @@ async function renderTrainer(root, params, query = {}) {
 
   function showBetter() {
     if (!currentItem) return;
+    markAssisted();
     if (currentItem.type === 'mistake') {
       const m = currentItem.data;
       demo.play({
@@ -1510,6 +1530,7 @@ async function renderTrainer(root, params, query = {}) {
 
   function showWhy() {
     if (!currentItem) return;
+    markAssisted();
     if (wrongAttempt?.replyPv?.length) {
       demo.play({
         startFen: wrongAttempt.fenAfter,
@@ -1579,7 +1600,9 @@ async function renderTrainer(root, params, query = {}) {
     const mainCat = session.cat || session.items[0]?.cat || WEAKNESS_CATEGORIES[0];
     const mainLab = labStatsFor(`cat:${mainCat.id}`);
     const pct = Math.round((solvedCount / Math.max(1, session.items.length)) * 100);
-    const msg = pct >= 80
+    const msg = query.mistake
+      ? `${solvedCount} of ${session.items.length} without help. ${mainCat.takeaway}`
+      : pct >= 80
       ? `Sharp work! You nailed ${solvedCount} of ${session.items.length} fresh ${catsWorked.join(' & ')} situations cleanly. That pattern is starting to stick!`
       : `Solid training session — ${solvedCount} of ${session.items.length} clean solves across ${catsWorked.join(' & ')}. Keep drilling this checklist and watch those slips vanish in real games.`;
     voice.speak(msg);

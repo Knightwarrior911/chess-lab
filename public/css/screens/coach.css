@@ -546,7 +546,6 @@
 }
 .wk-board-wrap .lesson-board {
   width: min(100%, calc(100dvh - 412px - env(safe-area-inset-top) - var(--safe-b)));
-  max-width: 480px;
   aspect-ratio: 1;
 }
 .wk-actions { display: flex; align-items: center; gap: 7px; padding: 6px 12px; min-height: 50px; flex-shrink: 0; }
@@ -563,14 +562,14 @@
 @media (orientation: landscape) and (min-width: 560px) {
   .lesson-stage {
     display: grid;
-    grid-template-columns: max(280px, min(56vw, calc(100dvh - 110px))) minmax(0, 1fr);
+    grid-template-columns: var(--study-col) minmax(0, 1fr);
     grid-template-rows: auto auto auto 1fr;
     height: 100%;
     overflow: hidden;
   }
   .lesson-stage > .lesson-progress,
   .lesson-stage > .masters-top { grid-column: 2; grid-row: 1; }
-  .masters-play:has(> .play-bar) .lesson-stage { grid-template-columns: max(280px, min(56vw, calc(100dvh - 166px))) minmax(0, 1fr); }
+  .masters-play:has(> .play-bar) .lesson-stage { grid-template-columns: calc(var(--study-col) - 56px) minmax(0, 1fr); }
   .lesson-stage > .lesson-board-wrap {
     grid-column: 1;
     grid-row: 1 / 5;
@@ -585,12 +584,12 @@
   /* ---- Weakness Lab training screen: same board-column pattern. */
   .wk-train-screen {
     display: grid;
-    grid-template-columns: max(280px, min(56vw, calc(100dvh - 130px))) minmax(0, 1fr);
+    grid-template-columns: var(--board-col) minmax(0, 1fr);
     grid-template-rows: auto auto auto 1fr auto auto auto;
     height: 100%;
     overflow: hidden;
   }
-  .wk-train-screen > .screen-header { grid-column: 1 / -1; grid-row: 1; }
+  .wk-train-screen > .screen-header { grid-column: 2; grid-row: 1; }
   .wk-train-screen > .wk-focus-banner { grid-column: 2; grid-row: 2; }
   .wk-train-screen > .wk-checklist-bar { grid-column: 2; grid-row: 3; }
   .wk-train-screen > .wk-coach-dock { grid-column: 2; grid-row: 4; max-height: none; min-height: 0; }
@@ -599,9 +598,9 @@
   .wk-train-screen > .play-bar { grid-column: 2; grid-row: 7; }
   .wk-train-screen > .wk-board-wrap {
     grid-column: 1;
-    grid-row: 2 / 8;
+    grid-row: 1 / -1;
     width: 100%;
-    align-self: start;
+    align-self: center;
     justify-self: center;
   }
   .wk-train-screen > .wk-board-wrap .lesson-board { width: 100% !important; max-width: none !important; }

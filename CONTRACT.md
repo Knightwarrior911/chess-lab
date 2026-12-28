@@ -197,6 +197,7 @@ Persists to `localStorage['chesslab:v1']` (debounced 250 ms). Every `set/update`
   profile: { name: 'You', createdAt },
   puzzles: { rating: {r: 800, rd: 350, vol: 0.06}, history: [[ms, r]], log: { [id]: {ms, ok: bool, r: ratingAfter, t: seconds, mode} },
              failed: [id], themes: { [theme]: [attempts, solved] }, daily: { [yyyy-mm-dd]: {id, ok} }, streak: {cur, best, last},
+             focusHistory: [{ms, total, clean, reviewed, recalled}], // last 30 completed workouts, oldest first
              rush: { '3': best, '5': best, survival: best }, rushHistory: [[ms, mode, score]] },
   games: [ { id, ms, mode: 'bot'|'coach'|'opening'|'drill', opp: {id, name, elo}, color, result: '1-0'|'0-1'|'1/2-1/2'|'*', reason, startFen?, moves: [SAN], tc?, review?: {accuracy: {white, black}, counts, rating} } ],   // newest first, cap 500
   bots: { [botId]: { w, l, d, last } },

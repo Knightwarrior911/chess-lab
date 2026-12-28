@@ -25,7 +25,7 @@
 .pz-timer { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
 
 /* The same board size as a bot game; Rush has no controls, so its board is larger. */
-.pz-board { flex-shrink: 0; width: min(100%, calc(100dvh - 400px)); min-width: 260px; margin: 0 auto; }
+.pz-board { flex-shrink: 0; width: min(100%, calc(100dvh - 364px - env(safe-area-inset-top) - var(--safe-b))); min-width: 260px; margin: 0 auto; }
 .pz-screen.rush .pz-board { width: min(100%, calc(100dvh - 310px)); }
 .pz-feedback { flex: 1; min-height: 0; overflow-y: auto; padding: 10px 14px 0; display: flex; flex-direction: column; gap: 8px; }
 .pz-prompt { color: var(--text-2); font-size: 14.5px; padding: 4px 0; display: flex; flex-direction: column; align-items: center; gap: 6px; }
@@ -189,12 +189,12 @@
 @media (orientation: landscape) and (min-width: 560px) {
   .pz-screen {
     display: grid;
-    grid-template-columns: max(280px, min(56vw, calc(100dvh - 130px))) minmax(0, 1fr);
+    grid-template-columns: var(--board-col) minmax(0, 1fr);
     grid-template-rows: auto auto auto auto minmax(0, 1fr) auto auto;
     height: 100%;
     overflow: hidden;
   }
-  .pz-screen > .screen-header { grid-column: 1 / -1; grid-row: 1; }
+  .pz-screen > .screen-header { grid-column: 2; grid-row: 1; }
   .pz-screen > .pz-top, .pz-screen > .pz-topbar {
     grid-column: 2;
     grid-row: 2;
@@ -203,10 +203,11 @@
   .pz-screen > .play-moves { grid-column: 2; grid-row: 4; }
   .pz-screen > .pz-board {
     grid-column: 1;
-    grid-row: 2 / 8;
+    grid-row: 1 / -1;
     width: 100% !important;
     max-width: none !important;
-    align-self: start;
+    align-self: center;
+    margin-block: env(safe-area-inset-top) var(--safe-b);
     justify-self: center;
   }
   .pz-screen > :is(.pz-feedback, .play-demo-bar, .play-plan-banner) { grid-column: 2; grid-row: 5; min-height: 0; align-self: start; max-height: 100%; }

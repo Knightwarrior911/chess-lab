@@ -37,6 +37,8 @@ const RUSH = {
   survival: { label: 'Survival', short: 'Survival', ms: 0, desc: 'No clock. Puzzles get harder until you make three mistakes.' },
 };
 const MATES = ['mateIn1', 'mateIn2', 'mateIn3', 'mateIn4', 'mateIn5'];
+const DUE_CAP = 3; // focus workout: at most this many due misses before topping up with fresh puzzles
+const FOCUS_SIZE = 5; // focus workout: total positions per session
 const THEME_GROUPS = [
   ['tactics', 'Tactics'], ['mates', 'Checkmates'], ['phases', 'Game phases'], ['lengths', 'Puzzle length'], ['special', 'Goals & origin'],
 ];
@@ -233,6 +235,143 @@ function reviewQueue() {
     return pz ? { pz, n: st.n || 0, due: st.due || 0, isDue: (st.due || 0) <= now } : null;
   }).filter(Boolean);
   return items;
+}
+
+// -------------------------------------------------------------- focus ---
+// Focus workout (/puzzles/focus): up to DUE_CAP due misses from the spaced-review queue (most
+// overdue first), topped up with fresh puzzles aimed at the tactical theme those misses — or,
+// with nothing due yet, the weakest practiced tactical theme — point to, near the player's own
+// rating. A brand-new player with no due misses and no theme history gets a varied mixed set.
+
+function isTacticalTheme(key) {
+  const group = themeGroup(key);
+  return group === 'tactics' || (group === 'mates' && key !== 'mate');
+}
+
+// Prefer the mechanism (e.g. a smothered mate) over the length of the line.
+function patternKeys(p) {
+  const keys = (p.themes || []).filter(isTacticalTheme);
+  const specific = keys.filter((k) => !/^mateIn\d$/.test(k));
+  return specific.length ? specific : keys;
+}
+
+/** The tactical theme shared by the most of this session's due misses, or null. */
+function missThemeFocus(dueItems) {
+  const counts = {};
+  for (const { pz } of dueItems) {
+    for (const k of patternKeys(pz)) {
+      counts[k] = (counts[k] || 0) + 1;
+    }
+  }
+  const keys = Object.keys(counts);
+  if (!keys.length) return null;
+  keys.sort((a, b) => counts[b] - counts[a] || a.localeCompare(b));
+  return keys[0];
+}
+
+/** The tactical theme with the lowest solve rate, among those tried enough to mean something. */
+function weakestTacticalTheme(minAttempts = 3) {
+  let best = null;
+  let bestAcc = Infinity;
+  let bestAttempts = 0;
+  for (const [k, pair] of Object.entries(P().themes || {})) {
+    if (!isTacticalTheme(k)) continue;
+    const [a, s] = pair;
+    if (a < minAttempts) continue;
+    const acc = s / a;
+    if (acc < bestAcc || (acc === bestAcc && a > bestAttempts)) { best = k; bestAcc = acc; bestAttempts = a; }
+  }
+  return best;
+}
+
+/** Due queue (most overdue first) plus the tactical theme this session should target. */
+function focusTarget() {
+  const due = reviewQueue().filter((x) => x.isDue).sort((a, b) => a.due - b.due);
+  const theme = missThemeFocus(due.slice(0, DUE_CAP)) || weakestTacticalTheme();
+  return { due, theme };
+}
+
+function dueBoard(p) {
+  return { fen: puzzleStartFen(p), orientation: p.fen.split(' ')[1] === 'w' ? 'black' : 'white' };
+}
+
+/**
+ * Quick, synchronous summary for Home: how many misses are due, the first one ready to play
+ * (board position right after the puzzle's setup move, and which side the student plays), and
+ * the short name of what a session would train. Mirrors the /puzzles/focus route's own
+ * targeting so the preview never promises a different workout than opening it would start.
+ */
+export function focusPlan() {
+  const { due, theme } = focusTarget();
+  return {
+    due: due.length,
+    first: due.length ? dueBoard(due[0].pz) : null,
+    theme: theme ? themeInfo(manifestCache, theme).name : null,
+  };
+}
+
+/** Pattern cue shown with every attempt's feedback: tied to this specific puzzle's own motif
+ *  (not just the session's overall target), so it stays useful even on an off-theme fresh pick. */
+function motifCue(p) {
+  const [key] = patternKeys(p);
+  const info = key && themeInfo(manifestCache, key);
+  return info?.description ? `${info.name}: ${info.description}` : 'Before you move, check for forcing moves: checks, captures and threats.';
+}
+
+function nextPracticeSuggestion(themeKey, remainingDue) {
+  if (remainingDue > 0) {
+    return { href: '#/puzzles/review', label: `Review ${remainingDue} more due mistake${remainingDue === 1 ? '' : 's'}` };
+  }
+  if (themeKey) {
+    return { href: '#' + buildPath('/puzzles/custom', { theme: themeKey }), label: `Practice ${themeInfo(manifestCache, themeKey).name} puzzles` };
+  }
+  return { href: '#/puzzles/rated', label: 'Keep solving rated puzzles' };
+}
+
+/**
+ * Tracks one focus session's outcomes through the existing recall rules: due misses only pass
+ * (and only count toward "recalled") on an unaided solve once actually due, exactly the spaced-
+ * review contract in reviewResult(); fresh puzzles log and score like any other practice mode via
+ * recordAttempt(). A hint, a wrong move or "Show solution" never counts as a pass or clears a due
+ * miss early — there is no separate reward path here, only the ones already used elsewhere.
+ */
+export function createFocusSession(dueIds) {
+  let total = 0;
+  let clean = 0;
+  let assisted = 0;
+  let reviewed = 0;
+  let recalled = 0;
+  return {
+    onResult(p, { ok, hinted, t }) {
+      total++;
+      const independent = ok && !hinted;
+      if (independent) clean++;
+      let review = '';
+      if (dueIds.has(p.id)) {
+        reviewed++;
+        if (independent) recalled++;
+        review = reviewResult(p, independent);
+      } else {
+        recordAttempt(p, { ok: independent, t, mode: 'focus' });
+      }
+      return { note: [motifCue(p), review].filter(Boolean).join(' ') };
+    },
+    onSolved(p, { clean: isClean, replay }) {
+      if (!replay && !isClean) assisted++;
+    },
+    /** Closes out the last puzzle and, once anything at all was attempted, persists a
+     *  {ms, total, clean, reviewed, recalled} summary (last 30 kept) for Home to show. */
+    finish() {
+      if (total > 0) {
+        store.update('puzzles.focusHistory', (h0) => {
+          const arr = h0 || [];
+          arr.push({ ms: Date.now(), total, clean, reviewed, recalled });
+          return arr.length > 30 ? arr.slice(-30) : arr;
+        });
+      }
+      return { total, clean, assisted, missed: total - clean - assisted, reviewed, recalled };
+    },
+  };
 }
 
 function applyRated(p, ok, t) {
@@ -923,6 +1062,7 @@ async function renderHome(root) {
   }).catch(() => {});
 
   const train = h('div', { class: 'list' },
+    listLink('#/puzzles/focus', 'target', 'Focus workout', due ? `${Math.min(due, DUE_CAP)} to review, then new positions` : 'Five positions near your level'),
     listLink('#/puzzles/themes', 'puzzle', 'Themes & custom', 'Pick a tactic, mate pattern or difficulty'),
     listLink('#/puzzles/review', 'refresh', 'Review mistakes', queue.length ? `${queue.length} puzzle${queue.length === 1 ? '' : 's'} · ${due} due now` : 'No mistakes to review', due ? h('span', { class: 'pz-count' }, String(due)) : null),
     listLink('#/puzzles/stats', 'analysis', 'Stats', 'Rating history, themes, rush scores'));
@@ -1344,6 +1484,76 @@ function renderReview(root) {
   return () => solver?.dispose();
 }
 
+// ----------------------------------------------------------------- focus ---
+
+async function renderFocus(root) {
+  await loadManifest();
+  const { due, theme } = focusTarget();
+  const dueTop = due.slice(0, DUE_CAP).map((x) => x.pz);
+  const dueIds = new Set(dueTop.map((p) => p.id));
+  const rating = clampR(curRating().r);
+  const exclude = excludeSet(P().failed);
+  const list = [...dueTop];
+  // Do not stretch a sparse motif hundreds of points above the player's level.
+  // Fill the remaining slots from the mixed pool instead.
+  for (const target of theme ? [theme, null] : [null]) {
+    const picks = await db.getPuzzles({ rating, spread: 120, theme: target, count: FOCUS_SIZE - list.length, exclude });
+    for (const p of picks) {
+      if (exclude.has(p.id) || Math.abs(p.rating - rating) > 300) continue;
+      list.push(p);
+      exclude.add(p.id);
+    }
+    if (list.length === FOCUS_SIZE) break;
+  }
+  const total = list.length;
+
+  const progEl = h('span', { class: 'pz-sub' });
+  const bar = h('div', { class: 'pz-progress-fill' });
+  let done = 0;
+  const top = h('div', { class: 'pz-top pz-progress-top' }, h('span', { class: 'pz-top-label' }, 'Focus'), h('div', { class: 'pz-progress' }, bar), progEl);
+
+  const session = createFocusSession(dueIds);
+  const src = listSource(list);
+  const solver = new Solver(root, {
+    title: 'Focus Workout', backTo: '/puzzles', topBar: top, source: src,
+    nextLabel: () => (src.remaining() > 0 ? 'Next' : 'Finish'),
+    onStart: () => { progEl.textContent = `${done + 1} / ${total}`; },
+    onResult: (p, r) => {
+      bar.style.width = `${pct(++done, total)}%`;
+      return session.onResult(p, r);
+    },
+    onSolved: session.onSolved,
+    onEmpty: () => {
+      const s = session.finish();
+      solver.dispose();
+      root.replaceChildren();
+      const { body } = frame(root, { title: 'Focus Workout', back: '/puzzles' });
+      if (!s.total) {
+        body.append(h('div', { class: 'empty-state pz-empty' }, h('h2', 'No puzzles available'),
+          h('p', { class: 'muted' }, 'Could not put together a focused set right now \u2014 check your connection, or solve mixed puzzles instead.'),
+          h('a', { class: 'btn btn-primary', href: '#/puzzles/rated' }, 'Solve puzzles')));
+        return;
+      }
+      const next = nextPracticeSuggestion(theme, reviewQueue().filter((x) => x.isDue).length);
+      body.append(h('div', { class: 'stack' },
+        h('div', { class: 'card pz-rush-result' },
+          h('div', { class: 'pz-kicker' }, 'Focus workout complete'),
+          h('div', { class: 'pz-rush-final' }, `${s.clean}/${s.total}`),
+          h('div', { class: 'pz-sub' }, 'independent first solves')),
+        h('div', { class: 'grid-2' },
+          statTile('Assisted', String(s.assisted), 'hint or retry'),
+          statTile('Missed', String(s.missed), 'skipped or shown')),
+        s.reviewed ? h('div', { class: 'grid-2' },
+          statTile('Due reviewed', String(s.reviewed)),
+          statTile('Recalled', String(s.recalled), 'unaided')) : null,
+        h('a', { class: 'btn btn-primary btn-block', href: next.href }, next.label),
+        h('button', { class: 'btn btn-secondary btn-block', onclick: () => navigate('/puzzles') }, 'Done')));
+    },
+  });
+  solver.loadNext();
+  return () => solver.dispose();
+}
+
 // ------------------------------------------------------------- practice ---
 
 async function renderPractice(root, params, query) {
@@ -1509,6 +1719,7 @@ export const routes = [
   { path: '/puzzles/custom', tab: 'puzzles', title: 'Custom Puzzles', render: renderCustom, hideTabbar: true },
   { path: '/puzzles/daily', tab: 'puzzles', title: 'Daily Puzzle', render: renderDaily, hideTabbar: true },
   { path: '/puzzles/review', tab: 'puzzles', title: 'Review Mistakes', render: renderReview, hideTabbar: true },
+  { path: '/puzzles/focus', tab: 'puzzles', title: 'Focus Workout', render: renderFocus, hideTabbar: true },
   { path: '/puzzles/stats', tab: 'puzzles', title: 'Puzzle Stats', render: renderStats },
   { path: '/puzzles/practice', tab: 'puzzles', title: 'Practice', render: renderPractice, hideTabbar: true },
 ];

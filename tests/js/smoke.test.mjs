@@ -657,6 +657,58 @@ test('Universal Plan Mode toggles cleanly in Drills, Puzzles, Openings Practice,
   gHandle?.destroy?.();
 });
 
+test('Focus opens a playable position from Home and does not show the answer before the first try', async () => {
+  const root = new FakeNode('main');
+  const dispose = await findRoute(puzzlesMod, '/puzzles/focus').render(root, {}, {});
+  try {
+    await wait(0);
+    assert.match(root.querySelector('.pz-status').textContent, /White to move|Black to move/);
+    assert.equal(root.querySelector('.pz-themes'), null);
+    assert.equal(root.querySelector('.pz-note'), null);
+    assert.ok(root.querySelector('.pz-top').textContent.includes('1 / 5'));
+  } finally { dispose(); }
+});
+
+test('Home offers a due game retest; hints and demonstrations cannot earn recall or count twice', async () => {
+  const keys = ['games', 'coach.mistakes', 'coach.weaknessStats', 'puzzles.focusHistory'];
+  const saved = keys.map((key) => store.get(key));
+  const m = {
+    id: 'recall:21', gameId: 'recall', ply: 21, moveNum: 11, oppName: 'Pip', color: 'w', kind: 'blunder',
+    category: 'hanging', cause: 'fork', tags: ['fork'], gameDate: 1, lastTried: 1, fixed: 1,
+    fenBefore: '4k3/8/8/8/3n4/8/7P/R3K3 w - - 0 11', playedUci: 'h2h3', playedSan: 'h3',
+    bestUci: 'a1a4', bestSan: 'Ra4', bestPv: ['a1a4'],
+  };
+  const render = async (mod, path, query = {}) => {
+    const root = new FakeNode('main');
+    const dispose = await findRoute(mod, path).render(root, {}, query);
+    return { root, dispose };
+  };
+  try {
+    store.set('games', [{ id: 'recall', ms: 1, mode: 'bot', opp: { name: 'Pip' }, result: '0-1', moves: [] }]);
+    store.set('coach.mistakes', { [m.id]: m });
+    store.set('coach.weaknessStats', {});
+    store.set('puzzles.focusHistory', [{ ms: 1, total: 5, clean: 3, reviewed: 2, recalled: 1 }]);
+    const home = await render(homeMod, '/');
+    const link = home.root.querySelectorAll('a').find((a) => a.textContent.includes('Move 11 against Pip'));
+    assert.equal(link.getAttribute('href'), '#/coach/weaknesses/train?mistake=recall%3A21');
+    assert.ok(home.root.textContent.includes('3/5 without help'));
+    assert.ok(home.root.textContent.includes('1/2 reviews solved unaided'));
+    home.dispose();
+    const trainer = await render(weaknessesMod, '/coach/weaknesses/train', { mistake: m.id });
+    try {
+      button(trainer.root, 'Hint').click();
+      assert.equal(store.get('coach.mistakes')[m.id].fixed, 0);
+      button(trainer.root, 'Show solution').click();
+      assert.equal(store.get('coach.weaknessStats')['cat:hanging'].tried, 1);
+    } finally { trainer.dispose(); }
+    const after = await render(homeMod, '/');
+    assert.doesNotMatch(after.root.textContent, /Move 11 against Pip/);
+    after.dispose();
+  } finally {
+    keys.forEach((key, i) => store.set(key, saved[i]));
+  }
+});
+
 test('Weakness Lab re-diagnoses mistakes stored before motifs and causes were recorded', async () => {
   store.set('games', [{ id: 'old-1', ms: 1, mode: 'bot', opp: { id: 'pip', name: 'Pip', elo: 250 }, color: 'white', result: '0-1', moves: ['e4'] }]);
   store.set('coach.mistakes', {

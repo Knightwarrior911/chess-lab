@@ -39,11 +39,14 @@ Shared helper exported by Play from `/js/screens/game.js`: `export function moun
 ### Same controls in every playing mode
 Bots, coach, drills, lesson exercises, puzzles, weakness trainer, openings practice, off-book sparring, master games and friend games share one bottom bar (Options, Plan, Hint, Takeback, Back, Forward), one move list, one verdict card and one plan mode. See `CONTRACT.md` → "Playing screens" for the parts and the deliberate exceptions.
 
+In landscape, the board takes the available height beside a rail for coaching, clocks, moves and tools. In portrait, Coach appears below the board.
+
 ## Home (Shell)
 - The first screen a visitor sees: calm, one clear action, real board positions as the only pictures. Weights 400–600, one accent colour, hairlines instead of cards, no cartoon art, badges or coloured icon tiles.
 - Header: wordmark, theme switch, profile, settings. Greeting and date; on a first visit "Welcome to Chess Lab" and one line on what the app does.
-- **Next step** (the only raised card): the first unfinished step of the day on a real position, with one button. The day has four steps: lesson, daily puzzle, openings (due reviews or a first course), game (review the last one, or play). **Today** lists the other three with "n of 4 done".
-- **Progress**: puzzle rating with trend, playing strength, streak. **Recent games**: last four → review.
+- **Next step**: first unfinished step of the day. New players start with a lesson. Returning players start with Focus. The rest of the plan includes the daily puzzle, openings and a game or review.
+- **From your games**: a due position from a reviewed game. Solve it without help on two attempts at least 24 hours apart. A hint, demonstration or miss restarts that interval.
+- **Progress**: puzzle rating with trend, playing strength, streak, unaided solves and reviews in the last five workouts. **Recent games**: last four → review.
 - **Play / Practice / Study**: every tool as a plain row. **Coach's note** of the day with Listen and Next note.
 - Phone: one column, note last. From 1000px: plan on the left, progress, games and note on the right, tools in three columns below.
 
@@ -69,6 +72,7 @@ Bots, coach, drills, lesson exercises, puzzles, weakness trainer, openings pract
 
 ## Puzzles (Puzzles)
 - **Puzzles home** (`/puzzles`): rating card (big number, ±change today, sparkline), streak, solved today; mode tiles: Solve (rated), Puzzle Rush (3 min / 5 min / Survival with best scores), Themes / Custom, Daily Puzzle (with calendar of last 30 days), Review mistakes (count), Mate in 1/2/3/4/5 shortcuts, Openings puzzles, Stats.
+- **Focus** (`/puzzles/focus`): up to five positions. Start with due reviews, then try new examples at your level. Results count first attempts without help, not retries. The workout does not affect your rating.
 - **Solving view** (shared by all modes): header "White to move"/"Black to move" with a color dot, opponent's first move auto-played with animation after 500 ms, student plays; correct move → green check badge + sound and the reply auto-plays; puzzle complete → "Correct!" banner with rating change (+N in green), Next button, Analyse button (→ `/analysis?fen=&moves=`), themes revealed (chips), retry. Wrong move → verdict card with the engine's reason (it never names the answer), rating change (−N), Take back / Show better / Show why. Hint in three steps (rated: counts as failed), Plan, Takeback, Back and Forward as in a bot game. Timer per puzzle. Any checkmating move accepted.
 - **Rated**: Glicko-2 (`/js/glicko.js`, you own it) — puzzle rating vs puzzle's rating, RD floor 50; next puzzle from puzzledb near current rating excluding solved ids; store log/history/themes stats/failed queue/streak (one solved puzzle per day keeps the streak).
 - **Rush**: 3:00 or 5:00 countdown, or Survival (no clock, 3 strikes); strikes shown as ✕ marks; difficulty ramps from ~400 upward each solved puzzle (like chess.com); on wrong move immediately next puzzle; end screen: score, best, list of puzzles with ✓/✕ (tap → analysis); store bests & history.

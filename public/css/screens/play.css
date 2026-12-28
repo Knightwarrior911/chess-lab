@@ -785,107 +785,95 @@
 /* the landscape grids; phone.css tightens those.                */
 /* ============================================================ */
 
-/* Portrait tablet: board screens already self-limit their width to
-   min(100%, calc(100dvh - Npx)), so a tall-narrow iPad viewport (e.g.
-   768x1024) already yields a centred, non-overlapping board — no change
-   needed beyond #app no longer capping the column to 500px. The coach is
-   the exception: its dock grows with the text, so the board gives way below. */
-
-@media (min-width: 700px) and (min-height: 600px) and (orientation: portrait) {
-  /* The coach dock, tools, move list and bottom bar need about 470px around the board. */
-  .play-screen.is-coach .play-board-row { width: min(100%, calc(100dvh - 470px)); }
+/* In portrait the board comes first. Keep the remaining text scrollable
+   rather than letting longer explanations displace the pieces. */
+@media (orientation: portrait) {
+  .play-screen.is-coach > .screen-header { order: -3; }
+  .play-screen.is-coach > .play-goal { order: -2; }
+  .play-screen.is-coach > .play-main { order: -1; }
+  .play-board-row { padding-inline: 0; gap: 2px; }
+  .play-screen.is-coach > .play-bar { margin-top: auto; }
 }
 
+@media (min-width: 700px) and (orientation: portrait) {
+  .play-screen.is-coach .play-board-row,
+  .play-screen:not(.mp-screen) .play-board-row {
+    width: min(100%, calc(100dvh - 344px - env(safe-area-inset-top) - var(--safe-b)));
+  }
+  .play-screen.has-goal .play-board-row { width: min(100%, calc(100dvh - 395px - env(safe-area-inset-top) - var(--safe-b))); }
+  .play-screen .play-strip { min-height: 32px; padding: 4px 12px; }
+  .play-screen .play-strip-info { flex-direction: row; align-items: center; gap: 10px; }
+  .play-screen .play-strip-avatar { display: none; }
+  .play-screen .play-coach-dock { flex: 1; min-height: 0; max-height: none; }
+  .play-screen.is-coach .play-chat { flex-shrink: 0; }
+  .play-screen.is-coach:is(.planning, .demoing) .play-coach-dock { display: none; }
+}
+
+/* Landscape: the board owns the full height. A minimum rail keeps tools usable
+   on narrow tablets. Container height also accounts for embedded lesson games. */
 @media (orientation: landscape) and (min-width: 560px) {
-  /* ---- Play (bot game / Play with Coach): board column (left, sized by
-     available height) + scrolling panel column (right: banners, coach dock,
-     demo bar, chat/feedback, bottom bar). */
-  .play-screen {
+  .view-root, .lesson-game { container-type: size; }
+  .view-root {
+    --rail: clamp(288px, 31vw, 372px);
+    --board-room: calc(100cqh - var(--safe-b) - env(safe-area-inset-top) - 8px);
+    --board-col: min(var(--board-room), calc(100% - var(--rail)));
+    --study-col: min(calc(var(--board-room) - 58px), calc(100% - var(--rail)));
+  }
+  .play-screen, .an-screen {
     display: grid;
-    grid-template-columns: max(280px, min(56vw, calc(100dvh - 260px))) minmax(0, 1fr);
-    grid-template-rows: auto auto auto auto 1fr auto;
-    height: 100%;
-    overflow: hidden;
+    grid-template-columns: var(--board-col) minmax(0, 1fr);
+    grid-template-rows: repeat(5, auto) minmax(0, 1fr) repeat(3, auto);
   }
-  .play-screen.is-coach { grid-template-columns: max(280px, min(56vw, calc(100dvh - 230px))) minmax(0, 1fr); }
-  .play-screen > .screen-header { grid-column: 1 / -1; grid-row: 1; }
-  .play-screen > .play-goal { grid-column: 2; grid-row: 2; }
-  .play-screen > .play-coach-dock { grid-column: 2; grid-row: 3; max-height: none; }
-  .play-screen > .play-demo-bar { grid-column: 2; grid-row: 4; margin: 6px 10px 0; max-width: calc(100% - 20px); }
-  .play-screen > .play-main {
+  :is(.play-screen, .an-screen):has(.play-eval-bar:not([hidden])) {
+    grid-template-columns: min(calc(var(--board-room) + 20px), calc(100% - var(--rail))) minmax(0, 1fr);
+  }
+  :is(.play-screen, .an-screen) > .play-main { display: contents; }
+  :is(.play-screen, .an-screen) > .screen-header { grid-column: 2; grid-row: 1; }
+  :is(.play-screen, .an-screen) > .play-main > .play-board-row {
     grid-column: 1;
-    grid-row: 2 / 7;
+    grid-row: 1 / -1;
     width: 100%;
-    align-self: start;
-    justify-self: center;
+    min-width: 0;
+    align-self: center;
+    margin: env(safe-area-inset-top) 0 var(--safe-b);
+    padding-top: 0;
   }
-  .play-screen > .play-main .play-board-row { width: 100%; }
-  .play-screen > .play-chat, .play-screen > .play-chat-coach, .play-screen > .play-plan-banner {
+  .play-screen > .play-main > .player-strip { grid-column: 2; grid-row: 2; border-bottom: 1px solid var(--line); }
+  .play-screen > .play-main > .play-board-row ~ .player-strip { grid-row: 8; }
+  .play-screen > .play-goal, .mp-screen > .mp-wait-panel, .cam-screen > .cam-dock { grid-column: 2; grid-row: 3; }
+  .mp-screen > .mp-offer-banner { grid-column: 2; grid-row: 4; margin: 0; }
+  .cam-screen .cam-preview { height: clamp(64px, 18dvh, 170px); }
+  .play-screen > .play-coach-dock { grid-column: 2; grid-row: 4; max-height: 40dvh; }
+  .play-screen > .play-demo-bar { grid-column: 2; grid-row: 5; margin: 6px 10px 0; max-width: calc(100% - 20px); }
+  .play-screen > :is(.play-chat, .play-plan-banner, .play-feedback) {
     grid-column: 2;
-    grid-row: 5;
+    grid-row: 6;
     min-height: 0;
     overflow-y: auto;
   }
   .play-plan-banner { align-self: start; }
-  .play-screen > .play-bar { grid-column: 2; grid-row: 6; }
-
-  /* ---- Play a Friend (multiplayer): same board column; move list, offer
-     banners, wait panel and game-over panel join the scrolling side column. */
-  .mp-screen {
-    grid-template-columns: max(280px, min(56vw, calc(100dvh - 230px))) minmax(0, 1fr);
-    grid-template-rows: auto auto auto auto auto 1fr auto;
-  }
-  .mp-screen > .mp-wait-panel { grid-column: 2; grid-row: 2; }
-  .mp-screen > .mp-offer-banner { grid-column: 2; grid-row: 3; margin: 0; }
-  .mp-screen > .play-main { grid-column: 1; grid-row: 2 / 8; width: 100%; align-self: start; justify-self: center; }
-  .mp-screen > .play-main .play-board-row { width: 100%; }
-  .mp-screen > .move-list { grid-column: 2; grid-row: 5; }
-  .mp-screen > .play-feedback, .mp-screen > .play-plan-banner { grid-column: 2; grid-row: 6; min-height: 0; overflow-y: auto; margin: 0; }
-  .mp-screen > .play-bar { grid-column: 2; grid-row: 7; }
-  .cam-screen > .cam-dock { grid-column: 2; grid-row: 2; }
-  .cam-screen .cam-preview { height: clamp(64px, 18dvh, 170px); }
-
-  /* ---- Analysis Lab: no player strips, just board + move list on the left. */
-  .an-screen {
-    display: grid;
-    grid-template-columns: max(280px, min(56vw, calc(100dvh - 160px))) minmax(0, 1fr);
-    grid-template-rows: auto auto auto auto 1fr auto;
-    height: 100%;
-    overflow: hidden;
-  }
-  .an-screen > .screen-header { grid-column: 1 / -1; grid-row: 1; }
+  .play-screen > .play-main > .play-moves, .mp-screen > .move-list { grid-column: 2; grid-row: 7; }
+  .play-screen > .play-bar { grid-column: 2; grid-row: 9; }
+  .an-screen { grid-template-rows: repeat(4, auto) minmax(0, 1fr) repeat(2, auto); }
   .an-screen > .play-demo-bar { grid-column: 2; grid-row: 2; margin: 6px 10px 0; max-width: calc(100% - 20px); }
   .an-screen > .an-verdict { grid-column: 2; grid-row: 3; margin: 6px 10px 0; max-width: calc(100% - 20px); }
   .an-screen > .an-tabs { grid-column: 2; grid-row: 4; }
   .an-screen > .an-panel { grid-column: 2; grid-row: 5; }
-  .an-screen > .play-bar { grid-column: 2; grid-row: 6; }
-  .an-screen > .play-main {
-    grid-column: 1;
-    grid-row: 2 / 7;
-    width: 100%;
-    align-self: start;
-    justify-self: center;
-  }
-  .an-screen > .play-main .play-board-row { width: 100%; }
+  .an-screen > .play-main > .play-moves { grid-column: 2; grid-row: 6; }
+  .an-screen > .play-bar { grid-column: 2; grid-row: 7; }
 
-  /* ---- Game Review step-through: mini graph, move list and mode banner stay
-     with the board (rv-step-main already bundles them); the coach panel and
-     bottom bar form the scrolling side column. */
+  /* Review has its own header above the grid. */
   .rv-step {
     display: grid;
-    grid-template-columns: max(280px, min(56vw, calc(100dvh - 220px))) minmax(0, 1fr);
-    grid-template-rows: 1fr auto;
-    height: 100%;
+    grid-template-columns: var(--study-col) minmax(0, 1fr);
+    grid-template-rows: auto auto auto minmax(0, 1fr) auto;
     overflow: hidden;
   }
-  .rv-step > .rv-step-main {
-    grid-column: 1;
-    grid-row: 1 / 3;
-    width: 100%;
-    align-self: start;
-    justify-self: center;
-  }
-  .rv-step > .rv-step-main .play-board-row { width: 100%; }
-  .rv-step > .rv-step-panel, .rv-step > .play-plan-banner { grid-column: 2; grid-row: 1; min-height: 0; }
-  .rv-step > .play-bar { grid-column: 2; grid-row: 2; }
+  .rv-step > .rv-step-main { display: contents; }
+  .rv-step-main > .rv-mini-graph { grid-column: 2; grid-row: 1; }
+  .rv-step-main > .move-list { grid-column: 2; grid-row: 2; }
+  .rv-step-main > .rv-mode-banner { grid-column: 2; grid-row: 3; }
+  .rv-step-main > .play-board-row { grid-column: 1; grid-row: 1 / -1; width: 100%; min-width: 0; align-self: center; }
+  .rv-step > .rv-step-panel, .rv-step > .play-plan-banner { grid-column: 2; grid-row: 4; min-height: 0; }
+  .rv-step > .play-bar { grid-column: 2; grid-row: 5; }
 }

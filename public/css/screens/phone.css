@@ -37,11 +37,12 @@
 /* ================================================================ upright */
 @media (max-width: 699.98px) and (orientation: portrait) {
   /* ---- Play with Coach: the dock keeps one height, so the board never moves under your finger. */
-  .play-screen.is-coach { --coach-dock: clamp(136px, calc(100dvh - 100vw - 224px - env(safe-area-inset-top) - var(--safe-b)), 216px); }
-  .play-screen.is-coach .play-coach-dock { height: var(--coach-dock); max-height: none; padding: 6px 10px; overflow: hidden; }
+  .play-screen.is-coach .play-coach-dock { flex: 1; min-height: 0; max-height: none; padding: 6px 10px; overflow: hidden; }
+  .play-screen.is-coach:is(.planning, .demoing) .play-coach-dock { display: none; }
   .play-screen.is-coach .play-board-row {
-    width: min(100%, calc(100dvh - 223px - var(--coach-dock) - env(safe-area-inset-top) - var(--safe-b)));
+    width: min(100%, calc(100dvh - 334px - env(safe-area-inset-top) - var(--safe-b)));
   }
+  .play-screen.is-coach .play-chat { flex-shrink: 0; }
   .play-coach-dock .play-bubble-row { height: 100%; gap: 8px; align-items: stretch; }
   .play-coach-dock .play-bubble-avatar .avatar { width: 30px !important; height: 30px !important; }
   .play-coach-dock .play-bubble { display: flex; flex-direction: column; padding: 6px 10px; }
@@ -101,8 +102,6 @@
     box-shadow: none;
     padding-left: env(safe-area-inset-left);
     padding-right: env(safe-area-inset-right);
-    --full: calc(100dvh - 4px - var(--safe-b));
-    --below-header: calc(100dvh - 50px - var(--safe-b));
   }
   .screen-header { padding: 4px 10px; min-height: 44px; }
   .screen-body { width: 100%; max-width: 760px; margin-left: auto; margin-right: auto; }
@@ -115,24 +114,8 @@
   .play-bar-btn { padding: 4px 1px; }
 
   /* ---- Game, coach, friend, analysis: board and its eval bar on the left. */
-  .play-screen, .play-screen.is-coach, .mp-screen {
-    grid-template-columns: calc(var(--full) + 18px) minmax(0, 1fr);
-    grid-template-rows: repeat(5, auto) minmax(0, 1fr) repeat(3, auto);
-  }
-  .mp-screen { grid-template-columns: var(--full) minmax(0, 1fr); }
-  .cam-screen { grid-template-columns: calc(var(--full) + 18px) minmax(0, 1fr); }
-  .play-screen > .play-main, .an-screen > .play-main { display: contents; }
-  .play-screen > .screen-header, .an-screen > .screen-header, .pz-screen > .screen-header, .wk-train-screen > .screen-header { grid-column: 2; grid-row: 1; }
-  .play-screen > .play-main > .play-board-row, .an-screen > .play-main > .play-board-row {
-    grid-column: 1;
-    grid-row: 1 / -1;
-    align-self: start;
-    width: 100%;
-    min-width: 0;
-    margin: 2px 0 0;
-  }
-  .play-screen > .play-main > .player-strip { grid-column: 2; grid-row: 2; min-height: 28px; height: auto; padding: 2px 12px; }
-  .play-screen > .play-main > .play-board-row ~ .player-strip { grid-row: 8; }
+  .view-root { --study-col: min(calc(var(--board-room) - 44px), calc(100% - var(--rail))); }
+  .play-screen > .play-main > .player-strip { min-height: 28px; height: auto; padding: 2px 12px; }
   .play-screen > .play-main .play-strip-avatar { display: none; }
   .play-screen > .play-main .play-strip-info { flex-direction: row; align-items: center; gap: 8px; }
   .play-screen > .play-main .player-strip-captured { margin-top: 0; }
@@ -142,55 +125,25 @@
   .play-coach-dock .play-bubble:has(.play-bubble-kind) .coach-meta-name { visibility: hidden; }
   .play-coach-dock .play-bubble-kind { position: absolute; top: 9px; left: 11px; margin: 0; }
   .play-coach-dock .play-bubble-actions .btn { min-width: 0; padding: 7px 2px; font-size: 11.5px; }
-  .play-screen > .play-demo-bar { grid-row: 5; }
-  .play-screen > .play-chat, .play-screen > .play-chat-coach { grid-row: 6; padding-top: 6px; }
-  .play-screen > .play-plan-banner { grid-row: 6; margin: 4px 10px; padding: 8px 10px; gap: 6px; }
-  .lesson-game { --full: calc(100dvh - 84px - var(--safe-b)); }
-  .play-screen > .play-main > .play-moves { grid-column: 2; grid-row: 7; min-height: 32px; margin: 0; padding: 3px 8px; }
-  .play-screen > .play-bar { grid-row: 9; }
+  .play-screen > .play-chat { padding-top: 6px; }
+  .play-screen > .play-plan-banner { margin: 4px 10px; padding: 8px 10px; gap: 6px; }
+  .play-main > .play-moves { min-height: 32px; margin: 0; padding: 3px 8px; }
   .play-coach-tools { flex-wrap: nowrap; gap: 6px; }
   .play-tool { flex: 1 1 auto; justify-content: center; padding: 6px 4px; font-size: 12.5px; white-space: nowrap; }
   .play-tool .icon { display: none; }
 
-  .mp-screen > .mp-wait-panel { grid-row: 3; }
-  .mp-screen > .mp-offer-banner { grid-row: 4; }
-  .cam-screen > .cam-dock { grid-row: 3; padding: 2px 12px; }
+  .cam-screen > .cam-dock { padding: 2px 12px; }
   .cam-screen .cam-preview { height: 48px; }
-  .mp-screen > .play-feedback { grid-row: 6; }
-  .mp-screen > .move-list { grid-row: 7; }
-
-  .an-screen {
-    grid-template-columns: calc(var(--full) + 18px) minmax(0, 1fr);
-    grid-template-rows: repeat(4, auto) minmax(0, 1fr) repeat(2, auto);
-  }
-  .an-screen > .play-main > .play-moves { grid-column: 2; grid-row: 6; min-height: 32px; margin: 0; padding: 3px 8px; }
-  .an-screen > .play-bar { grid-row: 7; }
 
   /* ---- Puzzles and the weakness drill */
-  .pz-screen { grid-template-columns: var(--full) minmax(0, 1fr); }
-  .pz-screen > .pz-board { grid-row: 1 / -1; margin: 2px 0 0; }
   .pz-top { min-height: 36px; padding: 4px 14px; }
   .pz-status { padding: 6px 14px; }
   .pz-controls { padding: 4px 12px; }
 
-  .wk-train-screen { grid-template-columns: var(--full) minmax(0, 1fr); grid-template-rows: repeat(3, auto) minmax(0, 1fr) repeat(3, auto); }
-  .wk-train-screen > .wk-board-wrap { grid-row: 1 / -1; padding: 2px 0 0; }
   .wk-train-screen > .wk-checklist-bar { display: none; }
 
   /* ---- Screens whose header sits above the grid: review, lessons, masters, openings. */
-  .rv-step {
-    grid-template-columns: calc(var(--below-header) + 18px) minmax(0, 1fr);
-    grid-template-rows: auto minmax(0, 1fr) auto;
-  }
-  .rv-step > .rv-step-main { display: contents; }
-  .rv-step > .rv-step-main > * { grid-column: 2; grid-row: 1; }
   .rv-step > .rv-step-main > .rv-mini-graph { display: none; }
-  .rv-step > .rv-step-main > .play-board-row { grid-column: 1; grid-row: 1 / -1; width: 100%; min-width: 0; margin: 0; align-self: start; }
-  .rv-step > .rv-step-panel, .rv-step > .play-plan-banner { grid-row: 2; }
-  .rv-step > .play-bar { grid-row: 3; }
-
-  .lesson-stage, .screen-body.op-play, .screen-body.op-explorer { grid-template-columns: var(--below-header) minmax(0, 1fr); }
-  .masters-play:has(> .play-bar) .lesson-stage { grid-template-columns: calc(var(--below-header) - 42px) minmax(0, 1fr); }
   .lesson-board { min-width: 0; }
   .op-board-wrap { min-width: 0; }
   .op-controls { padding: 3px 8px calc(3px + var(--safe-b)); }
