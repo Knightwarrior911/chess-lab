@@ -9,14 +9,12 @@ import { sound } from '/js/sound.js';
 const SQ = 0.055;           // FIDE tournament 55 mm square
 const BOARD_SPAN = SQ * 8;  // 0.440 m playing field
 const HALF_BOARD = BOARD_SPAN / 2;
-const FRAME_W = 0.018;      // coordinate band outside the playing field
-const FRAME_OUT = BOARD_SPAN + FRAME_W * 2; // 0.476 m coord-label plane width
+const FRAME_OUT = BOARD_SPAN + 0.036; // plain frame used when the cabinet model is missing
 // Tallest piece (King) apex height, read from staunton.glb's K_wood bounding box — keeps
 // far-rank pieces (both armies) clear of the top/bottom edge at every camera angle.
 const KING_APEX_H = 0.1063;
-// Where the "a-h"/"1-8" glyphs actually land beyond the board edge (see makeCoordTexture's
-// margin*0.44 placement below) — the point that must stay on-screen for legible coordinates.
-const LABEL_RADIUS = HALF_BOARD + FRAME_W * 0.56;
+const VIEW_EDGE = HALF_BOARD + 0.002; // the playing field and a hairline of frame fill the view
+const COORD_CELL = SQ * 0.27; // one "a-h"/"1-8" label, inside the corner of its edge square
 
 const PROMO_ORDER = ['q', 'n', 'r', 'b'];
 
@@ -30,12 +28,11 @@ let _sharedMats = null;
 let _tileGeos = null;
 const _rendererPool = []; // up to 2 warm WebGLRenderer + PMREM slots (live board + Plan Mode)
 
-// Long lens keeps the far rank readable. Aim slightly beyond the centre to
-// balance the far pieces' height against the near edge's foreshortening.
+// Long lens keeps the far rank readable.
 export const CAMERA_PRESETS = {
-  low:    { polar: 0.62, fov: 7, lookZ: -0.014, aspectH: 1.0 },
-  seated: { polar: 0.44, fov: 7, lookZ: -0.006, aspectH: 1.0 },
-  top:    { polar: 0.16, fov: 7, lookZ: -0.001, aspectH: 1.0 },
+  low:    { polar: 0.62, fov: 7, aspectH: 1.0 },
+  seated: { polar: 0.44, fov: 7, aspectH: 1.0 },
+  top:    { polar: 0.16, fov: 7, aspectH: 1.0 },
 };
 
 export function board3DAspectFor(angle = 'seated') {
@@ -424,52 +421,53 @@ function makeContactAOTexture(THREE) {
   return tex;
 }
 
+/** 4x4 label atlas: cells 0-7 are ranks from the far row down, cells 8-15 are files from the left. */
 function makeCoordTexture(THREE, orientation = 'white') {
-  // 1024px keeps "a-h"/"1-8" legible even on the slimmer FRAME_W inlay band.
-  const w = 1024, h = 1024;
+  const cell = 128;
   const c = document.createElement('canvas');
-  c.width = w;
-  c.height = h;
+  c.width = c.height = cell * 4;
   const ctx = c.getContext('2d');
-  ctx.clearRect(0, 0, w, h);
+  ctx.font = `800 ${Math.round(cell * 0.88)}px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
 
-  const pxPerM = w / FRAME_OUT;
-  const playPx = BOARD_SPAN * pxPerM;
-  const margin = (w - playPx) / 2;
-  const sqPx = playPx / 8;
-
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.font = `600 ${Math.round(margin * 0.71)}px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
-
-  const files = orientation === 'white'
-    ? ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h']
-    : ['h', 'g', 'f', 'e', 'd', 'c', 'b', 'a'];
-  const ranks = orientation === 'white'
-    ? ['8', '7', '6', '5', '4', '3', '2', '1']
-    : ['1', '2', '3', '4', '5', '6', '7', '8'];
-
-  const drawLabel = (ch, x, y) => {
-    ctx.fillStyle = 'rgba(14, 7, 2, 0.68)';
-    ctx.fillText(ch, x + 0.8, y + 1.1);
-    ctx.fillStyle = '#ffe6b5';
-    ctx.fillText(ch, x, y);
-  };
-
-  for (let i = 0; i < 8; i++) {
-    const fx = margin + (i + 0.5) * sqPx;
-    drawLabel(files[i], fx, w - margin * 0.44);
-    drawLabel(files[i], fx, margin * 0.44);
-
-    const ry = margin + (i + 0.5) * sqPx;
-    drawLabel(ranks[i], margin * 0.44, ry);
-    drawLabel(ranks[i], w - margin * 0.44, ry);
+  const labels = orientation === 'white' ? '87654321abcdefgh' : '12345678hgfedcba';
+  for (let i = 0; i < 16; i++) {
+    // Far-left square is light; the near-left square is dark.
+    const onLight = i < 8 ? i % 2 === 0 : i % 2 === 1;
+    ctx.fillStyle = onLight ? '#5a3219' : '#f6e3bd';
+    ctx.textAlign = i < 8 ? 'left' : 'right';
+    ctx.fillText(labels[i], (i % 4 + (i < 8 ? 0.08 : 0.92)) * cell, (Math.floor(i / 4) + 0.77) * cell);
   }
 
   const tex = new THREE.CanvasTexture(c);
   tex.encoding = THREE.sRGBEncoding;
   tex.anisotropy = 4;
   return tex;
+}
+
+/**
+ * One quad per label: ranks bottom-left in the left column, files bottom-right in the near row.
+ * 2D puts ranks top-left, but a standing piece leans up the screen and hides that corner.
+ */
+function makeCoordGeometry(THREE) {
+  const pos = [], uv = [], idx = [];
+  const inset = SQ * 0.02;
+  for (let i = 0; i < 16; i++) {
+    const k = i % 8;
+    const x0 = i < 8 ? -HALF_BOARD + inset : -HALF_BOARD + (k + 1) * SQ - inset - COORD_CELL;
+    const y0 = -HALF_BOARD + (i < 8 ? 7 - k : 0) * SQ + inset;
+    const x1 = x0 + COORD_CELL, y1 = y0 + COORD_CELL;
+    const u0 = (i % 4) / 4, v1 = 1 - Math.floor(i / 4) / 4;
+    const u1 = u0 + 0.25, v0 = v1 - 0.25;
+    pos.push(x0, y0, 0, x1, y0, 0, x1, y1, 0, x0, y1, 0);
+    uv.push(u0, v0, u1, v0, u1, v1, u0, v1);
+    const o = i * 4;
+    idx.push(o, o + 1, o + 2, o, o + 2, o + 3);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx);
+  return g;
 }
 
 function buildStudioEnv(THREE, renderer) {
@@ -617,7 +615,7 @@ function getMergedTileGeos(THREE) {
     aoGeo: new THREE.PlaneGeometry(SQ * 0.98, SQ * 0.98),
     tableGeo: new THREE.PlaneGeometry(3.2, 3.2),
     bedGeo: new THREE.PlaneGeometry(BOARD_SPAN + 0.001, BOARD_SPAN + 0.001),
-    coordGeo: new THREE.PlaneGeometry(FRAME_OUT, FRAME_OUT),
+    coordGeo: makeCoordGeometry(THREE),
   };
   base.dispose();
   return _tileGeos;
@@ -783,6 +781,7 @@ function acquireRendererSlot(THREE, w, hPx, cabinet = null) {
     map: tex.coordTexWhite,
     transparent: true,
     depthWrite: false,
+    toneMapped: false,
     polygonOffset: true,
     polygonOffsetFactor: -4,
     polygonOffsetUnits: -4,
@@ -790,6 +789,9 @@ function acquireRendererSlot(THREE, w, hPx, cabinet = null) {
   const coordMesh = new THREE.Mesh(geos.coordGeo, coordMat);
   coordMesh.rotation.x = -Math.PI / 2;
   coordMesh.position.y = 0.0021;
+  // Labels stay readable over square highlights; arrows still pass over the labels.
+  coordMesh.renderOrder = 1;
+  arrowsGroup.renderOrder = 1;
   boardGroup.add(coordMesh);
 
   return { renderer, envMap, scene, camera, keyLight, hemi, rim, boardGroup, coordMesh, marksGroup, dotsGroup, arrowsGroup, piecesGroup };
@@ -1001,6 +1003,7 @@ export class Board3D {
     this._coordTexWhite = tex.coordTexWhite;
     this._coordTexBlack = tex.coordTexBlack;
     if (this._coordMesh) {
+      this._coordMesh.visible = this.owner.showCoords;
       this._coordMesh.material.map = this.owner.orientation === 'white' ? this._coordTexWhite : this._coordTexBlack;
       this._coordMesh.material.needsUpdate = true;
     }
@@ -1033,19 +1036,25 @@ export class Board3D {
     const vFovRad = (this.camera.fov * Math.PI) / 180;
     const tanV = Math.tan(vFovRad / 2);
     const tanH = tanV * aspect;
-    const lookY = 0.006 * sinP;
-    const lookZ = preset.lookZ;
 
-    // Distance required to fit each extremity in the camera frustum. The
-    // tallest point is over a square centre, not over the cabinet edge.
-    const depth = lookY * cosP + lookZ * sinP;
-    const centre = lookZ * cosP - lookY * sinP;
+    // Extremities in view space: height on screen (up) and closeness to the camera (near).
+    // The tallest point is a far-rank crown over its square centre; the lowest is the near edge.
     const crownZ = -HALF_BOARD + SQ / 2 - 0.008;
+    const topUp = KING_APEX_H * sinP - crownZ * cosP;
+    const topNear = KING_APEX_H * cosP + crownZ * sinP;
+    const botUp = VIEW_EDGE * cosP;
+    const botNear = VIEW_EDGE * sinP;
+    // Closest camera that fits the width of the near edge and the full height.
     const dist = Math.max(
-      LABEL_RADIUS / (0.966 * tanH) + HALF_BOARD * sinP,
-      (KING_APEX_H * sinP - crownZ * cosP + centre) / (0.96 * tanV) + KING_APEX_H * cosP + crownZ * sinP,
-      (LABEL_RADIUS * cosP - centre) / (0.963 * tanV) + LABEL_RADIUS * sinP,
-    ) - depth;
+      VIEW_EDGE / (0.99 * tanH) + botNear,
+      ((topUp + botUp) / (0.985 * tanV) + topNear + botNear) / 2,
+    );
+    // Aim so that the space above the crowns equals the space below the near edge.
+    const dTop = dist - topNear;
+    const dBot = dist - botNear;
+    const aim = (topUp * dBot - botUp * dTop) / (dTop + dBot);
+    const lookY = aim * sinP;
+    const lookZ = -aim * cosP;
 
     this.camera.position.set(0, cosP * dist + lookY, sinP * dist + lookZ);
     this.camera.lookAt(0, lookY, lookZ);
