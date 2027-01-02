@@ -176,9 +176,20 @@ function puzzleStartFen(p) {
 
 // ------------------------------------------------------- persistence ---
 
-/** Record a first-attempt result in log / theme stats / streak / failed queue. */
+/** Record a first-attempt result in log / theme stats / streak / failed queue (preserving full attempt context). */
 function recordAttempt(p, { ok, t, mode, ratingAfter, themes = true, failedQueue = true }) {
-  const entry = { ms: Date.now(), ok, r: Math.round(ratingAfter ?? curRating().r), t: Math.round(t || 0), mode, pr: p.rating };
+  const entry = {
+    ms: Date.now(),
+    ok,
+    r: Math.round(ratingAfter ?? curRating().r),
+    t: Math.round(t || 0),
+    mode,
+    pr: p.rating,
+    themes: Array.isArray(p.themes) ? p.themes.slice(0, 12) : [],
+    fen: p.fen || null,
+    moves: Array.isArray(p.moves) ? p.moves.join(' ') : null,
+    opening: p.opening || null,
+  };
   store.update('puzzles.log', (log) => { const l = log || {}; l[p.id] = entry; return l; });
   if (themes && p.themes?.length) {
     store.update('puzzles.themes', (th) => {
@@ -451,6 +462,7 @@ class Solver {
     this.cfg = cfg;
     this.timers = new Set();
     this.disposed = false;
+    this.paused = false;
     this.phase = 'loading'; // loading | intro | play | reply | wrong | solution | done | over | empty
     this.wrong = null; // {fen, last, mv, fenAfter, ev}
     const s = store.get('settings') || {};
@@ -625,8 +637,15 @@ class Solver {
   }
 
   syncInteractive() {
-    const mine = this.phase === 'play' && this.trail?.live !== false;
+    const mine = !this.paused && this.phase === 'play' && this.trail?.live !== false;
     this.board.setInteractive(mine ? (this.userColor === 'w' ? 'white' : 'black') : 'none');
+  }
+
+  setPaused(on) {
+    this.paused = !!on;
+    if (this.tStart) this.tStart = Date.now() - this.elapsed * 1000;
+    this.el.classList.toggle('is-paused', this.paused);
+    this.syncInteractive();
   }
 
   applyMove(uci, kind = null) {
@@ -657,8 +676,8 @@ class Solver {
       this.tStart = Date.now() - this.elapsed * 1000;
       clearInterval(this.tick);
       this.tick = setInterval(() => {
-        // Thinking in plan mode does not count.
-        if (this.plan?.active) { this.tStart = Date.now() - this.elapsed * 1000; return; }
+        // Thinking in plan mode or while paused does not count.
+        if (this.plan?.active || this.paused) { this.tStart = Date.now() - this.elapsed * 1000; return; }
         this.elapsed = (Date.now() - this.tStart) / 1000;
         this.timerEl.lastChild.textContent = fmtTime(this.elapsed);
       }, 250);
@@ -1177,7 +1196,11 @@ function renderRush(root, params) {
     root.replaceChildren();
     let score = 0;
     let strikes = 0;
-    let endAt = 0;
+    let remainingMs = M.ms;
+    let clockStarted = false;
+    let lastTickAt = 0;
+    let paused = false;
+    let confirmingQuit = false;
     let ended = false;
     const results = [];
     const clockEl = h('span', { class: 'pz-rush-clock' }, M.ms ? fmtTime(M.ms / 1000) : 'Survival');
@@ -1189,6 +1212,11 @@ function renderRush(root, params) {
       h('span', { class: 'spacer' }), scoreEl, h('span', { class: 'spacer' }),
       h('span', { class: 'pz-strikes' }, strikeEls));
     const topWrap = h('div', { class: 'pz-topbar' }, top, tiles);
+    const updateClockUI = () => {
+      if (!M.ms) return;
+      clockEl.textContent = paused ? `${fmtTime(Math.ceil(remainingMs / 1000))} (paused)` : fmtTime(Math.ceil(remainingMs / 1000));
+      clockEl.classList.toggle('low', remainingMs < 10000);
+    };
     const end = (why) => {
       if (ended) return;
       ended = true;
@@ -1204,18 +1232,50 @@ function renderRush(root, params) {
     solver = new Solver(root, {
       title: `Rush · ${M.short}`, rush: true, topBar: topWrap, source: rushSource(),
       onBack: async () => {
+        if (ended || confirmingQuit) return;
+        confirmingQuit = true;
+        if (clockStarted && M.ms && !paused) {
+          const now = Date.now();
+          remainingMs = Math.max(0, remainingMs - (now - lastTickAt));
+          lastTickAt = now;
+        }
+        paused = true;
+        solver?.setPaused(true);
+        updateClockUI();
+        const timeNote = M.ms
+          ? `Clock paused at ${fmtTime(Math.ceil(remainingMs / 1000))} (board hidden while paused; current score: ${score}). `
+          : `Current score: ${score}. `;
+        const quit = await confirmDialog(
+          `${timeNote}Quit this run? Your current score will not be saved.`,
+          { title: 'Quit Puzzle Rush?', ok: 'Quit run', cancel: 'Keep going' },
+        );
+        confirmingQuit = false;
         if (ended) return;
-        if (await confirmDialog('Quit this run? Your score will not be saved.', { ok: 'Quit', cancel: 'Keep going' })) navigate('/puzzles');
+        if (quit) {
+          ended = true;
+          clearInterval(clock);
+          solver?.dispose();
+          solver = null;
+          navigate('/puzzles');
+          return;
+        }
+        lastTickAt = Date.now();
+        paused = false;
+        solver?.setPaused(false);
+        updateClockUI();
       },
       onStart: () => {
-        if (!endAt && M.ms) {
-          endAt = Date.now() + M.ms;
+        if (!clockStarted && M.ms) {
+          clockStarted = true;
+          lastTickAt = Date.now();
           clock = setInterval(() => {
-            const left = Math.max(0, endAt - Date.now());
-            clockEl.textContent = fmtTime(Math.ceil(left / 1000));
-            clockEl.classList.toggle('low', left < 10000);
-            if (left <= 0) end('time');
-          }, 200);
+            if (paused || ended) { lastTickAt = Date.now(); return; }
+            const now = Date.now();
+            remainingMs = Math.max(0, remainingMs - (now - lastTickAt));
+            lastTickAt = now;
+            updateClockUI();
+            if (remainingMs <= 0) end('time');
+          }, 120);
         }
       },
       onResult: (p, { ok, t }) => {
@@ -1281,7 +1341,7 @@ async function renderThemes(root, params, query) {
     return h('a', { class: 'pz-theme-tile', href: href({ theme: t.key }) },
       h('div', { class: 'pz-theme-name' }, t.name),
       h('div', { class: 'pz-theme-desc' }, t.description),
-      h('div', { class: 'pz-theme-foot' }, a ? h('span', { class: 'pz-acc' }, `${pct(s, a)}% · ${a} tried`) : h('span', { class: 'muted' }, `${t.count.toLocaleString()} puzzles`)));
+      h('div', { class: 'pz-theme-foot' }, a ? h('span', { class: 'pz-acc' }, `${pct(s, a)}% (${s}/${a}${a < 5 ? ' · prov.' : ''})`) : h('span', { class: 'muted' }, `${t.count.toLocaleString()} puzzles`)));
   }
 
   function draw() {
@@ -1653,17 +1713,41 @@ async function renderStats(root) {
   };
   drawChart();
 
+  const MIN_STAT_SAMPLE = 5;
   const themeStats = Object.entries(p.themes || {}).filter(([, [a]]) => a > 0);
   const themeBox = h('div', { class: 'card pz-bars' });
   let sort = 'weak';
   const drawThemes = () => {
     const rows = themeStats.slice().sort((x, y) => {
-      const ax = x[1][1] / x[1][0];
-      const ay = y[1][1] / y[1][0];
-      return sort === 'weak' ? ax - ay || y[1][0] - x[1][0] : sort === 'strong' ? ay - ax || y[1][0] - x[1][0] : y[1][0] - x[1][0];
+      const [axN, axS] = x[1];
+      const [ayN, ayS] = y[1];
+      const ax = axS / axN;
+      const ay = ayS / ayN;
+      if (sort === 'weak') {
+        // Keep confirmed samples (>=5 attempts) ahead of provisional low-data rows.
+        const xConf = axN >= MIN_STAT_SAMPLE ? 0 : 1;
+        const yConf = ayN >= MIN_STAT_SAMPLE ? 0 : 1;
+        return xConf - yConf || ax - ay || ayN - axN;
+      }
+      if (sort === 'strong') {
+        const xConf = axN >= MIN_STAT_SAMPLE ? 0 : 1;
+        const yConf = ayN >= MIN_STAT_SAMPLE ? 0 : 1;
+        return xConf - yConf || ay - ax || ayN - axN;
+      }
+      return ayN - axN;
     }).slice(0, 25);
-    themeBox.replaceChildren(...(rows.length ? rows.map(([k, [a, s]]) => barRow(themeInfo(man, k).name, s, a, `${pct(s, a)}% · ${a}`, () => navigate(buildPath('/puzzles/custom', { theme: k })), pct(s, a) < 50 ? 'low' : pct(s, a) < 75 ? 'mid' : ''))
-      : [h('div', { class: 'muted pz-empty-line' }, 'Theme accuracy appears after a few puzzles.')]));
+    themeBox.replaceChildren(...(rows.length ? rows.map(([k, [a, s]]) => {
+      const isProv = a < MIN_STAT_SAMPLE;
+      const tone = isProv ? '' : pct(s, a) < 50 ? 'low' : pct(s, a) < 75 ? 'mid' : '';
+      return barRow(
+        `${themeInfo(man, k).name}${isProv ? ' (prov.)' : ''}`,
+        s,
+        a,
+        `${pct(s, a)}% · ${s}/${a}`,
+        () => navigate(buildPath('/puzzles/custom', { theme: k })),
+        tone,
+      );
+    }) : [h('div', { class: 'muted pz-empty-line' }, 'Theme accuracy appears after a few puzzles.')]));
   };
   drawThemes();
 
@@ -1674,7 +1758,7 @@ async function renderStats(root) {
     modes[m][0]++;
     if (x.ok) modes[m][1]++;
   }
-  const modeNames = { rated: 'Rated', custom: 'Themes & custom', practice: 'Lesson practice', daily: 'Daily', rush: 'Puzzle Rush' };
+  const modeNames = { rated: 'Rated', custom: 'Themes & custom', practice: 'Lesson practice', daily: 'Daily', rush: 'Puzzle Rush', focus: 'Focus workout', weakness: 'Weakness Lab' };
   const maxMode = Math.max(1, ...Object.values(modes).map((v) => v[0]));
 
   const bins = {};
@@ -1682,28 +1766,30 @@ async function renderStats(root) {
   const hardest = okList.reduce((m, x) => Math.max(m, x.pr || 0), 0);
 
   const rushHist = (p.rushHistory || []).slice(-10).reverse();
-  const weakest = themeStats.filter(([, [a]]) => a >= 3).sort((x, y) => x[1][1] / x[1][0] - y[1][1] / y[1][0]).slice(0, 3).map(([k]) => k);
+  const weakest = themeStats.filter(([, [a]]) => a >= MIN_STAT_SAMPLE).sort((x, y) => x[1][1] / x[1][0] - y[1][1] / y[1][0]).slice(0, 3).map(([k]) => k);
+  const ratedProv = hist.length < 10 || Math.round(rating.rd) >= 110;
 
   body.append(
     h('div', { class: 'stat-grid' },
-      statTile('Rating', String(Math.round(rating.r)), `\u00b1${Math.round(rating.rd)} · peak ${peak}`),
-      statTile('Solved', String(okList.length), `${pct(okList.length, log.length)}% of ${log.length} tried`),
-      statTile('Average time', log.length ? fmtTime(avgT || allAvgT) : '—', okList.length ? 'per solved puzzle' : 'per puzzle'),
+      statTile('Rating', hist.length ? String(Math.round(rating.r)) : '800', `\u00b1${Math.round(rating.rd)} RD · ${hist.length} rated (all-time)${ratedProv ? ' · Provisional' : ''} · peak ${peak}`),
+      statTile('Solved', `${okList.length} / ${log.length}`, log.length ? `${pct(okList.length, log.length)}% (${okList.length} of ${log.length} · all-time${log.length < 10 ? ' · prov.' : ''})` : '0 attempted · all-time'),
+      statTile('Average time', log.length ? fmtTime(avgT || allAvgT) : '—', okList.length ? `${okList.length} solved (all-time)` : `${log.length} tried`),
       statTile('Streak', String(streakNow()), `best ${p.streak?.best || 0} day${(p.streak?.best || 0) === 1 ? '' : 's'}`)),
     h('div', { class: 'section-title' }, 'Rating history'),
     segmented([{ value: '30', label: '30 days' }, { value: '90', label: '90 days' }, { value: 'all', label: 'All' }], range, (v) => { range = v; drawChart(); }),
     chartBox,
-    h('div', { class: 'section-title' }, 'Accuracy by theme'),
+    h('div', { class: 'section-title' }, 'Accuracy by theme · All-time'),
+    h('div', { class: 'pz-sub', style: { marginBottom: '6px' } }, `Shows solved/attempted first tries. Themes with fewer than ${MIN_STAT_SAMPLE} attempts are marked provisional.`),
     segmented([{ value: 'weak', label: 'Weakest' }, { value: 'strong', label: 'Strongest' }, { value: 'most', label: 'Most played' }], sort, (v) => { sort = v; drawThemes(); }),
     themeBox,
     weakest.length ? h('a', { class: 'btn btn-secondary btn-block pz-weak-btn', href: '#/coach/weaknesses' }, icon('target', 18), h('span', 'Open Weakness Lab')) : null,
-    h('div', { class: 'section-title' }, 'Puzzle Rush'),
+    h('div', { class: 'section-title' }, 'Puzzle Rush · All-time'),
     h('div', { class: 'stat-grid pz-grid-3' }, Object.entries(RUSH).map(([k, m]) => statTile(m.short, String(p.rush?.[k] || 0), 'best'))),
     rushHist.length ? h('div', { class: 'list pz-rush-hist' }, rushHist.map(([ms, m, sc]) => h('div', { class: 'list-item' },
       h('div', { class: 'pz-list-main' }, h('div', { class: 'list-item-title' }, `${RUSH[m]?.label || m}`), h('div', { class: 'list-item-sub' }, new Date(ms).toLocaleDateString())),
       h('b', String(sc))))) : null,
-    h('div', { class: 'section-title' }, 'By mode'),
-    h('div', { class: 'card pz-bars' }, Object.keys(modes).length ? Object.entries(modes).map(([m, [a, s]]) => barRow(modeNames[m] || m, a, maxMode, `${a} · ${pct(s, a)}%`)) : h('div', { class: 'muted pz-empty-line' }, 'No puzzles yet.')),
+    h('div', { class: 'section-title' }, 'By mode · All-time'),
+    h('div', { class: 'card pz-bars' }, Object.keys(modes).length ? Object.entries(modes).map(([m, [a, s]]) => barRow(modeNames[m] || m, a, maxMode, `${s}/${a} (${pct(s, a)}%)`)) : h('div', { class: 'muted pz-empty-line' }, 'No puzzles yet.')),
     h('div', { class: 'section-title' }, 'Ratings of solved puzzles'),
     h('div', { class: 'card' }, histogram(bins), hardest ? h('div', { class: 'pz-sub pz-chart-foot' }, `Hardest solved: ${hardest}`) : null),
   );

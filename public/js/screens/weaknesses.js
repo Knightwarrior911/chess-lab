@@ -6,7 +6,7 @@
 import { Chess } from '/js/vendor/chess.js';
 import { Board, START_FEN } from '/js/board.js';
 import {
-  h, icon, avatar, badge, toast, segmented,
+  h, icon, avatar, badge, toast, segmented, sheet,
   CLASSIFICATIONS, formatCoachText, coachVoicePill,
 } from '/js/ui.js';
 import { store } from '/js/store.js';
@@ -19,6 +19,7 @@ import { hints as explainHints, explainMove } from '/js/explain.js';
 import { motifs as detectMotifs, readLine } from '/js/tactics.js';
 import * as db from '/js/puzzledb.js';
 import { getJSON, estimateStrength } from '/js/screens/home.js';
+import { openPuzzleAttemptsSheet } from '/js/screens/me.js';
 import {
   boardSettings, engineQueue, evaluateWith, plyOfFen, splitUci, colorCode, budget,
 } from '/js/screens/game.js';
@@ -160,6 +161,8 @@ const META_THEMES = new Set(['short', 'long', 'veryLong', 'oneMove', 'opening', 
 
 const DIFF_OFFSETS = { easier: -150, normal: 0, harder: 200 };
 const DIFF_LABELS = { easier: 'Easier', normal: 'My Level', harder: 'Challenge' };
+export const MIN_WEAKNESS_PUZZLE_ATTEMPTS = 5;
+export const MIN_WEAKNESS_GAME_SLIPS = 2;
 
 function normalizeCatId(id) {
   if (!id) return 'hanging';
@@ -379,8 +382,13 @@ function unreviewedGames() {
 
 function labStatsFor(key) {
   const s = (store.get('coach.weaknessStats') || {})[key];
-  if (!s || !s.tried) return { tried: 0, solved: 0, pct: null };
-  return { tried: s.tried, solved: s.solved || 0, pct: Math.round(((s.solved || 0) / s.tried) * 100) };
+  if (!s || !s.tried) return { tried: 0, solved: 0, pct: null, provisional: false };
+  return {
+    tried: s.tried,
+    solved: s.solved || 0,
+    pct: Math.round(((s.solved || 0) / s.tried) * 100),
+    provisional: s.tried < MIN_WEAKNESS_PUZZLE_ATTEMPTS,
+  };
 }
 
 function puzzleTheme(tag) {
@@ -389,13 +397,45 @@ function puzzleTheme(tag) {
   return tag;
 }
 
-function buildDiagnostics(man) {
+/** Unique puzzle attempt records enriched with theme tags where stored in log, saved pack, or lab log. */
+function taggedPuzzleAttempts() {
+  const p = store.get('puzzles') || {};
+  const log = p.log || {};
+  const saved = p.saved || {};
+  const labLog = store.get('coach.weaknessLog') || [];
+  const byId = new Map();
+  for (const [id, entry] of Object.entries(log)) {
+    const themes = Array.isArray(entry?.themes) && entry.themes.length
+      ? entry.themes
+      : (saved[id]?.[3] ? String(saved[id][3]).split(' ').filter(Boolean) : []);
+    byId.set(id, { id, ...entry, themes });
+  }
+  for (const item of Array.isArray(labLog) ? labLog : []) {
+    if (!item?.id) continue;
+    const prev = byId.get(item.id);
+    if (!prev) {
+      byId.set(item.id, { ...item, themes: Array.isArray(item.themes) ? item.themes : [] });
+    } else if ((!prev.themes || !prev.themes.length) && Array.isArray(item.themes) && item.themes.length) {
+      byId.set(item.id, { ...prev, themes: item.themes });
+    }
+  }
+  return [...byId.values()];
+}
+
+export function buildDiagnostics(man) {
   refreshOldDiagnoses();
   const mistakes = allMistakes();
   const themeStats = store.get('puzzles.themes') || {};
   const games = store.get('games') || [];
+  const scannedGamesMap = store.get('coach.scannedGames') || {};
+  const reviewedGamesCount = games.filter((g) => g.review || scannedGamesMap[g.id]).length;
   const validThemes = new Set((man?.themes || []).map((t) => t.key));
   const themeMap = Object.fromEntries((man?.themes || []).map((t) => [t.key, t]));
+
+  const puzzleEntries = taggedPuzzleAttempts();
+  const taggedEntries = puzzleEntries.filter((e) => e.themes?.length > 0);
+  const totalPuzzles = puzzleEntries.length;
+  const solvedPuzzles = puzzleEntries.filter((e) => e.ok).length;
 
   // Count how many times each concrete motif/theme showed up in your actual games
   const gameMotifCounts = new Map();
@@ -421,8 +461,9 @@ function buildDiagnostics(man) {
     }
   }
 
-  // Build recurring blindspots radar: combines game motif counts + weak puzzle themes + trouble openings
+  // Build recurring blindspots radar: requires stated minimum puzzle sample (>=5) unless backed by a reviewed game slip.
   const blindspots = [];
+  const provisionalThemes = [];
   const candidateThemeKeys = new Set([
     ...gameMotifCounts.keys(),
     ...Object.keys(themeStats).filter((k) => !META_THEMES.has(k) && validThemes.has(k)),
@@ -434,28 +475,52 @@ function buildDiagnostics(man) {
     const pStat = themeStats[key];
     const pAttempts = Array.isArray(pStat) ? pStat[0] : 0;
     const pSolved = Array.isArray(pStat) ? pStat[1] : 0;
-    const pAcc = pAttempts >= 2 ? Math.round((pSolved / pAttempts) * 100) : null;
-    if (gCount === 0 && (pAcc == null || pAcc >= 78)) continue;
+    const pAcc = pAttempts > 0 ? Math.round((pSolved / pAttempts) * 100) : null;
+    const hasEnoughPuzzles = pAttempts >= MIN_WEAKNESS_PUZZLE_ATTEMPTS;
 
     const sit = SIT_BY_KEY[key];
     const cat = sit ? CAT_BY_ID[sit.catId] : (WEAKNESS_CATEGORIES.find((c) => c.puzzleThemes.includes(key)) || WEAKNESS_CATEGORIES[2]);
+    const title = sit?.title || themeMap[key]?.name || key;
+
+    if (gCount === 0 && !hasEnoughPuzzles) {
+      if (pAttempts > 0 && pSolved < pAttempts) {
+        provisionalThemes.push({
+          key,
+          title,
+          catId: cat.id,
+          pAttempts,
+          pSolved,
+          pAcc,
+        });
+      }
+      continue;
+    }
+    if (gCount === 0 && (pAcc == null || pAcc >= 78)) continue;
+
     const lab = labStatsFor(`theme:${key}`);
-    const score = gCount * 22 + (pAcc != null ? Math.max(0, 82 - pAcc) * 0.9 : 0) - (lab.pct != null && lab.tried >= 4 && lab.pct >= 80 ? 18 : 0);
+    const confirmed = gCount >= MIN_WEAKNESS_GAME_SLIPS || hasEnoughPuzzles;
+    const score = gCount * 22 + (hasEnoughPuzzles && pAcc != null ? Math.max(0, 82 - pAcc) * 0.9 : 0) - (lab.pct != null && !lab.provisional && lab.pct >= 80 ? 18 : 0);
     if (score <= 0) continue;
 
     const evidence = [];
-    if (gCount > 0) evidence.push(`${gCount}× in your games`);
-    if (pAcc != null) evidence.push(`${pAcc}% puzzle accuracy`);
+    if (gCount > 0) evidence.push(`${gCount}× in ${Math.max(1, reviewedGamesCount)} reviewed game${reviewedGamesCount === 1 ? '' : 's'}`);
+    if (pAttempts > 0) evidence.push(`${pSolved}/${pAttempts} puzzles (${pAcc}%, all-time${!hasEnoughPuzzles ? ', prov.' : ''})`);
+    if (!confirmed) evidence.push(`Provisional (need ≥${MIN_WEAKNESS_GAME_SLIPS} slips or ≥${MIN_WEAKNESS_PUZZLE_ATTEMPTS} puzzles)`);
+
     blindspots.push({
       kind: 'theme',
       id: `theme:${key}`,
       key,
-      title: sit?.title || themeMap[key]?.name || key,
+      title,
       cue: sit?.cue || themeMap[key]?.description || cat.goal,
       catId: cat.id,
       icon: cat.icon,
       gCount,
+      pAttempts,
+      pSolved,
       pAcc,
+      confirmed,
+      provisional: !confirmed,
       lab,
       evidence: evidence.join(' · '),
       score,
@@ -465,6 +530,7 @@ function buildDiagnostics(man) {
   // Add trouble openings matched to real opening puzzle shards
   for (const op of gameOpeningCounts.values()) {
     const lab = labStatsFor(`opening:${op.slug}`);
+    const confirmed = op.count >= MIN_WEAKNESS_GAME_SLIPS;
     blindspots.push({
       kind: 'opening',
       id: `opening:${op.slug}`,
@@ -474,75 +540,128 @@ function buildDiagnostics(man) {
       catId: 'opening',
       icon: 'book',
       gCount: op.count,
+      pAttempts: 0,
+      pSolved: 0,
       pAcc: null,
+      confirmed,
+      provisional: !confirmed,
       lab,
-      evidence: `${op.count} early slip${op.count === 1 ? '' : 's'} in your games`,
-      score: op.count * 20 - (lab.pct != null && lab.tried >= 4 && lab.pct >= 80 ? 15 : 0),
+      evidence: `${op.count} early slip${op.count === 1 ? '' : 's'} in ${Math.max(1, reviewedGamesCount)} reviewed game${reviewedGamesCount === 1 ? '' : 's'} (all-time)${!confirmed ? ` · Provisional (<${MIN_WEAKNESS_GAME_SLIPS} slips)` : ''}`,
+      score: op.count * 20 - (lab.pct != null && !lab.provisional && lab.pct >= 80 ? 15 : 0),
     });
   }
-  blindspots.sort((a, b) => b.score - a.score);
+  blindspots.sort((a, b) => Number(b.confirmed) - Number(a.confirmed) || b.score - a.score);
+  provisionalThemes.sort((a, b) => (a.pAcc ?? 100) - (b.pAcc ?? 100) || b.pAttempts - a.pAttempts);
 
-  // Rank the 7 core skill areas
+  // Rank the 7 core skill areas using unique puzzle counts (never double-counting overlapping theme tags on one puzzle!)
   const categories = WEAKNESS_CATEGORIES.map((cat) => {
     const catMistakes = mistakes.filter((m) => m.category === cat.id);
-    let pAttempts = 0;
-    let pSolved = 0;
+    const catThemeSet = new Set(cat.puzzleThemes.filter((tk) => validThemes.has(tk)));
     const subThemes = [];
+    let maxSingleThemeAtt = 0;
+    let maxSingleThemeSol = 0;
+
     for (const tk of cat.puzzleThemes) {
       if (!validThemes.has(tk)) continue;
       const v = themeStats[tk];
       const gCnt = gameMotifCounts.get(tk) || 0;
       const att = Array.isArray(v) ? v[0] : 0;
       const sol = Array.isArray(v) ? v[1] : 0;
-      if (att > 0) { pAttempts += att; pSolved += sol; }
+      if (att > maxSingleThemeAtt) {
+        maxSingleThemeAtt = att;
+        maxSingleThemeSol = sol;
+      }
+      const acc = att > 0 ? Math.round((sol / att) * 100) : null;
+      const enough = att >= MIN_WEAKNESS_PUZZLE_ATTEMPTS;
       subThemes.push({
         key: tk,
         gCnt,
-        acc: att >= 2 ? Math.round((sol / att) * 100) : null,
-        priority: gCnt * 18 + (att >= 2 ? Math.max(0, 80 - Math.round((sol / att) * 100)) : 0),
+        att,
+        sol,
+        acc,
+        provisional: att > 0 && !enough,
+        priority: gCnt * 18 + (enough && acc != null ? Math.max(0, 80 - acc) : 0),
       });
     }
     subThemes.sort((a, b) => b.priority - a.priority);
-    const pAcc = pAttempts >= 2 ? Math.round((pSolved / pAttempts) * 100) : null;
+
+    let pAttempts = 0;
+    let pSolved = 0;
+    if (taggedEntries.length > 0) {
+      const catEntries = taggedEntries.filter((e) => e.themes.some((t) => catThemeSet.has(t)));
+      pAttempts = catEntries.length;
+      pSolved = catEntries.filter((e) => e.ok).length;
+    } else if (maxSingleThemeAtt > 0) {
+      // Legacy theme-only fallback: use single largest sub-theme (never sum overlapping tags), capped by total logged puzzles if present.
+      pAttempts = totalPuzzles > 0 ? Math.min(totalPuzzles, maxSingleThemeAtt) : maxSingleThemeAtt;
+      pSolved = Math.min(pAttempts, maxSingleThemeSol);
+    }
+
+    const pAcc = pAttempts > 0 ? Math.round((pSolved / pAttempts) * 100) : null;
     const lab = labStatsFor(`cat:${cat.id}`);
-    const priority = catMistakes.length * 14 + (pAcc != null ? Math.max(0, 80 - pAcc) * 0.75 : 0);
+    const confident = catMistakes.length >= MIN_WEAKNESS_GAME_SLIPS || pAttempts >= MIN_WEAKNESS_PUZZLE_ATTEMPTS;
+    const provisional = !confident && (catMistakes.length > 0 || pAttempts > 0);
+    const priority = confident
+      ? catMistakes.length * 14 + (pAttempts >= MIN_WEAKNESS_PUZZLE_ATTEMPTS && pAcc != null ? Math.max(0, 80 - pAcc) * 0.75 : 0)
+      : 0;
+
     return {
       ...cat,
       gameSlips: catMistakes.length,
       pAttempts,
       pSolved,
       pAcc,
+      confident,
+      provisional,
       lab,
       subThemes,
       priority,
     };
   });
 
-  const ranked = categories.slice().sort((a, b) => b.priority - a.priority);
-  const topFocus = ranked.filter((c) => c.priority > 0).slice(0, 3);
-  const totalPuzzles = Object.keys(store.get('puzzles.log') || {}).length;
+  const ranked = categories.slice().sort((a, b) => b.priority - a.priority || b.gameSlips - a.gameSlips);
+  const topFocus = ranked.filter((c) => c.confident && c.priority > 0).slice(0, 3);
+  const confirmedBlindspots = blindspots.filter((b) => b.confirmed);
   const unreviewed = unreviewedGames();
 
-  // Coach plain-language diagnosis — strictly focused on patterns & fresh similar situations!
   let briefing;
-  if (blindspots.length) {
-    const topNames = blindspots.slice(0, 2).map((b) => b.title);
+  if (confirmedBlindspots.length) {
+    const topNames = confirmedBlindspots.slice(0, 2).map((b) => b.title);
     const pair = topNames.length === 2 ? `${topNames[0]} and ${topNames[1]}` : topNames[0];
     const srcParts = [];
-    if (mistakes.length) srcParts.push(`patterns across ${new Set(mistakes.map((m) => m.gameId)).size} game${new Set(mistakes.map((m) => m.gameId)).size === 1 ? '' : 's'}`);
-    if (totalPuzzles) srcParts.push(`${totalPuzzles} puzzles`);
+    if (mistakes.length) srcParts.push(`${mistakes.length} slip${mistakes.length === 1 ? '' : 's'} across ${Math.max(1, reviewedGamesCount)} reviewed game${reviewedGamesCount === 1 ? '' : 's'}`);
+    if (totalPuzzles) srcParts.push(`${solvedPuzzles}/${totalPuzzles} puzzles (all-time)`);
     const src = srcParts.length ? `From ${srcParts.join(' and ')}, your` : 'Your';
-    briefing = `${src} biggest recurring blindspots are ${pair}. Instead of replaying old games, I'll throw fresh, similar situations at you so these patterns become second nature.`;
+    briefing = `${src} confirmed recurring blindspots are ${pair}. I'll drill you on fresh, similar situations so these patterns become second nature.`;
   } else if (topFocus.length) {
     const names = topFocus.slice(0, 2).map((c) => c.short).join(' and ');
-    briefing = `Your quickest gains right now are in ${names}. Pick any skill area or situation below and I'll drill you on fresh, game-like positions at your level.`;
+    briefing = `From your all-time sample (${solvedPuzzles}/${totalPuzzles} puzzles${mistakes.length ? `, ${mistakes.length} game slips` : ''}), your clearest focus areas are ${names}. Pick an area below to drill fresh situations at your level.`;
+  } else if (totalPuzzles > 0 || mistakes.length > 0) {
+    const sampleBits = [];
+    if (totalPuzzles > 0) sampleBits.push(`${solvedPuzzles}/${totalPuzzles} puzzle${totalPuzzles === 1 ? '' : 's'} solved`);
+    if (mistakes.length > 0) sampleBits.push(`${mistakes.length} slip in ${Math.max(1, reviewedGamesCount)} reviewed game${reviewedGamesCount === 1 ? '' : 's'}`);
+    briefing = `Early data so far (${sampleBits.join(', ')} · all-time) — more data is needed before diagnosing weaknesses (requires ≥${MIN_WEAKNESS_PUZZLE_ATTEMPTS} attempts in a theme or ≥${MIN_WEAKNESS_GAME_SLIPS} game slips). Pick any skill area below for guided practice, or inspect your attempts so far.`;
   } else if (games.length >= 1) {
-    briefing = `You have ${games.length} game${games.length === 1 ? '' : 's'} ready to scan for recurring patterns! Tap Scan patterns so I can tailor fresh training situations to the exact spots that trip you up — or jump into any area below right away.`;
+    briefing = `You have ${games.length} game${games.length === 1 ? '' : 's'} ready to scan for recurring patterns! Tap Scan patterns so I can check your moves — or jump into any skill area below right away.`;
   } else {
-    briefing = "Welcome to your Weakness Lab! As you play games and puzzles, I'll detect the exact patterns that trip you up and build fresh, similar situations to fix them. Pick any skill area or situation below to start training!";
+    briefing = `Welcome to Weakness Lab! Confident weakness labels appear once you have at least ${MIN_WEAKNESS_PUZZLE_ATTEMPTS} attempts in a theme or ${MIN_WEAKNESS_GAME_SLIPS} slips in reviewed games. Pick any skill area below to start guided training!`;
   }
 
-  return { categories, ranked, topFocus, blindspots, mistakes, games, unreviewed, briefing };
+  return {
+    categories,
+    ranked,
+    topFocus,
+    blindspots,
+    confirmedBlindspots,
+    provisionalThemes,
+    mistakes,
+    games,
+    reviewedGamesCount,
+    totalPuzzles,
+    solvedPuzzles,
+    unreviewed,
+    briefing,
+  };
 }
 
 // ------------------------------------------------------------------ Hub screen
@@ -636,10 +755,50 @@ async function renderWeaknessesHub(root, params, query) {
 
   function masteryBar(lab) {
     if (!lab || lab.pct == null) return null;
+    const tone = lab.provisional ? 'mid' : (lab.pct >= 75 ? 'good' : lab.pct >= 50 ? 'mid' : 'low');
     return h('div', { class: 'wk-mastery-wrap' },
       h('div', { class: 'wk-mastery-bar' },
-        h('div', { class: `wk-mastery-fill ${lab.pct >= 75 ? 'good' : lab.pct >= 50 ? 'mid' : 'low'}`, style: { width: `${Math.max(8, lab.pct)}%` } })),
-      h('span', { class: 'wk-mastery-lbl' }, `${lab.pct}% (${lab.solved}/${lab.tried})`));
+        h('div', { class: `wk-mastery-fill ${tone}`, style: { width: `${Math.max(8, lab.pct)}%` } })),
+      h('span', { class: 'wk-mastery-lbl' }, `Lab ${lab.solved}/${lab.tried} (${lab.pct}%${lab.provisional ? ' · prov.' : ''})`));
+  }
+
+  function openContributingSheet(diag) {
+    const slips = diag.mistakes || [];
+    const bodyNodes = [
+      h('div', { class: 'muted', style: { fontSize: '13px', lineHeight: '1.42' } },
+        `Window: All-time · ${diag.reviewedGamesCount} reviewed game${diag.reviewedGamesCount === 1 ? '' : 's'} (${slips.length} recorded slip${slips.length === 1 ? '' : 's'}) · ${diag.solvedPuzzles}/${diag.totalPuzzles} puzzles solved. Confident weakness diagnosis requires ≥${MIN_WEAKNESS_PUZZLE_ATTEMPTS} puzzle attempts in a theme or ≥${MIN_WEAKNESS_GAME_SLIPS} game slips.`),
+    ];
+    if (slips.length) {
+      bodyNodes.push(
+        h('div', { class: 'section-title', style: { marginTop: '6px' } }, `Reviewed game slips (${slips.length})`),
+        h('div', { class: 'list' }, slips.slice(0, 40).map((m) => {
+          const dateStr = m.gameDate ? new Date(m.gameDate).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : '';
+          return h('div', { class: 'list-item', style: { gap: '8px' } },
+            h('div', { style: { flex: 1, minWidth: 0 } },
+              h('div', { class: 'list-item-title' }, `Move ${m.moveNum} vs ${m.oppName} · played ${m.playedSan}`),
+              h('div', { class: 'list-item-sub' }, [CLASSIFICATIONS[m.kind]?.label || m.kind, `best ${m.bestSan}`, dateStr].filter(Boolean).join(' · '))),
+            m.gameId ? h('button', {
+              class: 'btn btn-secondary btn-sm',
+              type: 'button',
+              onclick: () => { sh.close(); navigate(buildPath('/review', { game: m.gameId })); },
+            }, 'Review') : null,
+            h('button', {
+              class: 'btn btn-primary btn-sm',
+              type: 'button',
+              onclick: () => { sh.close(); navigate(buildPath('/coach/weaknesses/train', { mistake: m.id })); },
+            }, 'Retest'));
+        })),
+      );
+    }
+    bodyNodes.push(
+      h('div', { class: 'section-title', style: { marginTop: '6px' } }, `Puzzle attempts (${diag.solvedPuzzles}/${diag.totalPuzzles})`),
+      h('button', {
+        class: 'btn btn-secondary btn-block',
+        type: 'button',
+        onclick: () => { sh.close(); openPuzzleAttemptsSheet({ title: 'Contributing puzzle attempts (all-time)' }); },
+      }, icon('puzzle', 17), `Inspect all ${diag.totalPuzzles} puzzle attempts`),
+    );
+    const sh = sheet({ title: 'Contributing attempts', body: h('div', { class: 'stack' }, bodyNodes) });
   }
 
   function draw() {
@@ -665,8 +824,8 @@ async function renderWeaknessesHub(root, params, query) {
         draw();
       }));
 
-    const focusLabel = diag.blindspots.length
-      ? `Train Similar Situations (${diag.blindspots.slice(0, 2).map((b) => b.title.split(' ')[0]).join(' & ')})`
+    const focusLabel = diag.confirmedBlindspots.length
+      ? `Train Similar Situations (${diag.confirmedBlindspots.slice(0, 2).map((b) => b.title.split(' ')[0]).join(' & ')})`
       : diag.topFocus.length
         ? `Train Similar Situations (${diag.topFocus.slice(0, 2).map((c) => c.short).join(' & ')})`
         : 'Start Guided Situation Drill';
@@ -691,6 +850,25 @@ async function renderWeaknessesHub(root, params, query) {
       }, icon('target', 19), h('span', focusLabel)),
       scanStrip);
 
+    const totalRecords = diag.mistakes.length + diag.totalPuzzles;
+    const sampleCard = h('div', { class: 'card wk-sample-card' },
+      h('div', { class: 'wk-sample-main' },
+        h('div', { class: 'wk-sample-title' }, `Sample & period · All-time`),
+        h('div', { class: 'wk-sample-sub' },
+          `${diag.reviewedGamesCount} reviewed game${diag.reviewedGamesCount === 1 ? '' : 's'} (${diag.mistakes.length} slip${diag.mistakes.length === 1 ? '' : 's'}) · ${diag.solvedPuzzles}/${diag.totalPuzzles} puzzles solved · Minimum for confident diagnosis: ≥${MIN_WEAKNESS_PUZZLE_ATTEMPTS} puzzle attempts or ≥${MIN_WEAKNESS_GAME_SLIPS} game slips.`)),
+      totalRecords > 0 ? h('button', {
+        class: 'btn btn-secondary btn-sm',
+        type: 'button',
+        onclick: () => openContributingSheet(diag),
+      }, `Inspect (${totalRecords})`) : null);
+
+    const provisionalNote = (!diag.blindspots.length && diag.provisionalThemes.length)
+      ? h('div', { class: 'card wk-provisional-card' },
+          h('div', { class: 'list-item-title' }, `Early signals · Provisional (more data needed)`),
+          h('div', { class: 'list-item-sub' },
+            `${diag.provisionalThemes.slice(0, 3).map((t) => `${t.title}: ${t.pSolved}/${t.pAttempts} (${t.pAcc}%)`).join(' · ')} — all-time. Need ≥${MIN_WEAKNESS_PUZZLE_ATTEMPTS} attempts before diagnosing a weakness.`))
+      : null;
+
     // 2. Your Recurring Blindspots (Pattern Radar -> Fresh similar situations!)
     const radarSection = diag.blindspots.length ? [
       h('div', { class: 'section-title' }, 'Your recurring blindspots'),
@@ -701,7 +879,7 @@ async function renderWeaknessesHub(root, params, query) {
           : { theme: b.key, diff })),
       },
       h('div', { class: 'wk-radar-top' },
-        h('span', { class: 'wk-cat-icon priority' }, icon(b.icon, 18)),
+        h('span', { class: `wk-cat-icon${b.confirmed ? ' priority' : ''}` }, icon(b.icon, 18)),
         h('div', { class: 'wk-cat-main' },
           h('div', { class: 'wk-cat-title' }, b.title),
           h('div', { class: 'wk-radar-ev' }, b.evidence)),
@@ -713,10 +891,11 @@ async function renderWeaknessesHub(root, params, query) {
     // 3. 7 Core Skill Areas (Train similar situations by area)
     const catCards = diag.ranked.map((c) => {
       const meta = [];
-      if (c.gameSlips) meta.push(`${c.gameSlips} pattern hit${c.gameSlips === 1 ? '' : 's'} in games`);
-      if (c.pAcc != null) meta.push(`${c.pAcc}% puzzle acc`);
+      if (c.gameSlips) meta.push(`${c.gameSlips} slip${c.gameSlips === 1 ? '' : 's'} in ${Math.max(1, diag.reviewedGamesCount)} game${diag.reviewedGamesCount === 1 ? '' : 's'}`);
+      if (c.pAttempts > 0) meta.push(`Puzzles: ${c.pSolved}/${c.pAttempts} (${c.pAcc}%, all-time)`);
       if (c.lab?.tried) meta.push(`Lab: ${c.lab.solved}/${c.lab.tried}`);
-      if (!meta.length) meta.push('Fresh guided situations');
+      if (c.provisional) meta.push(`Provisional (need ≥${MIN_WEAKNESS_PUZZLE_ATTEMPTS} puzzles or ≥${MIN_WEAKNESS_GAME_SLIPS} slips)`);
+      if (!meta.length) meta.push('No attempts yet · Fresh guided situations');
       const isTop = diag.topFocus.some((t) => t.id === c.id);
       return h('button', {
         class: `card wk-cat-card${isTop ? ' priority' : ''}`,
@@ -726,7 +905,8 @@ async function renderWeaknessesHub(root, params, query) {
       h('div', { class: 'wk-cat-main' },
         h('div', { class: 'wk-cat-head' },
           h('span', { class: 'wk-cat-title' }, c.title),
-          isTop ? h('span', { class: 'wk-priority-pill' }, 'Focus') : null),
+          isTop ? h('span', { class: 'wk-priority-pill' }, 'Focus') : null,
+          c.provisional ? h('span', { class: 'pill', style: { fontSize: '10.5px', padding: '1px 7px' } }, 'Provisional') : null),
         h('div', { class: 'wk-cat-goal' }, c.goal),
         h('div', { class: 'wk-cat-meta' }, meta.join(' · ')),
         masteryBar(c.lab)),
@@ -757,7 +937,18 @@ async function renderWeaknessesHub(root, params, query) {
       const cat = CAT_BY_ID[s.catId] || WEAKNESS_CATEGORIES[0];
       const lab = labStatsFor(`theme:${s.key}`);
       const pStat = (store.get('puzzles.themes') || {})[s.key];
-      const pAcc = Array.isArray(pStat) && pStat[0] >= 2 ? Math.round((pStat[1] / pStat[0]) * 100) : null;
+      const pAtt = Array.isArray(pStat) ? pStat[0] : 0;
+      const pSol = Array.isArray(pStat) ? pStat[1] : 0;
+      const pAcc = pAtt > 0 ? Math.round((pSol / pAtt) * 100) : null;
+      let statBadge = null;
+      if (lab.tried > 0) {
+        const cls = lab.provisional ? '' : (lab.pct < 55 ? 'low' : lab.pct < 80 ? 'mid' : 'good');
+        statBadge = h('span', { class: `wk-acc-badge ${cls}` }, lab.provisional ? `Prov. ${lab.solved}/${lab.tried}` : `${lab.pct}% (${lab.solved}/${lab.tried})`);
+      } else if (pAtt > 0) {
+        const prov = pAtt < MIN_WEAKNESS_PUZZLE_ATTEMPTS;
+        const cls = prov ? '' : (pAcc < 55 ? 'low' : pAcc < 80 ? 'mid' : 'good');
+        statBadge = h('span', { class: `wk-acc-badge ${cls}` }, prov ? `Prov. ${pSol}/${pAtt}` : `${pAcc}% (${pSol}/${pAtt})`);
+      }
       return h('button', {
         class: 'list-item wk-theme-row',
         onclick: () => navigate(buildPath('/coach/weaknesses/train', { theme: s.key, diff })),
@@ -766,11 +957,7 @@ async function renderWeaknessesHub(root, params, query) {
       h('div', { class: 'wk-cat-main' },
         h('div', { class: 'list-item-title' }, s.title),
         h('div', { class: 'list-item-sub' }, s.cue)),
-      lab.pct != null
-        ? h('span', { class: `wk-acc-badge ${lab.pct < 55 ? 'low' : lab.pct < 80 ? 'mid' : 'good'}` }, `${lab.pct}%`)
-        : pAcc != null
-          ? h('span', { class: `wk-acc-badge ${pAcc < 55 ? 'low' : pAcc < 80 ? 'mid' : 'good'}` }, `${pAcc}%`)
-          : null,
+      statBadge,
       h('span', { class: 'list-item-chevron' }, icon('chevron', 16)));
     }));
 
@@ -784,8 +971,10 @@ async function renderWeaknessesHub(root, params, query) {
 
     content.replaceChildren(
       hero,
+      sampleCard,
+      ...(provisionalNote ? [provisionalNote] : []),
       ...radarSection,
-      h('div', { class: 'section-title' }, 'Skill areas'),
+      h('div', { class: 'section-title' }, 'Skill areas · All-time'),
       h('div', { class: 'wk-cat-list' }, catCards),
       h('div', { class: 'section-title' }, 'Train specific situations'),
       sitFilterBar,
@@ -1453,13 +1642,38 @@ async function renderTrainer(root, params, query = {}) {
 
   function recordPuzzleThemeResult(pz, ok) {
     if (!pz?.id) return;
+    const now = Date.now();
+    const themes = Array.isArray(pz.themes) ? pz.themes.slice(0, 12) : [];
+    const movesStr = Array.isArray(pz.moves) ? pz.moves.join(' ') : null;
     store.update('puzzles.themes', (th) => {
       const m = { ...(th || {}) };
-      for (const k of pz.themes || []) {
+      for (const k of themes) {
         const [a, s] = m[k] || [0, 0];
         m[k] = [a + 1, s + (ok ? 1 : 0)];
       }
       return m;
+    });
+    if (!store.get('puzzles.log')?.[pz.id]) {
+      store.update('puzzles.log', (log) => ({
+        ...(log || {}),
+        [pz.id]: {
+          ms: now,
+          ok,
+          r: Math.round(store.get('puzzles.rating.r') || 800),
+          t: 0,
+          mode: 'weakness',
+          pr: pz.rating,
+          themes,
+          fen: pz.fen || null,
+          moves: movesStr,
+          opening: pz.opening || null,
+        },
+      }));
+    }
+    store.update('coach.weaknessLog', (arr) => {
+      const list = Array.isArray(arr) ? arr.slice() : [];
+      list.push({ id: pz.id, ms: now, ok, mode: 'weakness', pr: pz.rating, themes, fen: pz.fen || null, moves: movesStr });
+      return list.length > 300 ? list.slice(-300) : list;
     });
   }
 

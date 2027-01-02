@@ -370,6 +370,21 @@ async function render(root, params, query) {
     }
 
     const mistakes = (src.moves || []).filter((m, i) => (i % 2 === (startFen.split(' ')[1] === me ? 0 : 1)) && RETRYABLE.has(m.kind));
+    if (mistakes.length) {
+      const topSlip = mistakes.slice().sort((a, b) => (b.wpLoss || 0) - (a.wpLoss || 0))[0];
+      const slipPly = topSlip?.ply || (src.moves.indexOf(topSlip) + 1);
+      const mistakeId = `${game.id}:${slipPly}`;
+      body.append(h('a', {
+        class: 'card rv-practice-cta tap',
+        href: `#${buildPath('/coach/weaknesses/train', { mistake: mistakeId })}`,
+        style: { display: 'flex', alignItems: 'center', gap: '12px' },
+      },
+      h('span', { class: 'wk-cat-icon priority' }, icon('target', 19)),
+      h('div', { style: { flex: 1, minWidth: 0 } },
+        h('div', { class: 'list-item-title' }, 'Practice similar positions'),
+        h('div', { class: 'list-item-sub' }, `Retest move ${moveLabel(startFen, slipPly).num} (${topSlip.san}) & drill fresh positions with spaced recall`)),
+      h('span', { class: 'list-item-chevron' }, icon('chevron', 18))));
+    }
     const startBtn = h('button', { class: 'btn btn-primary', onclick: () => startReview(0, { coachVoice: narrate || store.get('settings.voice') !== false }) }, 'Start Coach Review');
     const retryBtn = mistakes.length ? h('button', { class: 'btn btn-secondary', onclick: () => startReview(null, { retryMode: true }) }, `Retry mistakes (${mistakes.length})`) : null;
     body.append(h('div', { class: 'rv-sticky' }, retryBtn, startBtn));
@@ -1015,6 +1030,7 @@ async function render(root, params, query) {
         setKids(actions,
           h('div', { class: 'rv-act-row' },
             retryMode && retryList.some((p) => p !== cur) ? h('button', { class: 'btn btn-primary btn-sm', onclick: () => nextMistake() }, 'Next mistake') : null,
+            h('button', { class: 'btn btn-secondary btn-sm', onclick: () => navigate(buildPath('/coach/weaknesses/train', { mistake: `${game.id}:${m.ply}` })) }, icon('target', 14), 'Practice pattern'),
             h('button', { class: `btn btn-${retryMode ? 'secondary' : 'primary'} btn-sm`, onclick: () => go(cur, { animate: true, speakMove: false }) }, 'Continue review')));
       } else {
         sound.play('wrong');

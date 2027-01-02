@@ -3,9 +3,10 @@ import { h, icon, avatar, toast, toggle, segmented, confirmDialog, sheet, format
 import { store } from '/js/store.js';
 import { voice } from '/js/voice.js';
 import { sound } from '/js/sound.js';
-import { frame, headerButton, navigate } from '/js/router.js';
+import { frame, headerButton, navigate, buildPath } from '/js/router.js';
 import { lineChart } from '/js/mini.js';
-import { estimateStrength, gameRow, gameOutcome, getJSON } from '/js/screens/home.js';
+import { Chess } from '/js/vendor/chess.js';
+import { estimateStrength, strengthGames, gameRow, gameOutcome, getJSON } from '/js/screens/home.js';
 
 function pgnOf(g) {
   const tags = [
@@ -68,11 +69,84 @@ function achievementsFor(state, bots) {
   ];
 }
 
+function puzzleAnalysisHref(entry, savedPack) {
+  const fen = entry?.fen || savedPack?.[0] || null;
+  const rawMoves = entry?.moves || savedPack?.[1] || null;
+  if (!fen || !rawMoves) return null;
+  const c = new Chess(fen);
+  const sans = [];
+  for (const u of String(rawMoves).split(/\s+/).filter(Boolean)) {
+    try {
+      const mv = c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || undefined });
+      if (!mv) break;
+      sans.push(mv.san);
+    } catch { break; }
+  }
+  const orient = fen.split(' ')[1] === 'b' ? 'white' : 'black';
+  return buildPath('/analysis', { fen, moves: sans.join(' '), orient });
+}
+
+export function openPuzzleAttemptsSheet({ title = 'Puzzle attempts (all-time)', filterFn = null } = {}) {
+  const p = store.get('puzzles') || {};
+  const saved = p.saved || {};
+  const entries = Object.entries(p.log || {})
+    .map(([id, e]) => ({
+      id,
+      ...e,
+      themes: Array.isArray(e?.themes) && e.themes.length
+        ? e.themes
+        : (saved[id]?.[3] ? String(saved[id][3]).split(' ').filter(Boolean) : []),
+    }))
+    .filter((e) => (!filterFn ? true : filterFn(e)))
+    .sort((a, b) => (b.ms || 0) - (a.ms || 0));
+
+  const okCount = entries.filter((x) => x.ok).length;
+  const modeLabel = (m) => ({
+    rated: 'Rated', focus: 'Focus', daily: 'Daily', custom: 'Custom',
+    practice: 'Practice', weakness: 'Weakness Lab',
+  }[m] || (String(m || '').startsWith('rush') ? 'Puzzle Rush' : (m || 'Rated')));
+
+  const summary = h('div', { class: 'muted', style: { fontSize: '13px', marginBottom: '8px', lineHeight: '1.4' } },
+    entries.length
+      ? `${okCount} solved of ${entries.length} attempted (${Math.round((okCount / entries.length) * 100)}%) · All-time${entries.length < 5 ? ' · Provisional (low sample, <5 attempts)' : ''}`
+      : 'No puzzle attempts recorded yet.');
+
+  const list = entries.length ? h('div', { class: 'list' }, entries.slice(0, 80).map((e) => {
+    const anHref = puzzleAnalysisHref(e, saved[e.id]);
+    const dateStr = e.ms ? new Date(e.ms).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
+    const details = [
+      modeLabel(e.mode),
+      e.pr ? `rated ${e.pr}` : null,
+      e.t ? `${e.t}s` : null,
+      dateStr,
+    ].filter(Boolean).join(' · ');
+    const themeTxt = e.themes?.length ? `Themes: ${e.themes.slice(0, 4).join(', ')}` : null;
+    return h('div', { class: 'list-item', style: { gap: '10px' } },
+      h('span', { class: `game-row-result ${e.ok ? 'win' : 'loss'}` }, e.ok ? '✓' : '✕'),
+      h('div', { style: { flex: 1, minWidth: 0 } },
+        h('div', { class: 'list-item-title' }, `${e.ok ? 'Solved' : 'Missed'} · #${e.id}`),
+        h('div', { class: 'list-item-sub' }, details),
+        themeTxt ? h('div', { class: 'list-item-sub', style: { fontSize: '11.5px' } }, themeTxt) : null),
+      anHref ? h('button', {
+        class: 'btn btn-secondary btn-sm',
+        type: 'button',
+        onclick: () => { sh.close(); navigate(anHref); },
+      }, 'Inspect') : null);
+  })) : null;
+
+  const sh = sheet({
+    title,
+    body: h('div', { class: 'stack' }, summary, list),
+  });
+  return sh;
+}
+
 async function renderMe(root) {
   const { body } = frame(root, { title: 'Profile', back: '/', right: [headerButton('settings', () => navigate('/settings'), 'Settings')] });
   const state = { games: store.get('games'), puzzles: store.get('puzzles'), lessons: store.get('lessons'), openings: store.get('openings'), coach: store.get('coach') };
   const games = state.games || [];
   const p = state.puzzles || {};
+  const eligGames = strengthGames();
   const strength = estimateStrength();
   const nameInput = h('input', { class: 'me-name-input', value: store.get('profile.name') || 'You', maxlength: 30, 'aria-label': 'Your name' });
   nameInput.addEventListener('change', () => store.set('profile.name', nameInput.value.trim() || 'You'));
@@ -81,25 +155,36 @@ async function renderMe(root) {
   const draws = games.length - wins - losses;
   const solved = Object.values(p.log || {});
   const solvedOk = solved.filter((x) => x.ok).length;
+  const ratedHist = p.history || [];
+  const ratedCount = ratedHist.length;
+  const rd = Math.round(p.rating?.rd || 350);
+  const pzProv = ratedCount < 10 || rd >= 110;
+  const coachGames = state.coach?.games || 0;
+  const rushRuns = (p.rushHistory || []).length;
   const lessonsDone = Object.values(state.lessons || {}).filter((x) => x.done).length;
   const lines = Object.values(state.openings || {}).reduce((n, c) => n + Object.values(c.lines || {}).filter((l) => l.seen).length, 0);
+  const sinceDate = new Date(store.get('profile.createdAt') || Date.now()).toLocaleDateString();
+
+  const pzStatSub = solved.length
+    ? `${Math.round((solvedOk / solved.length) * 100)}% (${solvedOk} of ${solved.length} tried · all-time${solved.length < 10 ? ' · prov.' : ''})`
+    : '0 attempted · all-time';
 
   body.append(
-    h('div', { class: 'card me-hero' }, h('img', { src: '/icons/icon-192.png', width: 64, height: 64, style: { borderRadius: '14px' }, alt: '' }), h('div', { style: { flex: 1 } }, nameInput, h('div', { class: 'muted', style: { marginTop: '6px', fontSize: '13px' } }, `Training since ${new Date(store.get('profile.createdAt') || Date.now()).toLocaleDateString()}`))),
-    h('div', { class: 'section-title' }, 'Ratings'),
+    h('div', { class: 'card me-hero' }, h('img', { src: '/icons/icon-192.png', width: 64, height: 64, style: { borderRadius: '14px' }, alt: '' }), h('div', { style: { flex: 1 } }, nameInput, h('div', { class: 'muted', style: { marginTop: '6px', fontSize: '13px' } }, `Training since ${sinceDate} · All-time & recent windows shown below`))),
+    h('div', { class: 'section-title' }, 'Ratings & confidence'),
     h('div', { class: 'stat-grid' },
-      statCard('Puzzle rating', Math.round(p.rating?.r || 800), `±${Math.round(p.rating?.rd || 350)}`),
-      statCard('Playing strength', strength || '—', strength ? 'performance, last 20' : 'play 3 rated games'),
-      statCard('Coach level', state.coach?.playRating || 800, `${state.coach?.games || 0} coach games`),
-      statCard('Puzzle Rush', `${p.rush?.['3'] || 0} / ${p.rush?.['5'] || 0}`, `3 min / 5 min · survival ${p.rush?.survival || 0}`)),
-    h('div', { class: 'section-title' }, 'Puzzle rating history'),
-    h('div', { class: 'card' }, lineChart((p.history || []).map((x, i) => [i, x[1]]))),
-    h('div', { class: 'section-title' }, 'Totals'),
+      statCard('Puzzle rating', ratedCount ? Math.round(p.rating?.r || 800) : '800', ratedCount ? `±${rd} RD · ${ratedCount} rated (all-time)${pzProv ? ' · Provisional' : ''}` : `Unrated start (±${rd} RD) · 0 rated`),
+      statCard('Playing strength', strength || '—', strength ? `${eligGames.length} games (last 20)${eligGames.length < 10 ? ' · Provisional' : ''}` : `Need 3 games (${eligGames.length}/3 so far)`),
+      statCard('Coach level', state.coach?.playRating || 800, `${coachGames} coach game${coachGames === 1 ? '' : 's'} (all-time)${coachGames < 5 ? ' · Provisional' : ''}`),
+      statCard('Puzzle Rush', `${p.rush?.['3'] || 0} / ${p.rush?.['5'] || 0}`, `3m / 5m · surv. ${p.rush?.survival || 0} · ${rushRuns} run${rushRuns === 1 ? '' : 's'}`)),
+    h('div', { class: 'section-title' }, `Puzzle rating history · ${ratedCount} rated`),
+    h('div', { class: 'card' }, lineChart(ratedHist.map((x, i) => [i, x[1]]))),
+    h('div', { class: 'section-title' }, 'Totals · All-time'),
     h('div', { class: 'stat-grid' },
-      statCard('Games', games.length, `${wins}W ${losses}L ${draws}D`),
-      statCard('Puzzles solved', solvedOk, `${solved.length ? Math.round((solvedOk / solved.length) * 100) : 0}% success`),
-      statCard('Lessons done', lessonsDone, 'Coach curriculum'),
-      statCard('Opening lines', lines, 'studied')),
+      statCard('Games', games.length, `${wins}W ${losses}L ${draws}D · all-time`, () => navigate('/me/games')),
+      statCard('Puzzles solved', `${solvedOk} / ${solved.length}`, pzStatSub, () => openPuzzleAttemptsSheet()),
+      statCard('Lessons done', `${lessonsDone} / 180`, 'Coach curriculum · all-time'),
+      statCard('Opening lines', lines, 'studied · all-time')),
   );
 
   const bots = await getJSON('/data/bots.json');
@@ -109,18 +194,35 @@ async function renderMe(root) {
       const gs = games.filter((g) => g.mode === 'bot' && ids.has(g.opp?.id));
       const w = gs.filter((g) => gameOutcome(g) === 'win').length;
       const l = gs.filter((g) => gameOutcome(g) === 'loss').length;
-      return h('div', { class: 'list-item' }, h('div', null, h('div', { class: 'list-item-title' }, cat.name), h('div', { class: 'list-item-sub' }, cat.range ? `${cat.range[0]}–${cat.range[1]}` : '')), h('span', { class: 'spacer' }), h('span', { class: 'pill' }, `${w}W ${l}L ${gs.length - w - l}D`));
+      return h('div', { class: 'list-item' }, h('div', null, h('div', { class: 'list-item-title' }, cat.name), h('div', { class: 'list-item-sub' }, `${cat.range ? `${cat.range[0]}–${cat.range[1]} · ` : ''}${gs.length} game${gs.length === 1 ? '' : 's'}`)), h('span', { class: 'spacer' }), h('span', { class: 'pill' }, `${w}W ${l}L ${gs.length - w - l}D`));
     });
-    body.append(h('div', { class: 'section-title' }, 'Bots by category'), h('div', { class: 'list' }, rows));
+    body.append(h('div', { class: 'section-title' }, 'Bots by category · All-time'), h('div', { class: 'list' }, rows));
   }
   const ach = achievementsFor({ ...state, games }, bots);
   body.append(h('div', { class: 'section-title' }, `Achievements · ${ach.filter((a) => a[1]).length}/${ach.length}`),
     h('div', { class: 'achievements' }, ach.map(([label, on]) => h('div', { class: `achievement${on ? ' on' : ''}` }, h('div', { class: 'medal' }, icon(on ? 'trophy' : 'lock', 22)), label))));
-  body.append(h('div', { class: 'section-title' }, 'Games'), h('a', { class: 'list' , href: '#/me/games' }, h('div', { class: 'list-item' }, icon('clock', 20), h('div', { class: 'list-item-title' }, 'Game archive'), h('span', { class: 'list-item-chevron' }, icon('chevron', 18)))));
+  body.append(
+    h('div', { class: 'section-title' }, 'Contributing records'),
+    h('div', { class: 'list' },
+      h('a', { class: 'list-item', href: '#/me/games' },
+        icon('clock', 20),
+        h('div', { style: { flex: 1 } },
+          h('div', { class: 'list-item-title' }, `Game archive (${games.length})`),
+          h('div', { class: 'list-item-sub' }, 'Inspect every saved game, PGN, and Coach Review')),
+        h('span', { class: 'list-item-chevron' }, icon('chevron', 18))),
+      h('button', { class: 'list-item', type: 'button', style: { width: '100%', textAlign: 'left' }, onclick: () => openPuzzleAttemptsSheet() },
+        icon('puzzle', 20),
+        h('div', { style: { flex: 1 } },
+          h('div', { class: 'list-item-title' }, `Puzzle attempts (${solvedOk}/${solved.length})`),
+          h('div', { class: 'list-item-sub' }, 'Inspect contributing solved & missed attempts (all-time)')),
+        h('span', { class: 'list-item-chevron' }, icon('chevron', 18)))));
 }
 
-function statCard(label, value, sub) {
-  return h('div', { class: 'card stat' }, h('span', { class: 'stat-value' }, String(value)), h('span', { class: 'stat-label' }, label), sub ? h('span', { class: 'stat-label' }, sub) : null);
+function statCard(label, value, sub, onClick = null) {
+  const attrs = onClick
+    ? { class: 'card stat tap', type: 'button', style: { textAlign: 'left', width: '100%' }, onclick: onClick }
+    : { class: 'card stat' };
+  return h(onClick ? 'button' : 'div', attrs, h('span', { class: 'stat-value' }, String(value)), h('span', { class: 'stat-label' }, label), sub ? h('span', { class: 'stat-label' }, sub) : null);
 }
 
 function renderGames(root) {

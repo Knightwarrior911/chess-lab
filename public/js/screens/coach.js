@@ -6,7 +6,7 @@ import { voice } from '/js/voice.js';
 import { navigate, frame, buildPath } from '/js/router.js';
 import { miniBoard } from '/js/mini.js';
 import { GOAL_LABEL } from '/js/goal.js';
-import { getJSON } from '/js/screens/home.js';
+import { getJSON, hasLessonProgress } from '/js/screens/home.js';
 import { LEVELS, levelName, loadIndex, flatLessons, nextLesson, getCoach, starRow } from '/js/screens/lesson.js';
 import { mountGame } from '/js/screens/game.js';
 
@@ -30,15 +30,14 @@ function timeOfDay() {
 // Lichess meta themes describe phase/length/outcome rather than a skill to practise.
 const META_THEMES = new Set(['short', 'long', 'veryLong', 'oneMove', 'opening', 'middlegame', 'endgame', 'advantage', 'crushing', 'equality', 'master', 'masterVsMaster', 'superGM', 'mix', 'playerOfTheWeek']);
 
-/** The 3 lowest-accuracy puzzle themes → [{key, acc, attempts}] (themes with ≥3 attempts preferred). */
+/** The 3 lowest-accuracy puzzle themes → [{key, acc, attempts}] (requires ≥5 attempts; never diagnoses tiny samples). */
 export function weakestThemes(n = 3) {
   const themes = store.get('puzzles.themes') || {};
-  const rows = Object.entries(themes)
-    .filter(([k, v]) => !META_THEMES.has(k) && Array.isArray(v) && v[0] > 0)
-    .map(([key, [attempts, solved]]) => ({ key, attempts, acc: solved / attempts }));
-  const solid = rows.filter((r) => r.attempts >= 3);
-  const pool = solid.length >= n ? solid : rows;
-  return pool.sort((a, b) => a.acc - b.acc || b.attempts - a.attempts).slice(0, n);
+  return Object.entries(themes)
+    .filter(([k, v]) => !META_THEMES.has(k) && Array.isArray(v) && v[0] >= 5)
+    .map(([key, [attempts, solved]]) => ({ key, attempts, solved, acc: solved / attempts }))
+    .sort((a, b) => a.acc - b.acc || b.attempts - a.attempts)
+    .slice(0, n);
 }
 
 async function themeNames() {
@@ -59,8 +58,8 @@ function greeting(units, next, weak, names) {
   let text;
   if (!all.length) text = `${tod}! My lessons are still being prepared — meanwhile, let's play a game or study some master games.`;
   else if (!next) text = `${tod}! You've completed every lesson I have so far — ${done} of them. Let's stay sharp with drills, master games, or a game against me.`;
-  else if (done === 0 && !(prog[next.id]?.step > 0)) text = `${tod}! I'm Elias, your coach. Let's start at the very beginning with ${next.title} — it only takes about ${next.minutes || 5} minutes.`;
-  else if (!prog[next.id]?.done && prog[next.id]?.step > 0) text = `${tod}! You're partway through ${next.title}. Shall we pick it up where we left off?`;
+  else if (done === 0 && !hasLessonProgress(prog[next.id])) text = `${tod}! I'm Elias, your coach. Let's start at the very beginning with ${next.title} — it only takes about ${next.minutes || 5} minutes.`;
+  else if (hasLessonProgress(prog[next.id])) text = `${tod}! You're partway through ${next.title}. Shall we pick it up where we left off?`;
   else if (last && prog[last.id]?.done && Date.now() - lastMs < 36 * 3600e3) text = `${tod}! Great work on ${last.title}. Next up is ${next.title}.`;
   else text = `${tod}! Welcome back — you've finished ${done} of ${all.length} lessons. Ready for ${next.title}?`;
   const w = weak.find((t) => t.acc < 0.55 && t.attempts >= 3);
@@ -99,7 +98,8 @@ async function renderCoach(root) {
   if (next) {
     const p = prog[next.id];
     const total = next.steps || 0;
-    const pct = p && !p.done && p.step > 0 && total ? (p.step / total) * 100 : 0;
+    const inProg = hasLessonProgress(p);
+    const pct = inProg && total ? Math.max(8, ((p.step || 0) / total) * 100) : 0;
     body.append(h('div', { class: 'section-title' }, 'Continue learning'),
       h('a', { class: 'card coach-continue', href: `#/lesson/${next.id}` },
         progressRing(pct, 52),
@@ -107,7 +107,7 @@ async function renderCoach(root) {
           h('div', { class: 'home-card-kicker' }, `${levelName(next.unit.level)} · ${next.unit.title}`),
           h('div', { class: 'home-card-title' }, next.title),
           h('div', { class: 'home-card-sub' }, [next.summary, `${next.minutes || 5} min`].filter(Boolean).join(' · '))),
-        h('span', { class: 'btn btn-primary coach-continue-go' }, pct > 0 ? 'Resume' : 'Start')));
+        h('span', { class: 'btn btn-primary coach-continue-go' }, inProg ? 'Resume' : 'Start')));
   }
 
   // Quick actions
@@ -210,14 +210,14 @@ async function renderUnit(root, { id }) {
   f.body.append(h('div', { class: 'section-title' }, 'Lessons'),
     h('div', { class: 'list coach-lessons' }, unit.lessons.map((l, k) => {
       const p = prog[l.id];
-      const partial = p && !p.done && p.step > 0;
+      const partial = hasLessonProgress(p);
       return h('a', { class: `list-item coach-lesson${p?.done ? ' done' : ''}`, href: `#/lesson/${l.id}` },
         h('span', { class: 'coach-lesson-num' }, p?.done ? icon('check', 18) : String(k + 1)),
         h('div', { class: 'coach-lesson-main' },
           h('div', { class: 'list-item-title' }, l.title),
           l.summary ? h('div', { class: 'coach-lesson-summary' }, l.summary) : null,
           h('div', { class: 'list-item-sub' },
-            [`${l.minutes || 5} min`, `${l.steps || 0} steps`, l.practice ? 'puzzle practice' : null, partial ? `in progress · step ${p.step + 1}/${l.steps}` : null].filter(Boolean).join(' · '))),
+            [`${l.minutes || 5} min`, `${l.steps || 0} steps`, l.practice ? 'puzzle practice' : null, partial ? `in progress · step ${(p.step || 0) + 1}/${l.steps}` : null].filter(Boolean).join(' · '))),
         p?.done && p.best ? starRow(p.best, 14) : h('span', { class: 'list-item-chevron' }, icon('chevron', 18)));
     })));
 }

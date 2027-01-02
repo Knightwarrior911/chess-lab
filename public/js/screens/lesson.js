@@ -7,7 +7,7 @@ import { store } from '/js/store.js';
 import { voice } from '/js/voice.js';
 import { sound, soundForMove } from '/js/sound.js';
 import { navigate, back, buildPath } from '/js/router.js';
-import { getJSON } from '/js/screens/home.js';
+import { getJSON, hasLessonProgress } from '/js/screens/home.js';
 import { mountGame } from '/js/screens/game.js';
 import { createPlanMode } from '/js/plan.js';
 
@@ -48,7 +48,7 @@ export function lessonProgress(id) {
 export function nextLesson(units) {
   const all = flatLessons(units);
   const prog = store.get('lessons') || {};
-  const inProgress = all.filter((l) => !prog[l.id]?.done && prog[l.id]?.step > 0).sort((a, b) => (prog[b.id].ms || 0) - (prog[a.id].ms || 0))[0];
+  const inProgress = all.filter((l) => hasLessonProgress(prog[l.id])).sort((a, b) => (prog[b.id]?.ms || 0) - (prog[a.id]?.ms || 0))[0];
   if (inProgress) return inProgress;
   const last = store.get('coach.lastLesson');
   const li = all.findIndex((l) => l.id === last);
@@ -186,7 +186,12 @@ async function renderLesson(root, { id }, query = {}) {
 
   // ---- state
   const saved = lessonProgress(id);
-  const stats = { mistakes: 0, hints: 0, showMe: 0, t0: Date.now() };
+  const stats = {
+    mistakes: (!saved?.done && saved?.stats?.mistakes) || 0,
+    hints: (!saved?.done && saved?.stats?.hints) || 0,
+    showMe: (!saved?.done && saved?.stats?.showMe) || 0,
+    t0: Date.now(),
+  };
   let idx = 0;
   let token = 0;
   let play = null; // cleanup of the game an exercise is played out on
@@ -205,8 +210,39 @@ async function renderLesson(root, { id }, query = {}) {
   const btn = (label, onclick, kind = 'secondary', extraCls = '') => h('button', { class: `btn btn-${kind} ${extraCls}`, onclick }, label);
   const nextBtn = (label = 'Next') => btn([label, icon('chevron', 18)], () => goStep(idx + 1), 'primary', 'lesson-next');
 
+  function getStepState(i) {
+    const p = lessonProgress(id);
+    if (!p || p.done) return null;
+    return p.stepStates?.[i] || null;
+  }
+
   function saveStep(i) {
-    store.update(`lessons.${id}`, (old) => ({ ...(old || {}), done: !!old?.done, ms: Date.now(), step: i, best: old?.best || 0 }));
+    const existing = lessonProgress(id);
+    if (i === 0 && !existing) return;
+    store.update(`lessons.${id}`, (old) => ({
+      ...(old || {}),
+      done: !!old?.done,
+      ms: Date.now(),
+      step: i,
+      best: old?.best || 0,
+      stepStates: old?.stepStates || {},
+      stats: { mistakes: stats.mistakes, hints: stats.hints, showMe: stats.showMe },
+    }));
+  }
+
+  function saveStepState(i, patch) {
+    store.update(`lessons.${id}`, (old) => {
+      const prevStates = (!old?.done && old?.stepStates) ? old.stepStates : {};
+      return {
+        ...(old || {}),
+        done: !!old?.done,
+        ms: Date.now(),
+        step: i,
+        best: old?.best || 0,
+        stepStates: { ...prevStates, [i]: { ...(prevStates[i] || {}), ...patch } },
+        stats: { mistakes: stats.mistakes, hints: stats.hints, showMe: stats.showMe },
+      };
+    });
   }
 
   function updateProgress() {
@@ -340,21 +376,35 @@ async function renderLesson(root, { id }, query = {}) {
       const nextB = h('button', { class: 'btn btn-secondary lesson-icon-btn', 'aria-label': 'Next move', onclick: () => { stopAuto(); if (pos < sans.length) show(pos + 1, true); if (pos >= sans.length) demoDone(); } }, icon('next', 20));
       const playB = h('button', { class: 'btn btn-secondary lesson-icon-btn', 'aria-label': 'Play or pause', onclick: () => { if (playing) { stopAuto(); voice.stop(); } else autoplay(false); } }, icon('pause', 20));
       const replayB = h('button', { class: 'btn btn-secondary lesson-icon-btn', 'aria-label': 'Replay demo', onclick: () => { voice.stop(); autoplay(true); } }, icon('refresh', 20));
+      const prior = getStepState(idx);
       let doneShown = false;
       const next = nextBtn(idx === steps.length - 1 ? 'Finish' : 'Next');
       next.classList.add('pending');
-      function demoDone() { if (doneShown) return; doneShown = true; next.classList.remove('pending'); }
+      function demoDone() {
+        if (doneShown) return;
+        doneShown = true;
+        next.classList.remove('pending');
+        saveStepState(idx, { done: true, pos: sans.length });
+      }
       extra.append(h('div', { class: 'lesson-demo-bar' }, moveStrip, counter));
       setActions(h('div', { class: 'lesson-demo-ctrls' }, replayB, prevB, playB, nextB), next);
-      renderStrip();
-      prevB.disabled = true;
-      say(step.say || '', { speak: false });
-      autoplay(true);
+      if (prior?.done && sans.length > 0) {
+        doneShown = true;
+        next.classList.remove('pending');
+        playB.replaceChildren(icon('play', 20));
+        show(sans.length, false);
+      } else {
+        renderStrip();
+        prevB.disabled = true;
+        say(step.say || '', { speak: false });
+        autoplay(true);
+      }
     },
 
     find(step, fen, tk) {
       const line = step.line || [];
       const accept = step.accept || {};
+      const prior = getStepState(idx);
       let li = 0;            // index into line of the student's next move
       let fails = 0;
       let hintLevel = 0;
@@ -364,8 +414,24 @@ async function renderLesson(root, { id }, query = {}) {
       const hintB = btn([icon('lightbulb', 18), 'Hint'], () => giveHint());
       const showB = btn('Show me', () => showMe(), 'secondary');
       showB.hidden = true;
+
+      if (prior?.done) {
+        if (prior.curFen) board.setPosition(prior.curFen, { animate: false, lastMove: prior.lastMove || null });
+        board.setInteractive('none');
+        board.setArrows([]);
+        say(step.ok || (prior.shown ? 'That is the idea — remember it for next time.' : 'Excellent — that is exactly right.'), { speak: false, kind: prior.shown ? '' : 'good' });
+        setActions(nextBtn(idx === steps.length - 1 ? 'Finish' : 'Continue'));
+        return;
+      }
+      if (prior && Number.isInteger(prior.li) && prior.li > 0 && prior.li < line.length && prior.curFen) {
+        li = prior.li;
+        curFen = prior.curFen;
+        lastMove = prior.lastMove || null;
+        board.setPosition(curFen, { animate: false, lastMove });
+      }
+
       setActions(hintB, showB);
-      say(step.say || 'Find the best move.');
+      say(li > 0 ? 'Good. Now keep going — what is the follow-up?' : (step.say || 'Find the best move.'));
       board.setInteractive(student);
       exercise = () => ({
         canCommit: board.interactive !== 'none' && board.fen === curFen,
@@ -388,6 +454,7 @@ async function renderLesson(root, { id }, query = {}) {
         const m = expected();
         if (!m) return;
         stats.hints++;
+        saveStepState(idx, { li, curFen, lastMove, done: false });
         hintLevel++;
         if (hintLevel === 1) {
           say(step.hint || `Look for a strong ${pieceWord(m.piece)} move.`);
@@ -414,8 +481,6 @@ async function renderLesson(root, { id }, query = {}) {
         if (c.isCheckmate() || li + 1 >= line.length) return solved();
         const reply = sanMove(curFen, line[li + 1]);
         if (altPlayed) {
-          // The script was written for the main move: continue only if its reply and the next
-          // expected student move (or an accepted alternative) are still legal here.
           const next = reply && li + 2 < line.length
             ? [line[li + 2], ...(accept[String(li + 2)] || [])].some((s) => sanMove(reply.fen, s))
             : !!reply;
@@ -430,6 +495,7 @@ async function renderLesson(root, { id }, query = {}) {
           lastMove = [reply.move.from, reply.move.to];
           li += 2;
           if (li >= line.length) return solved();
+          saveStepState(idx, { li, curFen, lastMove, done: false });
           hintLevel = 0; hintB.disabled = false;
           say('Good. Now keep going — what is the follow-up?');
           board.setInteractive(student);
@@ -442,6 +508,7 @@ async function renderLesson(root, { id }, query = {}) {
         board.setBadge(mv.to, 'miss');
         fails++;
         stats.mistakes++;
+        saveStepState(idx, { li, curFen, lastMove, done: false });
         say(step.no || 'Not quite. Have another look.', { kind: 'bad' });
         later(() => {
           if (tk !== token) return;
@@ -474,16 +541,21 @@ async function renderLesson(root, { id }, query = {}) {
       function solved(shown = false) {
         board.setInteractive('none');
         board.setArrows([]);
+        saveStepState(idx, { li: line.length, curFen, lastMove, done: true, shown });
         say(step.ok || (shown ? 'That is the idea — remember it for next time.' : 'Excellent — that is exactly right.'), { kind: shown ? '' : 'good' });
         setActions(nextBtn(idx === steps.length - 1 ? 'Finish' : 'Continue'));
       }
     },
 
     quiz(step) {
-      say(step.q || step.say || '');
-      let answered = false;
+      const prior = getStepState(idx);
+      const choices = step.choices || [];
+      const restoredChoice = prior && Number.isInteger(prior.choice) && prior.choice >= 0 && prior.choice < choices.length
+        ? prior.choice
+        : null;
+      let answered = restoredChoice != null;
       const list = h('div', { class: 'lesson-choices' });
-      (step.choices || []).forEach((choice, k) => {
+      choices.forEach((choice, k) => {
         const b = h('button', { class: 'lesson-choice', onclick: () => {
           if (answered) return;
           answered = true;
@@ -493,49 +565,73 @@ async function renderLesson(root, { id }, query = {}) {
           for (const el of list.children) el.disabled = true;
           sound.play(ok ? 'correct' : 'wrong');
           if (!ok) stats.mistakes++;
+          saveStepState(idx, { choice: k, done: true });
           say(`${ok ? 'Correct! ' : 'Not quite. '}${step.explain || ''}`.trim(), { kind: ok ? 'good' : 'bad' });
           setActions(nextBtn(idx === steps.length - 1 ? 'Finish' : 'Next'));
         } }, h('span', { class: 'lesson-choice-key' }, 'ABCDEFG'[k]), h('span', choice));
         list.append(b);
       });
       extra.append(list);
-      setActions();
+      if (restoredChoice != null) {
+        const ok = restoredChoice === step.answer;
+        list.children[restoredChoice]?.classList.add(ok ? 'right' : 'wrong');
+        list.children[step.answer]?.classList.add('right');
+        for (const el of list.children) el.disabled = true;
+        say(`${ok ? 'Correct! ' : 'Not quite. '}${step.explain || ''}`.trim(), { speak: false, kind: ok ? 'good' : 'bad' });
+        setActions(nextBtn(idx === steps.length - 1 ? 'Finish' : 'Next'));
+      } else {
+        say(step.q || step.say || '');
+        setActions();
+      }
     },
 
     squares(step, fen, tk) {
       const answer = new Set(step.answer || []);
-      const found = new Set();
+      const prior = getStepState(idx);
+      const initialFound = Array.isArray(prior?.found) ? prior.found.filter((sq) => answer.has(sq)) : [];
+      const found = new Set(initialFound);
       let wrongSq = null;
       const count = h('div', { class: 'lesson-count' });
       const render = () => {
         board.setMarks([...[...found].map((square) => ({ square, color: 'g' })), ...(wrongSq ? [{ square: wrongSq, color: 'r' }] : [])]);
         count.textContent = `${found.size} / ${answer.size} found`;
       };
-      say(step.say || 'Tap the squares.');
+      const showDone = (speak) => {
+        say(step.ok || (answer.size > 1 ? 'That is all of them — well done!' : 'Exactly right!'), { speak, kind: 'good' });
+        setActions(nextBtn(idx === steps.length - 1 ? 'Finish' : 'Next'));
+      };
       extra.append(count);
       const hintB = btn([icon('lightbulb', 18), 'Hint'], () => {
         const left = [...answer].filter((s) => !found.has(s));
         if (!left.length) return;
         stats.hints++;
+        saveStepState(idx, { found: [...found], done: found.size === answer.size });
         board.pulse(left[0]);
         board.setMarks([...[...found].map((square) => ({ square, color: 'g' })), { square: left[0], color: 'y' }]);
         later(render, 1200);
       });
-      setActions(hintB);
       render();
+      if (answer.size > 0 && found.size === answer.size) {
+        showDone(false);
+      } else {
+        say(step.say || 'Tap the squares.');
+        setActions(hintB);
+      }
       board.onSquareTap = (sq) => {
         if (tk !== token || found.size === answer.size) return;
         if (answer.has(sq)) {
           if (found.has(sq)) return;
           found.add(sq);
-          sound.play(found.size === answer.size ? 'correct' : 'move');
+          const isComplete = found.size === answer.size;
+          saveStepState(idx, { found: [...found], done: isComplete });
+          sound.play(isComplete ? 'correct' : 'move');
           render();
-          if (found.size === answer.size) {
-            say(step.ok || (answer.size > 1 ? 'That is all of them — well done!' : 'Exactly right!'), { kind: 'good' });
-            setActions(nextBtn(idx === steps.length - 1 ? 'Finish' : 'Next'));
+          if (isComplete) {
+            showDone(true);
           }
         } else if (!found.has(sq)) {
           stats.mistakes++;
+          saveStepState(idx, { found: [...found], done: false });
           sound.play('wrong');
           wrongSq = sq;
           render();
@@ -546,33 +642,46 @@ async function renderLesson(root, { id }, query = {}) {
 
     /** Play it out: the bot game screen takes the place of the lesson board until the student moves on. */
     play(step, fen) {
+      const prior = getStepState(idx);
       const goal = step.goal || 'win';
       const next = () => goStep(idx + 1);
-      stage.classList.add('playing');
-      planBtn.hidden = speakerBtn.hidden = true; // the game has its own
-      gameHost.hidden = false;
-      let result = {};
-      play = mountGame(gameHost, {
-        fen,
-        embedded: true,
-        goal: {
-          type: goal,
-          maxMoves: step.maxMoves || 40,
-          engine: step.engine,
-          title: lesson.title,
-          intro: step.say || `${GOAL_LABEL[goal] || 'Play it out'}.`,
-          onHint: () => { stats.hints++; },
-          onRestart: () => { stats.mistakes++; },
-          onEnd: (r) => {
-            result = r;
-            return r.ok ? step.ok || 'Great technique.' : step.no || 'Let us try that again.';
+      const launchGoalGame = () => {
+        stage.classList.add('playing');
+        planBtn.hidden = speakerBtn.hidden = true; // the game has its own
+        gameHost.hidden = false;
+        let result = {};
+        play = mountGame(gameHost, {
+          fen,
+          embedded: true,
+          goal: {
+            type: goal,
+            maxMoves: step.maxMoves || 40,
+            engine: step.engine,
+            title: lesson.title,
+            intro: step.say || `${GOAL_LABEL[goal] || 'Play it out'}.`,
+            onHint: () => { stats.hints++; saveStepState(idx, { done: false }); },
+            onRestart: () => { stats.mistakes++; saveStepState(idx, { done: false }); },
+            onEnd: (r) => {
+              result = r;
+              if (r.ok) saveStepState(idx, { done: true });
+              return r.ok ? step.ok || 'Great technique.' : step.no || 'Let us try that again.';
+            },
+            next: {
+              get label() { return !result.ok ? 'Skip' : idx === steps.length - 1 ? 'Finish' : 'Continue'; },
+              run: () => { if (!result.ok) stats.showMe++; next(); },
+            },
           },
-          next: {
-            get label() { return !result.ok ? 'Skip' : idx === steps.length - 1 ? 'Finish' : 'Continue'; },
-            run: () => { if (!result.ok) stats.showMe++; next(); },
-          },
-        },
-      });
+        });
+      };
+      if (prior?.done) {
+        say(step.ok || 'Great technique.', { speak: false, kind: 'good' });
+        setActions(
+          btn([icon('refresh', 16), 'Play again'], () => { saveStepState(idx, { done: false }); launchGoalGame(); }),
+          nextBtn(idx === steps.length - 1 ? 'Finish' : 'Continue'),
+        );
+        return;
+      }
+      launchGoalGame();
     },
   };
 
@@ -582,7 +691,7 @@ async function renderLesson(root, { id }, query = {}) {
     teardownStep();
     const stars = starsFor(stats);
     const prev = lessonProgress(id);
-    store.set(`lessons.${id}`, { done: true, ms: Date.now(), step: 0, best: Math.max(stars, prev?.best || 0) });
+    store.set(`lessons.${id}`, { done: true, ms: Date.now(), step: 0, stepStates: {}, stats: { mistakes: 0, hints: 0, showMe: 0 }, best: Math.max(stars, prev?.best || 0) });
     store.set('coach.lastLesson', id);
     sound.play('end');
     const secs = Math.round((Date.now() - stats.t0) / 1000);
@@ -623,18 +732,19 @@ async function renderLesson(root, { id }, query = {}) {
 
   async function restartLesson() {
     if (finished) { restore(); }
-    else if (idx > 0 && !(await confirmDialog('Restart this lesson from the beginning?', { ok: 'Restart' }))) return;
+    else if ((idx > 0 || hasLessonProgress(lessonProgress(id))) && !(await confirmDialog('Restart this lesson from the beginning? Saved selections in this run will be cleared.', { ok: 'Restart' }))) return;
     stats.mistakes = stats.hints = stats.showMe = 0;
     stats.t0 = Date.now();
+    store.update(`lessons.${id}`, (old) => (old ? { ...old, ms: Date.now(), step: 0, stepStates: {}, stats: { mistakes: 0, hints: 0, showMe: 0 } } : old));
     goStep(0);
   }
 
-  // ---- start (resume at the saved step)
+  // ---- start (resume at the saved step & within-step state)
   let startAt = 0;
-  const qStep = Number(query.step);
+  const qStep = query.step != null && query.step !== '' ? Number(query.step) : NaN;
   if (Number.isInteger(qStep) && qStep >= 0 && qStep < steps.length) startAt = qStep;
-  else if (saved && !saved.done && saved.step > 0 && saved.step < steps.length) {
-    startAt = saved.step;
+  else if (saved && !saved.done && hasLessonProgress(saved) && (saved.step || 0) < steps.length) {
+    startAt = saved.step || 0;
     toast(`Resuming at step ${startAt + 1} of ${steps.length}`);
   }
   if (startAt > 0) board.setPosition(starts[startAt], { animate: false });

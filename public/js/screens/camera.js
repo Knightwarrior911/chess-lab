@@ -26,12 +26,46 @@ const save = (key, value) => {
   try { if (value) localStorage.setItem(key, JSON.stringify(value)); else localStorage.removeItem(key); } catch { /* private mode */ }
 };
 
-function cameraError(e) {
-  if (!navigator.mediaDevices?.getUserMedia) return 'This page cannot use the camera. Open Chess Lab over https, or at 127.0.0.1 on this computer.';
-  if (e?.name === 'NotAllowedError') return 'Camera access is blocked. Allow the camera for this site in the browser settings, then try again.';
-  if (e?.name === 'NotFoundError' || e?.name === 'OverconstrainedError') return 'No camera found. Connect one, then try again.';
-  if (e?.name === 'NotReadableError') return 'The camera is being used by another app. Close that app, then try again.';
-  return `The camera did not start (${e?.message || e}).`;
+function describeCameraFailure(e) {
+  if (!navigator?.mediaDevices?.getUserMedia) {
+    return {
+      title: 'Camera unavailable here',
+      reason: 'This page cannot use the camera. Open Chess Lab over https, or at 127.0.0.1 on this computer.',
+      help: 'Camera tracking requires a secure https:// connection (or http://127.0.0.1 locally). You can still play on screen without a camera.',
+      canRetry: false,
+    };
+  }
+  const name = e?.name || '';
+  if (name === 'NotAllowedError' || name === 'PermissionDeniedError' || name === 'SecurityError') {
+    return {
+      title: 'Camera permission blocked',
+      reason: 'Camera access is blocked for this site.',
+      help: 'Open the site permissions icon in your browser address bar, set Camera to Allow, then tap Try again.',
+      canRetry: true,
+    };
+  }
+  if (name === 'NotFoundError' || name === 'DevicesNotFoundError' || name === 'OverconstrainedError') {
+    return {
+      title: 'No camera detected',
+      reason: 'No camera was found on this device.',
+      help: 'Connect a webcam, or open Chess Lab on a phone or tablet positioned above your chessboard, then tap Try again.',
+      canRetry: true,
+    };
+  }
+  if (name === 'NotReadableError' || name === 'TrackStartError') {
+    return {
+      title: 'Camera is busy',
+      reason: 'The camera is currently being used by another app or tab.',
+      help: 'Close other video apps or browser tabs using the camera, then tap Try again.',
+      canRetry: true,
+    };
+  }
+  return {
+    title: 'Camera did not start',
+    reason: `The camera did not start (${e?.message || e}).`,
+    help: 'Check your camera connection and browser permissions, then tap Try again.',
+    canRetry: true,
+  };
 }
 
 async function renderCamera(root) {
@@ -111,7 +145,8 @@ async function renderCamera(root) {
     const overlay = svg('svg', { class: 'cam-overlay', preserveAspectRatio: 'none', viewBox: '0 0 1000 1000' });
     const loupe = h('canvas', { class: 'cam-loupe', width: 120, height: 120, hidden: true });
     const anglePill = h('div', { class: 'cam-angle-pill', hidden: true });
-    const stage = h('div', { class: 'cam-stage' }, video, overlay, loupe, anglePill);
+    const stage = h('div', { class: 'cam-stage', hidden: !stream }, video, overlay, loupe, anglePill);
+    const gateCard = h('div', { class: 'card cam-gate', hidden: !!stream });
     const note = h('div', { class: 'cam-note', role: 'status' });
     const cameraPick = h('select', { class: 'select', 'aria-label': 'Camera' });
     const flipCamBtn = h('button', {
@@ -126,6 +161,43 @@ async function renderCamera(root) {
       h('div', { class: 'setup-label' }, 'Camera'),
       h('div', { class: 'cam-pick-row' }, cameraPick, flipCamBtn));
     const say = (text, kind = '') => { note.textContent = text; note.className = `cam-note ${kind}`; };
+
+    function renderConsentGate() {
+      stage.hidden = true;
+      gateCard.hidden = false;
+      gateCard.className = 'card cam-gate';
+      gateCard.replaceChildren(
+        h('div', { class: 'cam-gate-head' },
+          h('span', { class: 'wk-cat-icon priority' }, icon('camera', 22)),
+          h('div', { class: 'cam-gate-titles' },
+            h('div', { class: 'list-item-title' }, 'Use your camera to follow a real board'),
+            h('div', { class: 'list-item-sub' }, 'On-device move tracking · Nothing is recorded or uploaded'))),
+        h('p', { class: 'cam-gate-body' },
+          'Chess Lab watches your physical chessboard from above and copies each move onto the screen for live evaluation and post-game Coach Review. Your browser will only ask for camera access when you tap Start camera.'),
+        h('div', { class: 'cam-gate-actions' },
+          h('button', { class: 'btn btn-primary', type: 'button', onclick: () => connect(false) }, icon('camera', 18), 'Start camera'),
+          h('button', { class: 'btn btn-secondary', type: 'button', onclick: () => back('/bots') }, icon('back', 18), 'Back')));
+      say('Position your board, then tap Start camera to connect.');
+    }
+
+    function renderRecoveryGate(err) {
+      const info = describeCameraFailure(err);
+      stage.hidden = true;
+      gateCard.hidden = false;
+      gateCard.className = 'card cam-gate is-error';
+      gateCard.replaceChildren(
+        h('div', { class: 'cam-gate-head' },
+          h('span', { class: 'wk-cat-icon' }, icon('camera', 22)),
+          h('div', { class: 'cam-gate-titles' },
+            h('div', { class: 'list-item-title' }, info.title),
+            h('div', { class: 'list-item-sub' }, info.reason))),
+        h('p', { class: 'cam-gate-body' }, info.help),
+        h('div', { class: 'cam-gate-actions' },
+          info.canRetry ? h('button', { class: 'btn btn-primary', type: 'button', onclick: () => connect(false) }, icon('refresh', 17), 'Try again') : null,
+          h('button', { class: 'btn btn-secondary', type: 'button', onclick: () => back('/bots') }, icon('back', 17), 'Back'),
+          h('button', { class: 'btn btn-ghost', type: 'button', onclick: () => navigate('/play?coach=1') }, 'Play on screen')));
+      say(info.reason, 'bad');
+    }
 
     function updateAngle() {
       if (!video.videoWidth || !video.videoHeight) { anglePill.hidden = true; return; }
@@ -272,7 +344,20 @@ async function renderCamera(root) {
     }
 
     async function connect(autoMirror = false) {
+      if (!navigator?.mediaDevices?.getUserMedia) {
+        startBtn.disabled = true;
+        renderRecoveryGate(null);
+        return;
+      }
       startBtn.disabled = true;
+      gateCard.hidden = false;
+      stage.hidden = true;
+      gateCard.className = 'card cam-gate';
+      gateCard.replaceChildren(
+        h('div', { class: 'row' },
+          h('span', { class: 'spinner' }),
+          h('div', { class: 'list-item-title' }, 'Starting the camera…')),
+        h('p', { class: 'cam-gate-body' }, 'If prompted by your browser, allow camera access so Chess Lab can see the board.'));
       say('Starting the camera…');
       try {
         await startCamera();
@@ -289,12 +374,15 @@ async function renderCamera(root) {
         }
         cameraRow.hidden = cams.length < 2;
         cameraPick.replaceChildren(...cams.map((d, i) => h('option', { value: d.deviceId, selected: d.deviceId === current }, d.label || `Camera ${i + 1}`)));
+        gateCard.hidden = true;
+        stage.hidden = false;
         startBtn.disabled = false;
+        draw();
         say('Drag the four dots to the corners of the 64 squares, not the wooden frame.');
       } catch (e) {
         if (dead) return;
-        say(cameraError(e), 'bad');
-        note.append(h('button', { class: 'btn btn-secondary btn-sm', type: 'button', onclick: () => connect(false) }, 'Try again'));
+        stopCamera();
+        renderRecoveryGate(e);
       }
     }
     cameraPick.addEventListener('change', () => { setup.deviceId = cameraPick.value; connect(true); });
@@ -310,7 +398,7 @@ async function renderCamera(root) {
         h('div', { class: 'screen-header-title' }, 'Real board'),
         h('div', { class: 'screen-header-right' })),
       h('div', { class: 'screen-body cam-setup' },
-        h('div', { class: 'stack' }, stage, note),
+        h('div', { class: 'stack' }, gateCard, stage, note),
         h('div', { class: 'stack' },
           h('ol', { class: 'cam-steps' },
             h('li', 'Fix the camera above the board, looking down as steeply as you can. It must not move during the game.'),
@@ -328,10 +416,16 @@ async function renderCamera(root) {
           }, 'New game instead') : null))));
     draw();
     if (stream) {
+      gateCard.hidden = true;
+      stage.hidden = false;
       video.play().catch(() => {});
       startBtn.disabled = false;
       say('Drag the four dots to the corners of the 64 squares, not the wooden frame.');
-    } else connect();
+    } else if (!navigator?.mediaDevices?.getUserMedia) {
+      renderRecoveryGate(null);
+    } else {
+      renderConsentGate();
+    }
   }
 
   // ----------------------------------------------------------------- game

@@ -630,14 +630,17 @@ async function render(root, params, query) {
   async function renderExplorer() {
     const token = ++explorerToken;
     const fen = fenAt(cur);
+    const sideToMove = fen.split(' ')[1] === 'b' ? 'black' : 'white';
     setKids(panel, h('div', { class: 'an-line muted' }, h('span', { class: 'spinner' }), ' Loading master games…'));
     const [explorer, catalog] = await Promise.all([import('/js/explorer.js'), import('/js/catalog.js')]);
     const sans = moves.slice(0, cur).map((m) => m.san);
-    const [rows, opening] = await Promise.all([
-      explorer.lookup(fen).catch(() => null),
+    const [exRes, opening] = await Promise.all([
+      explorer.lookupWithState(fen),
       startFen === START_FEN && sans.length ? catalog.identify(sans).catch(() => null) : Promise.resolve(null),
     ]);
     if (destroyed || token !== explorerToken || tab !== 'explorer') return;
+    const rows = exRes.rows;
+    const exMeta = exRes.meta || { games: 81807, maxPly: 20 };
     const head = h('div', { class: 'an-explorer-head' },
       opening ? h('span', { class: 'an-eco' }, opening.eco) : null,
       h('span', { class: 'an-opening' }, opening ? opening.name : startFen === START_FEN && !sans.length ? 'Starting position' : 'Master games'),
@@ -646,23 +649,30 @@ async function render(root, params, query) {
         style: { marginLeft: 'auto', textDecoration: 'none' },
         href: `#${buildPath('/openings/explorer', { moves: sans.join(' ') || null })}`,
       }, 'Explorer') : null);
-    if (!rows || !rows.length) {
-      setKids(panel, head, h('div', { class: 'an-line muted' }, 'No master games reach this position — pure middlegame or custom study!'));
+    if (exRes.status === 'unavailable') {
+      setKids(panel, head, h('div', { class: 'an-line muted' }, 'Master database unavailable offline — use Coach or Lines tabs for local engine analysis.'));
       return;
     }
-    const total = rows.reduce((s, r) => s + r.n, 0);
-    setKids(panel, head, h('div', { class: 'an-table' }, rows.slice(0, 12).map((r, i) => {
-      const n = Math.max(1, r.w + r.d + r.b);
-      const pw = Math.round((r.w / n) * 100);
-      const pd = Math.round((r.d / n) * 100);
-      const pb = Math.max(0, 100 - pw - pd);
+    if (!rows || !rows.length) {
+      setKids(panel, head, h('div', { class: 'an-line muted' }, `0 master games reach this position (${(exMeta.games || 81807).toLocaleString()}-game pgnmentor DB covers up to ply ${exMeta.maxPly || 20}).`));
+      return;
+    }
+    const summary = explorer.summarizeExplorer(rows, sideToMove);
+    const noteEl = h('div', { class: 'an-line muted', style: { fontSize: '12px' } },
+      `${summary.total.toLocaleString()} master games here (DB: ${(exMeta.games || 81807).toLocaleString()} pgnmentor CC0)${summary.winRateText ? ` · ${summary.winRateText}` : ''}`);
+    setKids(panel, head, noteEl, h('div', { class: 'an-table' }, summary.allRows.slice(0, 12).map((r, i) => {
+      const pw = r.denom ? (r.w / r.denom) * 100 : 0;
+      const pd = r.denom ? (r.d / r.denom) * 100 : 0;
+      const pb = r.denom ? Math.max(0, 100 - pw - pd) : 0;
       return h('button', { class: 'an-row', onclick: () => playUcis([r.uci]) },
         h('span', { class: 'an-row-san' }, r.san, i === 0 ? h('small', { class: 'an-main-dot' }, '★') : null),
-        h('span', { class: 'an-row-n' }, `${Math.round((r.n / total) * 100)}% · ${r.n >= 1000 ? `${(r.n / 1000).toFixed(1)}k` : r.n}`),
-        h('div', { class: 'an-wdb' },
-          h('span', { class: 'w', style: { width: `${pw}%` } }, pw >= 14 ? `${pw}%` : ''),
-          h('span', { class: 'd', style: { width: `${pd}%` } }, pd >= 14 ? `${pd}%` : ''),
-          h('span', { class: 'b', style: { width: `${pb}%` } }, pb >= 14 ? `${pb}%` : '')));
+        h('span', { class: 'an-row-n' }, `${r.sharePct1}% · ${r.n.toLocaleString()}`),
+        h('div', { class: 'op-wdb-col' },
+          h('div', { class: 'an-wdb' },
+            h('span', { class: 'w', style: { width: `${pw}%` } }, pw >= 15 ? `${r.wPct}%` : ''),
+            h('span', { class: 'd', style: { width: `${pd}%` } }, pd >= 15 ? `${r.dPct}%` : ''),
+            h('span', { class: 'b', style: { width: `${pb}%` } }, pb >= 15 ? `${r.bPct}%` : '')),
+          h('div', { class: 'op-wdb-detail' }, `W ${r.wPct}% · D ${r.dPct}% · B ${r.bPct}%`)));
     })));
   }
 

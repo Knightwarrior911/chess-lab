@@ -374,6 +374,12 @@
 }
 .wk-sync-text { font-size: 12.5px; color: var(--text-2); font-weight: 600; flex: 1; min-width: 0; }
 
+.wk-sample-card { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 11px 13px; }
+.wk-sample-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.wk-sample-title { font-size: 13px; font-weight: 800; color: var(--text); }
+.wk-sample-sub { font-size: 12px; color: var(--muted); line-height: 1.38; }
+.wk-provisional-card { display: flex; flex-direction: column; gap: 3px; padding: 11px 13px; background: var(--panel-elev); }
+
 .wk-radar-grid { display: flex; flex-direction: column; gap: 8px; }
 .wk-radar-card {
   display: flex;

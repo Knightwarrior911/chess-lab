@@ -11,7 +11,7 @@ import { miniBoard } from '/js/mini.js';
 import { getJSON, estimateStrength } from '/js/screens/home.js';
 import { spokenSan, hints as explainHints } from '/js/explain.js';
 import { loadCatalog, identify, search as searchCatalog } from '/js/catalog.js';
-import { lookup, prefetch as prefetchExplorer } from '/js/explorer.js';
+import { lookup, lookupWithState, summarizeExplorer, prefetch as prefetchExplorer } from '/js/explorer.js';
 import { playBar, optionsSheet, moveTrail } from '/js/controls.js';
 import { createPlanMode, createCoachLinePlayer } from '/js/plan.js';
 import { engineQueue, evaluateWith, plyOfFen, splitUci, budget } from '/js/screens/game.js';
@@ -1364,6 +1364,7 @@ async function renderExplorer(root, params, query) {
   let pos = line.length;
   let lastOpeningName = null;
   let showMasterArrows = true;
+  let explorerFilter = 'all'; // 'all' | 'eligible'
   let evalResult = null; // { fen, score, bestSan }
   let dead = false;
   const q = engineQueue();
@@ -1482,8 +1483,10 @@ async function renderExplorer(root, params, query) {
     analyse.setAttribute('href', `#${buildPath('/analysis', { moves: activeMoves, orient: board.orientation })}`);
     playCoach.setAttribute('href', `#${buildPath('/play', { coach: 1, moves: activeMoves || null, color: board.orientation, from: lastOpeningName || null })}`);
     table.replaceChildren(h('div', { class: 'op-ex-loading muted' }, 'Loading master games…'));
-    const [rows, id] = await Promise.all([lookup(cur.fen).catch(() => null), pos ? identify(line.slice(0, pos)).catch(() => null) : null]);
+    const [exRes, id] = await Promise.all([lookupWithState(cur.fen), pos ? identify(line.slice(0, pos)).catch(() => null) : null]);
     if (dead || s !== seq) return;
+    const rows = exRes.rows;
+    const exMeta = exRes.meta || { games: 81807, sources: ['pgnmentor.com player game collections (CC0)'], maxPly: 20 };
 
     lastOpeningName = id?.name || null;
     playCoach.setAttribute('href', `#${buildPath('/play', { coach: 1, moves: activeMoves || null, color: board.orientation, from: lastOpeningName || null })}`);
@@ -1492,11 +1495,15 @@ async function renderExplorer(root, params, query) {
       : id ? [h('span', { class: 'op-eco-tag' }, id.eco), h('span', { class: 'op-ex-title' }, id.name), id.ply < pos ? h('span', { class: 'muted op-small' }, `+${pos - id.ply}`) : null].filter(Boolean)
         : [h('span', { class: 'muted' }, 'Uncharted sideline — test soundness or spar Coach!')]));
 
-    // Visual master-move arrows on the board!
-    if (showMasterArrows && rows?.length) {
+    const summary = summarizeExplorer(rows, sideToMove, { filter: explorerFilter });
+    const activeFilter = summary.filter === 'eligible' && summary.eligibleRows.length === 0 ? 'all' : summary.filter;
+    const visibleRows = activeFilter === 'eligible' ? summary.eligibleRows : summary.allRows;
+
+    // Visual master-move arrows on the board match the active filtered view!
+    if (showMasterArrows && visibleRows.length) {
       const colors = ['g', 'b', 'y'];
       const ops = [0.82, 0.58, 0.42];
-      board.setArrows(rows.slice(0, 3).map((r, i) => ({ ...splitUci(r.uci), color: colors[i], opacity: ops[i] })));
+      board.setArrows(visibleRows.slice(0, 3).map((r, i) => ({ ...splitUci(r.uci), color: colors[i], opacity: ops[i] })));
     } else {
       board.setArrows([]);
     }
@@ -1508,34 +1515,23 @@ async function renderExplorer(root, params, query) {
     ]);
     if (dead || s !== seq) return;
 
-    const total = rows ? rows.reduce((a, r) => a + r.n, 0) : 0;
-    const topMove = rows?.[0];
-    // Find best scoring move for side to move (with >= 5% popularity or >= 20 games)
-    let bestScorer = null;
-    if (rows?.length) {
-      for (const r of rows) {
-        const sum = r.w + r.d + r.b || 1;
-        if (r.n < Math.max(15, total * 0.04) && rows.length > 1) continue;
-        const winRate = (sideToMove === 'white' ? r.w : r.b) / sum;
-        if (!bestScorer || winRate > bestScorer.rate) bestScorer = { san: r.san, rate: winRate, pct: Math.round(winRate * 100) };
-      }
-    }
-
     const evalTag = evalResult?.fen === cur.fen
       ? h('span', { class: 'pill' }, `Eval ${formatScore(evalResult.score)}${evalResult.bestSan ? ` · Best ${evalResult.bestSan}` : ''}`)
       : null;
 
     let insightText = '';
     if (pos === 0) {
-      insightText = 'Green arrow marks the #1 master choice, blue #2, yellow #3. Walk through any opening to see why masters play it, check its soundness, or jump straight into sparring with me!';
-    } else if (course) {
+      insightText = `Green arrow marks the #1 master choice, blue #2, yellow #3 across ${(exMeta.games || 81807).toLocaleString()} master games (up to ply ${exMeta.maxPly || 20}). Walk through any opening to see exact counts, check soundness, or spar with me!`;
+    } else if (exRes.status === 'unavailable') {
+      insightText = 'The master opening database could not be loaded right now (offline or unreachable). You can still check Stockfish Soundness or spar this position with me.';
+    } else if (course && summary.topMove) {
       const plan = course.ideas?.[sideToMove]?.[0] || course.plans?.[sideToMove]?.[0] || course.summary || '';
-      insightText = `${course.name}: ${plan}${topMove ? ` Masters most often reach for ${topMove.san} (${Math.round((topMove.n / total) * 100)}%).` : ''}`;
+      insightText = `${course.name}: ${plan} Masters most often play ${summary.topMove.san} (${summary.topMove.sharePct1}%, ${summary.topMove.n.toLocaleString()}/${summary.total.toLocaleString()} games).${summary.winRateText ? ` ${summary.winRateText}` : ''}`;
     } else if (rows?.length) {
-      const scoreBit = bestScorer ? ` ${bestScorer.san} has the highest win rate for ${sideName(sideToMove)} (${bestScorer.pct}%).` : '';
-      insightText = `In ${fmtCount(total)} master games here, ${topMove.san} is the main choice (${Math.round((topMove.n / total) * 100)}%).${scoreBit} Tap Soundness to see what Stockfish thinks!`;
+      insightText = `${summary.summaryText} Tap Soundness to compare with Stockfish!`;
     } else {
-      insightText = 'You have left the master database! Tap Soundness to test if this idea holds up, or tap Spar Coach to practice playing this exact position out.';
+      const maxPlyNote = pos > (exMeta.maxPly || 20) ? ` (master tree covers up to ply ${exMeta.maxPly || 20})` : '';
+      insightText = `No master games in the ${(exMeta.games || 81807).toLocaleString()}-game database reach this position${maxPlyNote}. Tap Soundness to test if this idea holds up, or tap Spar Coach to play it out.`;
     }
 
     const coachLinks = [];
@@ -1557,9 +1553,19 @@ async function renderExplorer(root, params, query) {
           h('div', { class: 'op-ex-coach-txt' }, formatCoachText(insightText)))),
       ...(coachLinks.length ? [h('div', { class: 'op-ex-coach-links' }, coachLinks)] : []));
 
+    const srcDesc = exMeta.sources?.[0] || 'pgnmentor.com master collections (CC0)';
+    if (exRes.status === 'unavailable') {
+      table.replaceChildren(h('div', { class: 'op-ex-empty' },
+        h('div', 'Master games database unavailable offline.'),
+        h('div', { class: 'op-small muted' }, `Source: ${srcDesc}`),
+        h('button', { class: 'btn btn-secondary btn-sm', onclick: () => refresh() }, icon('refresh', 14), 'Retry')));
+      return;
+    }
+
     if (!rows || !rows.length) {
       table.replaceChildren(h('div', { class: 'op-ex-empty' },
-        h('div', 'No master games reached this position.'),
+        h('div', `0 master games reached this position (ply ${pos}; database covers ${(exMeta.games || 81807).toLocaleString()} games up to ply ${exMeta.maxPly || 20}).`),
+        h('div', { class: 'op-small muted' }, `Source: ${srcDesc}`),
         pos ? h('button', { class: 'btn btn-ghost', onclick: () => go(pos - 1) }, 'Step back') : null));
       return;
     }
@@ -1570,22 +1576,40 @@ async function renderExplorer(root, params, query) {
         if (tmp.move(top.san)) prefetchExplorer(tmp.fen());
       } catch { /* ignore */ }
     }
+
+    const showFilterToggle = summary.eligibleRows.length > 0 && summary.eligibleRows.length < summary.allRows.length;
+    const metaStrip = h('div', { class: 'op-ex-meta' },
+      h('div', { class: 'op-ex-source' },
+        `${summary.total.toLocaleString()} master games here · DB: ${(exMeta.games || 81807).toLocaleString()} games (${srcDesc}, max ply ${exMeta.maxPly || 20})`),
+      h('div', { class: 'op-ex-thresh' },
+        summary.canCompareRates
+          ? `Win-rate eligibility: ${summary.thresholdLabel} (${summary.eligibleRows.length} of ${summary.allRows.length} moves eligible)`
+          : `Win-rate rankings suppressed: need ≥2 moves with ${summary.thresholdLabel}`),
+      showFilterToggle ? segmented([
+        { value: 'all', label: `All moves (${summary.allRows.length})` },
+        { value: 'eligible', label: `Eligible ≥${summary.minGames.toLocaleString()} (${summary.eligibleRows.length})` },
+      ], activeFilter, (v) => { explorerFilter = v; refresh(); }) : null);
+
     table.replaceChildren(
+      metaStrip,
       h('div', { class: 'op-ex-head' }, h('span', 'Move'), h('span', 'Games'), h('span', 'White / Draw / Black')),
-      ...rows.map((r, i) => {
-        const sum = r.w + r.d + r.b || 1;
-        const pw = (r.w / sum) * 100;
-        const pd = (r.d / sum) * 100;
-        const pb = 100 - pw - pd;
-        const seg = (cls, p) => h('span', { class: cls, style: { width: `${p}%` } }, p >= 14 ? `${Math.round(p)}%` : '');
-        const tag = i === 0 ? h('small', { class: 'op-ex-tag main' }, 'Main')
-          : (bestScorer && bestScorer.san === r.san ? h('small', { class: 'op-ex-tag hot' }, 'Best %') : null);
-        return h('button', { class: 'op-ex-row', onclick: () => playSan(r.san) },
-          h('span', { class: 'op-ex-san' }, r.san, tag),
-          h('span', { class: 'op-ex-n' }, fmtCount(r.n), h('small', `${Math.round((r.n / total) * 100)}%`)),
-          h('span', { class: 'op-wdb' }, seg('w', pw), seg('d', pd), seg('b', pb)));
+      ...visibleRows.map((r, i) => {
+        const pw = r.denom ? (r.w / r.denom) * 100 : 0;
+        const pd = r.denom ? (r.d / r.denom) * 100 : 0;
+        const pb = r.denom ? Math.max(0, 100 - pw - pd) : 0;
+        const seg = (cls, widthPct, labelPct) => h('span', { class: cls, style: { width: `${widthPct}%` } }, widthPct >= 15 ? `${labelPct}%` : '');
+        const tags = [];
+        if (i === 0 && r.rank === 1) tags.push(h('small', { class: 'op-ex-tag main' }, 'Main'));
+        if (r.isLeader) tags.push(h('small', { class: 'op-ex-tag hot', title: `Highest ${summary.sideLabel} win rate among moves with ${summary.thresholdLabel}` }, `Top ≥${summary.minSharePct}%`));
+        else if (!r.eligible && summary.canCompareRates) tags.push(h('small', { class: 'op-ex-tag low', title: `Below ${summary.minGames.toLocaleString()}-game eligibility threshold` }, 'Low n'));
+        return h('button', { class: `op-ex-row${!r.eligible && summary.canCompareRates ? ' is-low-sample' : ''}`, onclick: () => playSan(r.san) },
+          h('span', { class: 'op-ex-san' }, r.san, ...tags),
+          h('span', { class: 'op-ex-n' }, r.n.toLocaleString(), h('small', `${r.sharePct1}%`)),
+          h('div', { class: 'op-wdb-col' },
+            h('span', { class: 'op-wdb' }, seg('w', pw, r.wPct), seg('d', pd, r.dPct), seg('b', pb, r.bPct)),
+            h('span', { class: 'op-wdb-detail' }, `W ${r.wPct}% (${r.w.toLocaleString()}) · D ${r.dPct}% (${r.d.toLocaleString()}) · B ${r.bPct}% (${r.b.toLocaleString()})`)));
       }),
-      h('div', { class: 'op-ex-foot muted' }, `${fmtCount(total)} master games · Tap any move to play`));
+      h('div', { class: 'op-ex-foot muted' }, `Showing ${visibleRows.length} of ${summary.allRows.length} moves · ${summary.total.toLocaleString()} master games · Tap any move to play`));
   }
 
   function pushMoveState(mv, c) {

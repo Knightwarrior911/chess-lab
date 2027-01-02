@@ -87,7 +87,7 @@ export function closeSheets() {
   for (const s of [...openSheets]) s.close();
 }
 
-export function sheet({ title, body, actions = [] }) {
+export function sheet({ title, body, actions = [], onClose = null }) {
   const scrim = h('div', { class: 'sheet-scrim' });
   const closeBtn = icon('close');
   const panel = h('div', { class: 'sheet', role: 'dialog' },
@@ -110,6 +110,7 @@ export function sheet({ title, body, actions = [] }) {
       el.classList.remove('show');
       el.style.pointerEvents = 'none'; // the screen underneath takes taps again at once
     }
+    onClose?.();
     setTimeout(() => { scrim.remove(); panel.remove(); }, 220);
   }
   const handle = { close };
@@ -127,13 +128,14 @@ export function sheet({ title, body, actions = [] }) {
 
 // ------------------------------------------------------------- confirm -----
 
-export function confirmDialog(text, { ok = 'OK', cancel = 'Cancel' } = {}) {
+export function confirmDialog(text, { ok = 'OK', cancel = 'Cancel', title = null } = {}) {
   return new Promise((resolve) => {
     let settled = false;
     const finish = (v) => { if (settled) return; settled = true; s.close(); resolve(v); };
     const s = sheet({
-      title: null,
+      title,
       body: h('div', { class: 'confirm-text' }, text),
+      onClose: () => finish(false),
       actions: [
         { label: cancel, kind: 'secondary', onClick: () => finish(false) },
         { label: ok, kind: 'primary', onClick: () => finish(true) },
